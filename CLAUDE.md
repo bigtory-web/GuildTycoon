@@ -98,6 +98,8 @@ Godot 4.7.2 데스크톱 컴패니언 방치형 게임. 화면 아래쪽 띠(640
   - 주의: ps1 파일 안에 한글을 쓰지 않는다(ANSI로 읽힌다). Bash heredoc 안의 JS에서 `\`+백틱, `\`+줄바꿈은 깨진다. 오류가 없으면 Select-String 때문에 종료 코드 1이 나오는데 실패가 아니다.
   - 실제 프로젝트 폴더에서 `--headless --path .`를 돌리면 사용자 세이브를 건드리므로 복사본에서 확인한다.
 - 스크린샷: 하네스에서 `game_time`을 고정하고 `get_viewport().get_texture().get_image().save_png(...)`로 저장한다.
+- **git**: 프로젝트 폴더가 git 저장소다(`main`, 원격 https://github.com/bigtory-web/GuildTycoon, 공개). 사용자가 "깃에 올려"라고 하면 커밋 후 push. `.gitignore`가 `.godot/`, `build/web/`, `build/cert/`(인증서 키), exe를 뺀다.
+- **개발일지 페이지**: claude.ai 아티팩트 "빅토리 스튜디오"(slug `f0828ff5-8575-42e3-b78c-18b3b3daa4d4`)의 개발일지 탭 [모험가 길드]. 글은 `POSTS`에 `proj:'guild'`로 넣고 번호는 길드 안에서 EP.01부터(지금 EP.02까지). 대표 그림 `img/guild_key.png`.
 - 웹 빌드: 스크래치 폴더로 `--export-release "Web" "<scratch>/webout/index.html"`을 한 뒤 `build/web`에 복사한다. OneDrive가 index.pck를 잠가서 직접 내보내면 실패한다.
 
 ## 현재 밸런스 (2026-12-09 기준)
