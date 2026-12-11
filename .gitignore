@@ -1,0 +1,10 @@
+# Godot cache and generated builds
+.godot/
+build/web/
+*.tmp
+# secrets: the local https certificate key
+build/cert/
+# local machine settings
+.claude/settings.local.json
+*.exe
+keycounter/
