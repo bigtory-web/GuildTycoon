@@ -1,5 +1,5 @@
 # Copies the project to N scratch folders, appends the harness to main.gd and runs them in parallel.
-param([int]$Runs = 3, [string[]]$Every = @("0", "0", "150"), [string]$Harness = "harness.gd", [int]$TimeoutSec = 900, [string]$Scratch = "$env:TEMP\cs_runtest")
+param([int]$Runs = 4, [string[]]$Every = @("0", "0", "0", "150"), [string[]]$Styles = @("spender", "saver", "jobs", "lazy"), [string]$Harness = "harness.gd", [int]$TimeoutSec = 900, [string]$Scratch = "$env:TEMP\cs_runtest")
 $src = (Get-Location).Path # run from the project folder (its path has Korean in it; this file is read as ANSI)
 $scratch = $Scratch
 New-Item -ItemType Directory -Force $scratch | Out-Null
@@ -16,6 +16,7 @@ for ($i = 1; $i -le $Runs; $i++) {
     if ($fresh) { & $godot --headless --path $dst --import 2>$null | Out-Null }
     Remove-Item "$env:APPDATA\Godot\app_userdata\CS Test $i\save.json" -ErrorAction SilentlyContinue
     $env:CS_EVERY = $Every[$i - 1]
+    $env:CS_STYLE = $Styles[$i - 1]
     $procs += Start-Process $godot -ArgumentList "--headless", "--fixed-fps", "60", "--path", "`"$dst`"" -RedirectStandardOutput "$scratch\out$i.txt" -RedirectStandardError "$scratch\err$i.txt" -PassThru -WindowStyle Hidden
 }
 foreach ($p in $procs) {

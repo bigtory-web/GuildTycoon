@@ -1,22 +1,27 @@
 
 
 # ---------- test harness: a bot that plays like a player who checks in often ----------
-const H_DAYS := 40
-const H_BUY := [["pub", 1], ["supplier", 4], ["ad", 3], ["scanner", 2], ["shelf", 2], ["fridge", 1], ["workshop", 1], ["appraiser", 1], ["board_size", 3], ["board_appeal", 3], ["pub_tap", 1],
-	["pub_tables", 1], ["pub_chairs", 1], ["pub_snack", 1], ["inn", 1], ["rack", 1], ["freezer", 1], ["sets", 1], ["showcase", 1], ["crystal", 1], ["guard", 1], ["parttime", 1],
-	["craftsman", 1], ["signature", 1], ["forge", 1], ["inn_rooms", 2], ["pub_bard", 1], ["toilet", 1], ["candle", 1], ["cleaner", 2], ["ad", 10], ["shelf", 6],
-	["scanner", 8], ["pub_tap", 3], ["pub_tables", 3], ["pub_chairs", 3], ["appraiser", 3], ["craftsman", 3], ["cleaner", 3], ["parttime", 3], ["forge", 3],
-	["selfcheck", 1]]
+var H_DAYS := int(OS.get_environment("CS_DAYS")) if OS.get_environment("CS_DAYS") != "" else 28 # days to play (CS_DAYS)
+const H_BUY := [["pub", 1], ["supplier", 4], ["ad", 3], ["fridge", 1], ["workshop", 1], ["appraiser", 1], ["board_size", 3], ["board_appeal", 3], ["pub_tap", 1],
+	["pub_tables", 1], ["pub_chairs", 1], ["pub_snack", 1], ["inn", 1], ["sets", 1], ["showcase", 1], 
+	["craftsman", 1], ["signature", 1], ["forge", 1], ["inn_rooms", 2], ["pub_bard", 1], ["toilet", 1], ["candle", 1], ["cleaner", 2], ["ad", 10],
+	["pub_tap", 3], ["pub_tables", 3], ["pub_chairs", 3], ["appraiser", 3], ["craftsman", 3], ["cleaner", 3], ["forge", 3],
+	]
 var _h_day := 0
 var _h_bought: Array = []
 var _h_wallet_lo := 1e9
 var _h_every := float(OS.get_environment("CS_EVERY")) # game seconds between the bot's check-ins (0 = always there)
 var _h_next := 0.0
+# play style (CS_STYLE): spender = spends everything, high bounties / saver = keeps the next wage + 100 back, low bounties /
+# jobs = board and potions first, no ads / lazy = like spender but only checks in every CS_EVERY seconds
+var _h_style := OS.get_environment("CS_STYLE") if OS.get_environment("CS_STYLE") != "" else "spender"
+const H_BOUNTY := {"spender": 2, "saver": 0, "jobs": 1, "lazy": 1}
 
 
 func _physics_process(_d: float) -> void:
 	if Engine.time_scale != 20.0:
 		Engine.time_scale = 20.0
+		print("STYLE ", _h_style)
 	if game_over or day_of(game_time) > H_DAYS:
 		print("END day=%d over=%s wallet=%d cleared=%s rep=%d" % [day_of(game_time), game_over, wallet, game_cleared, reputation])
 		var lv_s := []
@@ -25,8 +30,8 @@ func _physics_process(_d: float) -> void:
 				lv_s.append("%s%d" % [k, lv(k)])
 		print("UPG ", " ".join(lv_s))
 		for m in mercs:
-			print("MERC %s rank=%s hp=%d atk=%d pw=%.0f wins=%d fails=%d spent=%d gear=%s plus=%s %s" % [m["name"], MERC_RANKS[m["rank"]], m["hp"], m["atk"],
-				merc_power(m), m.get("wins", 0), m.get("fails", 0), m.get("spent", 0), m["gear"], m["plus"], m["trait"]])
+			print("MERC %s rank=%s hp=%d atk=%d pw=%.0f wins=%d fails=%d spent=%d set=%s+%s uses=%s %s" % [m["name"], MERC_RANKS[m["rank"]], m["hp"], m["atk"],
+				merc_power(m), m.get("wins", 0), m.get("fails", 0), m.get("spent", 0), m.get("gear", {}), m.get("set_plus", 0), m.get("set_uses", 0), m["trait"]])
 		var sold := []
 		for k in sold_all:
 			sold.append("%s:%d/%dG" % [k, sold_all[k][0], sold_all[k][1]])
@@ -57,6 +62,8 @@ func _physics_process(_d: float) -> void:
 		print("D%02d sales=%d/%d in=%d clean=%d rep=%d(%s) wallet=%d lo=%d served=%d missed=%d stolen=%d | shop %d, %s | %s | mercs %s | buy %s" % [
 			r["day"], r["sales"], r["goal"], r.get("income", 0), cleanliness(), reputation, rank_name(), wallet, _h_wallet_lo, r["served"], r["missed"], r["stolen"], shop, ", ".join(ex),
 			" ".join(reg), "".join(ranks), " ".join(_h_bought)])
+		if r.has("exam"):
+			print("EXAM D%d %s medal=%d score=%d need=%d" % [r["day"], r["exam"]["kind"], r["exam"]["medal"], r["exam"]["score"], r["exam"]["need"]])
 		var jb := {}
 		for j in jobs:
 			jb[job_region(j).left(3)+"/"+str(j["state"]).left(4)] = jb.get(job_region(j).left(3)+"/"+str(j["state"]).left(4), 0) + 1
@@ -81,6 +88,8 @@ func _h_best_success(j: Dictionary) -> float:
 
 func _bot() -> void:
 	var reserve := next_payment() * (1.0 if days_until_due() <= 3 else 0.0) + bounty_owed() # the whole wage kept back in its last three days
+	if _h_style == "saver":
+		reserve = next_payment() + 100.0 + bounty_owed()
 	# --- jobs ---
 	for o in job_offers.duplicate(): # hunts stay on the map: the bot turns [자동 게시] on for the winnable ones and places them
 		if _h_best_success(o) < 0.35:
@@ -91,20 +100,25 @@ func _bot() -> void:
 		for s in POTION_TIERS:
 			if backroom[s] >= supply_count(o):
 				sup = s
-		edit_job(o["id"], bounty_presets(o["reward"])[1], sup, true, "stamina3")
+		if int(backroom.get(hazard_item(o), 0)) >= supply_count(o): # the region's elixir beats a plain potion
+			sup = hazard_item(o)
+		if _h_style == "saver" and wallet < reserve and not o.get("auto", false): # no new bounties while the wage is not safe
+			continue
+		edit_job(o["id"], bounty_presets(o["reward"])[H_BOUNTY.get(_h_style, 1)], sup, true, "stamina3")
 		set_job_auto(o["id"], true)
 		if not place_job(o["id"], free_board_slot(job_size(o))): # the board is full: a poster of a region already at S makes room
 			var old := jobs.filter(func(q): return q["state"] == "posted" and region_grade(job_region(q)) >= GRADES.size() - 1)
 			if region_grade(job_region(o)) < GRADES.size() - 1 and not old.is_empty():
 				cancel_job(old[0]["id"], false)
 				place_job(o["id"], free_board_slot(job_size(o)))
-	# --- hiring: best rank first, keeping a reserve ---
-	var hi := -1
-	for i in hire_pool.size():
-		if wallet - hire_pool[i]["cost"] >= reserve and (hi < 0 or hire_pool[i]["rank"] > hire_pool[hi]["rank"]): # the best one it can pay for (an empty roster takes no jobs)
-			hi = i
-	if hi >= 0 and wallet - hire_pool[hi]["cost"] >= reserve:
-		hire(hi)
+	# --- revive: a real player brings back the fallen before anything else (cheapest first) ---
+	if fallen.size() > 0 and mercs.size() < 3:
+		var best := -1
+		for i in fallen.size():
+			if fallen[i].has("merc") and (best < 0 or int(fallen[i]["rank"]) < int(fallen[best]["rank"])):
+				best = i
+		if best >= 0 and revive(best):
+			_h_bought.append("REVIVE")
 	# --- regions ---
 	for k in REGIONS:
 		if not region_open(k) and region_ready(k) and honor >= REGIONS[k]["unlock"]:
@@ -115,11 +129,14 @@ func _bot() -> void:
 		if not region_open(k) and region_ready(k):
 			saving = minf(saving, REGIONS[k]["unlock"] * 0.15)
 	for k in (unlocked_regions if saving > 1e8 else []):
-		for n in ["visit", "fee", "loot", "cheap", "recruit"]:
+		for n in ["visit", "fee", "loot", "cheap"]:
 			if buy_region_node(k, n):
 				_h_bought.append("%s.%s" % [k.left(3), n])
 	# --- upgrades: first affordable one in priority order; small buys only while saving for a region ---
-	for e in H_BUY + [["ad", 99], ["shelf", 99], ["scanner", 99], ["parttime", 99], ["selfcheck", 3]]:
+	var order: Array = H_BUY + [["ad", 99]]
+	if _h_style == "jobs": # the board first, no ads
+		order = [["board_size", 3], ["board_appeal", 3], ["fridge", 1], ["workshop", 1]] + H_BUY.filter(func(e): return e[0] != "ad")
+	for e in order:
 		var u: Dictionary = upgrades[e[0]]
 		if u["level"] < mini(e[1], u["max"]) and upgrade_open(e[0]) and honor >= cost(u) and cost(u) <= saving \
 				and not (e[0] in UPGRADE_PARENT and lv(UPGRADE_PARENT[e[0]]) == 0):
@@ -153,7 +170,7 @@ func _bot() -> void:
 		for k in craft_keys():
 			if unlocked(k):
 				var gear: bool = PRODUCTS[k].has("gear")
-				var wanted: bool = not gear or mercs.any(func(m): return gear_fits(k, m["rank"], m["gear"].get(PRODUCTS[k]["gear"], 0)))
+				var wanted: bool = not gear or mercs.any(func(m): return gear_fits(k, m["rank"], part_tier(m, PRODUCTS[k].get("gear", ""))))
 				craft_settings[k]["auto"] = wanted
 				craft_settings[k]["prio"] = 4 if SUPPLY_BONUS.has(k) else 2 if gear else 3
 		if lv("signature") > 0 and signature == "" and not learned_recipes.is_empty():
@@ -166,7 +183,7 @@ func _bot() -> void:
 		var blocks: Array = displays[id]["blocks"]
 		var choices := slot_choices(id)
 		if kind == "rack":
-			choices = choices.filter(func(k): return mercs.any(func(m): return gear_fits(k, m["rank"], m["gear"].get(PRODUCTS[k]["gear"], 0))))
+			choices = choices.filter(func(k): return mercs.any(func(m): return gear_fits(k, m["rank"], part_tier(m, PRODUCTS[k].get("gear", "")))))
 			for i in range(blocks.size() - 1, -1, -1):
 				if not blocks[i]["key"] in choices and blocks[i]["units"] == 0:
 					remove_block(id, i)
@@ -196,7 +213,7 @@ func _bot() -> void:
 				if _h_place(id, k, g):
 					break
 		var c := style_cost(id)
-		if c > 0 and wallet - c >= reserve + 400 and c <= saving:
+		if c > 0 and _h_style in ["spender", "lazy"] and wallet - c >= reserve + 400 and c <= saving:
 			upgrade_style(id)
 			_h_bought.append("style")
 

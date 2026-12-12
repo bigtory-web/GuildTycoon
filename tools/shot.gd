@@ -13,10 +13,13 @@ func _physics_process(_d: float) -> void:
 	if _s_f == 2:
 		wallet = 900.0
 		reputation = int(OS.get_environment("CS_REP")) if OS.get_environment("CS_REP") != "" else 35 # 115 = B rank (the A gauges)
-		for k in ["fridge", "workshop", "freezer", "rack", "ad", "pub", "cleaner", "pub_bard", "guard", "forge"]:
+		audit["gold"] = 12345 # 매출액 toward the next rank
+		for k in ["fridge", "workshop", "ad", "pub", "cleaner", "pub_bard", "forge"]:
 			upgrades[k]["level"] = 1
 		upgrades["craftsman"]["level"] = 1
 		learned_recipes = ["salve", "sandwich", "scroll2"]
+		if OS.get_environment("CS_FOREST") != "":
+			unlocked_regions.append("forest")
 		premium["salve"] = [2, 1]
 		_sync_supplier()
 		_sync_displays()
@@ -30,7 +33,6 @@ func _physics_process(_d: float) -> void:
 		place_block("shelf0", "bread", Vector2i(0, 2))
 		displays["shelf0"]["blocks"][0]["units"] = 3
 		displays["shelf0"]["blocks"][1]["discount"] = 20
-		displays["shelf0"]["blocks"][2]["night"] = true
 		displays["shelf0"]["blocks"][2]["units"] = 4
 		_recount()
 		game_time = DAY_LENGTH * (1.0 + float(OS.get_environment("CS_HOUR")) / 24.0)
@@ -41,63 +43,8 @@ func _physics_process(_d: float) -> void:
 			place_job(job_offers[0]["id"], free_board_slot(job_size(job_offers[0])))
 		if not panel.visible and _s_tabs[0] != "":
 			toggle_panel()
-	if _s_f == _s_start - 5 and OS.get_environment("CS_NIGHT") != "" and not receipts.is_empty(): # sample overnight events on the newest receipt
-		receipts[-1]["night"] = [{"icon": "mat_wildherb", "text": "×5 -5G"}, {"icon": "ui_campfire", "text": "×3 +5%"}, {"icon": "item_herb", "text": "-2"}, {"icon": "ui_ghost", "text": "✗"}]
-		var older: Dictionary = receipts[-1].duplicate(true) # a second, older day (the list rebuilds when its size changes)
-		older.erase("night")
-		older["day"] = int(older["day"]) - 1
-		receipts.insert(0, older)
-	if _s_f == _s_start + 28 and OS.get_environment("CS_COOK") != "": # after the first shot: learn a dish (the 요리 tab should appear)
-		dishes[DISHES.keys()[0]]["level"] = 1
-	if _s_f == 3 and OS.get_environment("CS_DISH") != "": # every dish and drink learned; the first dish with a garnish and a set
-		for k in DISHES:
-			dishes[k]["level"] = 1
-		var first: String = DISHES.keys()[0]
-		for k in DISHES:
-			if DISHES[k].get("drink", false):
-				set_dish_set(first, k)
-				break
-		set_dish_deco(first, "deco_leaf")
-		if OS.get_environment("CS_DOLL") != "":
-			set_dish_doll(first, "doll_slime")
-			backroom["doll_slime"] = 2
-		backroom["deco_leaf"] = 0 if OS.get_environment("CS_DISH") == "3" else 3
-	if _s_f == 4 and OS.get_environment("CS_TWO") != "": # a second set
-		upgrades["pub_sets"]["level"] = 1
-		for k in DISHES:
-			if DISHES[k].get("drink", false):
-				set_dish_set(DISHES.keys()[1], k)
-				break
-	if _s_f == _s_start - 5 and OS.get_environment("CS_DISH") in ["2", "3", "4", "5"]: # 2 세트, 3 세트 stopped, 4 데코, 5 a 데코 in hand
-		upgrades["pub_sets"]["level"] = 1
-		panel.dish_group = 3
-		if OS.get_environment("CS_DISH") == "4":
-			panel.dish_group = 2
-		if OS.get_environment("CS_DISH") == "5":
-			panel._to_set("deco_leaf")
-	if _s_f == _s_start - 5 and OS.get_environment("CS_GARR") != "": # the meadow at the top grade, its garrison row picked
-		region_progress["meadow"]["grade"] = GRADES.size() - 1
-		panel.selected_region = "meadow"
-		panel.map_side = "meadow"
-	if _s_f == _s_start - 5 and OS.get_environment("CS_BRANCH") != "": # a meadow branch with its chief; "view" = on its screen, "map" = the 지도 row, "pick" = chief picked
-		region_progress["meadow"]["grade"] = GRADES.size() - 1
-		for m in mercs:
-			m["rank"] = MERC_RANKS.size() - 1
-			m["state"] = "idle"
-		if not mercs.is_empty():
-			send_garrison(mercs[0]["id"], "meadow")
-		var sb: Dictionary = _branch("meadow")
-		sb["sold"] = 12
-		sb["hunts"] = 2
-		sb["stock"] = {"bread": 4, "potion": 2}
-		sb["day"] = {"gold": 86, "honor": 12, "loot": {"jelly": 3}}
-		if OS.get_environment("CS_BRANCH") == "map":
-			panel.selected_region = "meadow"
-			panel.map_side = "meadow"
-		else:
-			cycle_view()
-		if OS.get_environment("CS_BRANCH") == "pick":
-			panel.branch_pick = "meadow:0"
+	if _s_f == _s_start - 4 and OS.get_environment("CS_GROUP") != "": # 요리 tab group: 0 요리, 1 술, 2 접시, 3 인형, 4 세트
+		panel.dish_group = int(OS.get_environment("CS_GROUP"))
 	if _s_f == _s_start - 5 and OS.get_environment("CS_PLUS") != "": # the meadow two steps past S, 40 % into the next
 		region_progress["meadow"] = {"grade": 4, "pct": 100.0}
 	if _s_f == _s_start - 1 and OS.get_environment("CS_JOB") != "": # the posted hunts as "taken" or "returning"
@@ -106,6 +53,20 @@ func _physics_process(_d: float) -> void:
 			j["t0"] = 100.0
 			j["t"] = 60.0
 		jobs_version += 1
+	if _s_f == _s_start - 4 and OS.get_environment("CS_TRADE") != "": # a meadow trade picked on the 의뢰 tab; "board" = one placed, one waiting
+		var tkeys := ["tr_meadow_bed", "tr_meadow_plant"]
+		for i in 2:
+			job_offers.append({"id": 960 + i, "monster": tkeys[i], "count": 1, "reward": trade_worth(tkeys[i]), "auto": true})
+		if OS.get_environment("CS_TRADE") == "board":
+			for slot in BOARD_PAGE:
+				if place_job(960, slot):
+					break
+		jobs_version += 1
+		panel.selected_region = "meadow"
+		panel.map_fold["meadow"] = true
+		panel.offer_sel = 961 if OS.get_environment("CS_TRADE") == "board" else 960
+		panel.map_offer_mode = true
+		panel.refresh()
 	if _s_f == _s_start - 4 and OS.get_environment("CS_WAIT") != "": # every other request has [자동 게시] on, none placed
 		for o in job_offers:
 			o["auto"] = true
@@ -135,15 +96,18 @@ func _physics_process(_d: float) -> void:
 	if _s_f == _s_start - 4 and OS.get_environment("CS_PUB") != "": # no pub yet: its upgrade picked (it costs 0)
 		upgrades["pub"]["level"] = 0
 		upgrades["fridge"]["level"] = 0
-		panel._upg_page(0)
-		panel.selected_upgrade = "pub"
-	if _s_f == _s_start - 4 and OS.get_environment("CS_EVENT") != "": # today's event, last night's fire, some counts
-		weather = "wind"
-		event = {"kind": "caravan", "region": "meadow", "end_time": game_time + 200.0, "sales0": 0}
-		night_show = [{"kind": "campfire", "icon": "ui_campfire"}]
-		night_day = today["day"]
-		event_seen = {"caravan": 3, "flower": 2, "night_campfire": 4, "night_trader": 1}
-		panel.event_sel = OS.get_environment("CS_EVENT")
+		panel.upg_group = 1
+		panel.upg_pick = "u:pub_tables"
+	if _s_f == _s_start - 4 and OS.get_environment("CS_UPG") != "": # 연구 rows to open ("g:meadow,u:pub_tap"); the last one is picked
+		panel.upg_group = int(OS.get_environment("CS_UGRP")) # which group button
+		for id in OS.get_environment("CS_UPG").split(","):
+			panel.upg_fold[id] = true
+			if not id.begins_with("g:"): # a region row only opens
+				panel.upg_pick = id
+		panel.refresh()
+	if _s_f == _s_start - 4 and OS.get_environment("CS_EVENT") != "": # 행사 group 0-4, on the first day of this year's spring festival
+		game_time = DAY_LENGTH * (fest_start_day(0, 0) - 1 + 0.5)
+		panel.event_group = int(OS.get_environment("CS_EVENT"))
 	if _s_f >= _s_start and OS.get_environment("CS_SCROLL") != "": # scroll the 영수증 detail column
 		panel.today_box.get_parent().get_parent().scroll_vertical = int(OS.get_environment("CS_SCROLL"))
 	if _s_f == _s_start - 4 and OS.get_environment("CS_BIG") != "": # long numbers on the 요리 cards
@@ -160,6 +124,14 @@ func _physics_process(_d: float) -> void:
 		backroom[POTION_TIERS[0]] = 8
 		backroom[POTION_TIERS[1]] = 8
 		backroom[STAMINA_TIERS[0]] = 3
+	if _s_f == _s_start - 5 and OS.get_environment("CS_ALCHEMY") != "": # 약제학 at this level, the 체력 물약 picked in 제작
+		panel.craft_sel = "potion"
+		panel.refresh()
+	if _s_f == _s_start - 5 and OS.get_environment("CS_REST") != "" and not mercs.is_empty(): # the first member resting
+		mercs[0]["state"] = "rest"
+		mercs[0]["rest_t"] = MERC_REST
+		mercs[0]["revealed"] = true
+		panel.refresh()
 	if _s_f == _s_start - 5 and OS.get_environment("CS_POT") != "": # every potion in the warehouse
 		for pk in POTION_TIERS + STAMINA_TIERS + HAZARD.values():
 			backroom[pk] = 5
@@ -182,28 +154,101 @@ func _physics_process(_d: float) -> void:
 		upgrades["inn_rooms"]["level"] = 2
 		furniture = {"bed_straw": 2, "deco_plant": 3, "deco_candle": 1}
 		inn_place(0, "bed_straw", Vector2i(0, 0))
-		inn_place(0, "deco_plant", Vector2i(2, 0))
+		inn_place(0, "deco_plant", Vector2i(1, 0))
 		if OS.get_environment("CS_INN") == "2":
 			panel.inn_sel = 0
-	if _s_f == _s_start - 4 and OS.get_environment("CS_TOPVIEW") != "": # two beds, wall pieces both sides, a plant on a rug; "pick" = a painting in hand
+	if _s_f == _s_start - 4 and OS.get_environment("CS_TOPVIEW") != "": # the inn: "empty", "full", "paint" (a painting in hand), "bed" picked
+		var mode := OS.get_environment("CS_TOPVIEW")
 		upgrades["inn"]["level"] = 1
 		inn_rooms[0]["blocks"] = []
-		furniture = {"bed_straw": 1, "bed_wood": 1, "deco_painting": 2, "deco_trophy": 1, "deco_rug": 2, "deco_plant": 1}
-		for p in [["bed_straw", 1, 0], ["bed_wood", 2, 0], ["deco_painting", 0, 1], ["deco_trophy", 3, 1], ["deco_rug", 1, 2], ["deco_plant", 1, 2], ["deco_rug", 2, 3]]:
-			inn_place(0, p[0], Vector2i(p[1], p[2]))
-		if OS.get_environment("CS_TOPVIEW") == "pick":
-			panel.inn_key = "deco_painting"
-	if _s_f == _s_start - 5 and OS.get_environment("CS_RECEIPT") != "": # a busy day so far: goods, pub, costs, a night event
+		furniture = {"bed_straw": 3, "bed_wood": 2, "deco_plant": 4, "deco_candle": 4}
+		var put := []
+		if mode == "full":
+			for m in 4:
+				var o := Vector2i(m % 2 * 2, m / 2 * 2)
+				var wall := 0 if o.x == 0 else 3 # the bed against the outer wall, the two floor pieces inside
+				var inner := 1 if o.x == 0 else 2
+				put.append_array([["bed_straw" if m % 2 else "bed_wood", wall, o.y], ["deco_plant", inner, o.y], ["deco_candle", inner, o.y + 1]])
+		elif mode != "empty":
+			put = [["bed_straw", 0, 0], ["bed_wood", 3, 0], ["deco_plant", 1, 0]]
+		for p in put:
+			if p[0] != "":
+				inn_place(0, p[0], Vector2i(p[1], p[2]))
+		if mode in ["shapes", "held", "taps", "straight"]: # the multi-cell pieces: placed, one in hand, or put down and moved by taps
+			for k in ["deco_table", "deco_wardrobe"]:
+				furniture[k] = 2
+			if mode == "straight":
+				inn_place(0, "deco_table", Vector2i(1, 1))
+				inn_place(0, "deco_wardrobe", Vector2i(2, 2))
+			elif mode == "shapes":
+				for p2 in [["deco_table", 1, 0], ["deco_plant", 1, 1], ["deco_wardrobe", 1, 2], ["deco_candle", 2, 2]]:
+					inn_place(0, p2[0], Vector2i(p2[1], p2[2]))
+				panel.inn_sel = 2
+			else:
+				var tap_at := func(c: Vector2):
+					var t2 := InputEventMouseButton.new()
+					t2.button_index = MOUSE_BUTTON_LEFT
+					t2.pressed = true
+					t2.position = panel.FRAME_IN + (c + Vector2(0.5, 0.5)) * panel.BCELL
+					panel._inn_input(t2)
+				panel.inn_key = "deco_table"
+				tap_at.call(Vector2(2, 0)) # its right half: lands on (1,0)
+				panel.inn_key = "deco_wardrobe"
+				tap_at.call(Vector2(1, 3)) # its lower half: lands on (1,2)
+				tap_at.call(Vector2(1, 2)) # pick the 옷장
+				tap_at.call(Vector2(2, 2)) # move it right
+				tap_at.call(Vector2(1, 0)) # pick... nothing held: the 탁자
+				tap_at.call(Vector2(1, 1)) # move it down a row
+				print("taps: ", inn_rooms[0]["blocks"], " furniture: ", furniture)
+				panel.inn_sel = inn_rooms[0]["blocks"].size() - 1 # the 옷장: the X button takes it off
+				panel.inn_pane["trash"].pressed.emit()
+				print("removed: ", inn_rooms[0]["blocks"].size(), " pieces, 옷장 ", furniture["deco_wardrobe"])
+				if mode == "held":
+					panel.inn_sel = -1
+					panel.inn_key = "deco_table"
+		if mode == "paint": # a piece in hand: where it can't go is dimmed
+			panel.inn_key = "deco_plant"
+		if mode == "bed":
+			var tap := InputEventMouseButton.new()
+			tap.button_index = MOUSE_BUTTON_LEFT
+			tap.pressed = true
+			tap.position = panel.FRAME_IN + Vector2(0.5, 0.5) * panel.BCELL
+			panel._inn_input(tap)
+	if _s_f == _s_start - 5 and OS.get_environment("CS_RECEIPT") != "": # a busy day so far: goods, pub, costs
 		today["sold"] = {"herb": [12, 24], "bread": [8, 24], "torch": [3, 12], "rope": [2, 8]}
 		today["extra"] = {"호프 매출": 320, "요리 매출": 140, "팁": 12, "의뢰비": -76, "고용비": -100}
-		today["night"] = [{"icon": "ui_ghost", "text": "-2"}]
 		today["in"] = 540.0
 		today["out"] = 176.0
 		today["hon"] = 25
+		stats["visits"] = 23
 		panel.receipt_sel = "live"
 	if _s_f == _s_start - 5 and OS.get_environment("CS_AUTO") != "": # two recipes on auto: the mark on their cards
 		craft_settings["potion"]["auto"] = true
 		craft_settings["potion2"]["auto"] = true
+	if _s_f == _s_start - 5 and OS.get_environment("CS_GEAR") != "": # sets on the 대장간 board, the first member wearing one
+		unlocked_regions.assign(["meadow", "forest"])
+		for pl in [["head_meadow", 0, 0], ["body_meadow", 0, 1], ["wpn_meadow", 1, 0], ["head_forest", 2, 0], ["wpn_mine", 3, 2]]:
+			if OS.get_environment("CS_GEAR") == "2" and pl[0] == "wpn_meadow": # two of three on the first 마네킹
+				continue
+			place_block("forge0", pl[0], Vector2i(pl[1], pl[2]))
+		if not mercs.is_empty():
+			mercs[0]["gear"] = ({"head": 2, "body": 2, "weapon": 2} if OS.get_environment("CS_FULL") != "" else {"head": 2, "body": 1, "weapon": 3})
+			mercs[0]["uses"] = {"head": 7, "body": 10, "weapon": 2}
+			mercs[0]["plus"] = {"weapon": 2}
+			mercs[0]["revealed"] = true
+	if _s_f == _s_start - 5 and OS.get_environment("CS_COLD") != "": # 얼음 매대 bought (snow open), 화염 매대 locked behind the dragon nest
+		unlocked_regions.assign(["meadow", "forest", "mine", "snow"])
+		upgrades["cold"]["level"] = 1
+		_sync_displays()
+	if _s_f == _s_start - 5 and OS.get_environment("CS_EXAM") != "": # 본부 시험 results: a silver medal and a miss
+		exams = [{"day": 4, "kind": "exam_shop", "medal": 2, "score": 30, "need": 40}, {"day": 11, "kind": "exam_job", "medal": 0, "score": 3, "need": 9}]
+		if not receipts.is_empty():
+			receipts[receipts.size() - 1]["exam"] = exams[0]
+		panel.today_seen = "" # the cards are only rebuilt when something on them changed
+	if _s_f == _s_start + 4 and OS.get_environment("CS_EXAM") != "" and OS.get_environment("CS_SEL").begins_with("exam:"): # the medal card sits at the end of [트로피]
+		panel.order_sel = OS.get_environment("CS_SEL")
+		panel.refresh()
+		panel.order_pane["grid"].get_parent().scroll_vertical = 9999
 	var taps := OS.get_environment("CS_CLICK").split(";", false) # "x,y" or "x,y;x,y": taps in turn before the first shot
 	for n in taps.size():
 		if _s_f == _s_start + 2 + n * 6 or _s_f == _s_start + 5 + n * 6:
@@ -214,13 +259,23 @@ func _physics_process(_d: float) -> void:
 			cev.position = Vector2(float(cxy[0]), float(cxy[1]))
 			cev.global_position = cev.position
 			Input.parse_input_event(cev)
-	if OS.get_environment("CS_HOVER") != "" and _s_f == _s_start + 2: # "x,y": the mouse comes to rest there
+	if OS.get_environment("CS_HOVER") != "" and _s_f == _s_start + 2 + 6 * OS.get_environment("CS_CLICK").split(";", false).size(): # "x,y": the mouse comes to rest there, after the taps
 		var h := OS.get_environment("CS_HOVER").split(",")
 		var mv := InputEventMouseMotion.new()
 		mv.position = Vector2(float(h[0]), float(h[1]))
 		mv.global_position = mv.position
 		Input.warp_mouse(mv.position)
 		Input.parse_input_event(mv)
+	if OS.get_environment("CS_HOVER") != "" and _s_f == _s_start + 4 + 6 * OS.get_environment("CS_CLICK").split(";", false).size(): # nudge it: a pointer already resting there sends no motion
+		var h2 := OS.get_environment("CS_HOVER").split(",")
+		for off in [Vector2(6, 0), Vector2.ZERO]:
+			var nudge := InputEventMouseMotion.new()
+			nudge.position = Vector2(float(h2[0]), float(h2[1])) + off
+			nudge.global_position = nudge.position
+			Input.parse_input_event(nudge)
+	if OS.get_environment("CS_TIP") != "" and _s_f == _s_start + 12 + 6 * OS.get_environment("CS_CLICK").split(";", false).size(): # "x,y": open the tip there at once (a resting pointer after a button tap is flaky)
+		var t := OS.get_environment("CS_TIP").split(",")
+		panel._tip_open(Vector2(float(t[0]), float(t[1])), false)
 	if OS.get_environment("CS_HOLD") != "" and (_s_f == _s_start + 2 or _s_f == _s_start + 118): # "x,y": press there, let go 116 frames later (4th shot = held, 5th = after)
 		var xy := OS.get_environment("CS_HOLD").split(",")
 		var ev := InputEventMouseButton.new()
@@ -237,9 +292,9 @@ func _physics_process(_d: float) -> void:
 			for t in panel.tabs.get_tab_count():
 				if panel.tabs.get_tab_title(t) == want[0]:
 					panel.tabs.current_tab = t
-			if want[0] == "여관":
+			if want[0] in ["여관", "대장간"]:
 				panel.tabs.current_tab = panel.tabs.get_tab_idx_from_control(panel.display_tab)
-				panel._show_page("여관")
+				panel._show_page(want[0])
 			panel.selected_block = int(want[1]) if want.size() > 1 else -1
 			panel.palette_key = want[2] if want.size() > 2 else ""
 			if want.size() > 2 and want[2] != "": # the same key picks the list item on 제작 / 창고
@@ -255,9 +310,8 @@ func _physics_process(_d: float) -> void:
 			if lf:
 				var col: Control = lf.get_parent()
 				print("MEASURE ", cur.name, " pic=", lf.get_global_rect(), " column=", col.get_global_rect(), " panel=", panel.get_global_rect(), " ", col.get_class(), " col_min=", col.custom_minimum_size, " pic_min=", lf.custom_minimum_size)
-		if step == 12 and OS.get_environment("CS_TREE") != "" and panel.upgrade_area.get_parent() != null: # the bottom of the upgrade tree
-			var up: Node = panel.upgrade_area; while up and not up is ScrollContainer: up = up.get_parent()
-			if up: up.scroll_vertical = 9999
+		if step == 12 and OS.get_environment("CS_TREE") != "": # the bottom of the 연구 list
+			panel.upgrade_pane["grid"].get_parent().scroll_vertical = int(OS.get_environment("CS_TREE")) if OS.get_environment("CS_TREE").length() > 1 else 9999
 		if step == 12 and OS.get_environment("CS_TREE") != "": # and of the 제작 list
 			panel.craft_pane["grid"].get_parent().scroll_vertical = 9999
 		if step == 6 and OS.get_environment("CS_INN") == "3" and _s_tabs[i] == "여관": # tap-tap: place, move, remove
