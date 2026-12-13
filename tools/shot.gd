@@ -36,6 +36,10 @@ func _physics_process(_d: float) -> void:
 		displays["shelf0"]["blocks"][2]["units"] = 4
 		_recount()
 		game_time = DAY_LENGTH * (1.0 + float(OS.get_environment("CS_HOUR")) / 24.0)
+		if OS.get_environment("CS_DAY") != "": # e.g. 15 / 29 / 43 for summer / autumn / winter
+			game_time += DAY_LENGTH * (int(OS.get_environment("CS_DAY")) - 1)
+			today["day"] = day_of(game_time)
+			next_due_day = maxi(next_due_day, day_of(game_time) + 1)
 		for i in 3:
 			_new_job_offer()
 		if job_offers.size() > 0:
@@ -98,16 +102,10 @@ func _physics_process(_d: float) -> void:
 		upgrades["fridge"]["level"] = 0
 		panel.upg_group = 1
 		panel.upg_pick = "u:pub_tables"
-	if _s_f == _s_start - 4 and OS.get_environment("CS_UPG") != "": # 연구 rows to open ("g:meadow,u:pub_tap"); the last one is picked
+	if _s_f == _s_start - 4 and OS.get_environment("CS_UPG") != "": # 연구 row to pick ("u:pub_tap")
 		panel.upg_group = int(OS.get_environment("CS_UGRP")) # which group button
-		for id in OS.get_environment("CS_UPG").split(","):
-			panel.upg_fold[id] = true
-			if not id.begins_with("g:"): # a region row only opens
-				panel.upg_pick = id
+		panel.upg_pick = OS.get_environment("CS_UPG")
 		panel.refresh()
-	if _s_f == _s_start - 4 and OS.get_environment("CS_EVENT") != "": # 행사 group 0-4, on the first day of this year's spring festival
-		game_time = DAY_LENGTH * (fest_start_day(0, 0) - 1 + 0.5)
-		panel.event_group = int(OS.get_environment("CS_EVENT"))
 	if _s_f >= _s_start and OS.get_environment("CS_SCROLL") != "": # scroll the 영수증 detail column
 		panel.today_box.get_parent().get_parent().scroll_vertical = int(OS.get_environment("CS_SCROLL"))
 	if _s_f == _s_start - 4 and OS.get_environment("CS_BIG") != "": # long numbers on the 요리 cards
@@ -149,6 +147,25 @@ func _physics_process(_d: float) -> void:
 	if _s_f == _s_start - 1 and OS.get_environment("CS_SLEEP") != "" and not customers.is_empty(): # one guest asleep behind the inn door
 		customers[0]["state"] = "sleep"
 		customers[0]["bed"] = 0
+	if _s_f == _s_start - 4 and OS.get_environment("CS_FEST") != "": # poster parts made, some on the spring poster; "2" = one picked
+		upgrades["workshop"]["level"] = 1
+		upgrades["fridge"]["level"] = 1
+		for k in FEST_PARTS:
+			furniture[k] = 3
+		for p in [["fband_2", null], ["fad_flower_sprite", 0], ["fad_flowertea", 1], ["fdeco_wreath", 0], ["fdeco_ribbon", 1], ["fdeco_wreath", 3]]:
+			poster_place(0, p[0], p[1])
+		panel._show_page("행사")
+		if OS.get_environment("CS_FEST") == "3": # a poster part picked on 제작
+			panel.craft_sel = "fad_flower_sprite"
+		if OS.get_environment("CS_FEST") == "2":
+			panel.fest_sel = "d0"
+		if OS.get_environment("CS_FEST") == "4": # the spring festival running, the map open on the meadow
+			game_time += DAY_LENGTH * (fest_next_day(0) - day_of(game_time))
+			_sync_fest_hunts()
+			print("season hunts posted: ", jobs.filter(func(j): return MONSTERS[j["monster"]].has("season")).size() if not jobs.is_empty() else 0)
+			panel.selected_region = "meadow"
+			panel.map_fold["meadow"] = true
+		panel.refresh()
 	if _s_f == _s_start - 5 and OS.get_environment("CS_INN") != "": # the attic built with three rooms, a few pieces made and placed; "2" = one piece picked
 		upgrades["inn"]["level"] = 1
 		upgrades["inn_rooms"]["level"] = 2
@@ -295,6 +312,8 @@ func _physics_process(_d: float) -> void:
 			if want[0] in ["여관", "대장간"]:
 				panel.tabs.current_tab = panel.tabs.get_tab_idx_from_control(panel.display_tab)
 				panel._show_page(want[0])
+			if OS.get_environment("CS_SLOT") != "": # this display board on 진열 (e.g. cold0, hot0)
+				panel.selected_slot = OS.get_environment("CS_SLOT")
 			panel.selected_block = int(want[1]) if want.size() > 1 else -1
 			panel.palette_key = want[2] if want.size() > 2 else ""
 			if want.size() > 2 and want[2] != "": # the same key picks the list item on 제작 / 창고

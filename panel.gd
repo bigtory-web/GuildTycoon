@@ -13,7 +13,7 @@ var selected_upgrade := "fridge"
 var stat := {}            # 정보 tab: name -> the number's Label
 var audit_ui := {}        # 영수증 승급: "head" and one text per goal toward the next guild rank (all full = promoted at once)
 const RARITY_FILL := Color(0.0, 0.0, 0.0, 0.38) # inside a rarity frame: a bit darker than around it
-const AUDIT_ITEMS := [["sold", "판매", "판매한 물건"], ["jobs", "의뢰", "성공한 의뢰"], ["pub", "호프", "호프 손님"], ["gold", "최고 일매출", "최고 일매출 (승급 뒤 하루에 가장 많이 번 골드)"], ["clean", "청결", "청결 (지금 청결)"], ["dragon", "용의 둥지", "용의 둥지 지역 등급"]] # [key, short name, tip]
+const AUDIT_ITEMS := [["fac_shop", "매대", "매대 등급"], ["fac_board", "게시판", "현상금 게시판 등급"], ["fac_forge", "대장간", "대장간 등급"], ["fac_pub", "호프", "호프 세트 등급"], ["fac_inn", "여관", "여관 등급"], ["gold", "최고 일매출", "최고 일매출 (승급 뒤 하루에 가장 많이 번 골드)"], ["clean", "청결", "청결 (지금 청결)"], ["dragon", "용의 둥지", "용의 둥지 지역 등급"]] # [key, short name, tip]
 var top_cells: Array = [] # 영수증 많이 팔린 것: {cell, pic, n, frame}
 var guild_label: Label
 var guild_cards := []     # 영수증: the 승급 and 기록 cards, shown with today only
@@ -109,8 +109,6 @@ func _ready() -> void:
 	tabs.add_child(_upgrade_tab())
 	receipt_tab = _receipt_tab()
 	tabs.add_child(receipt_tab)
-	event_tab = _event_tab()
-	tabs.add_child(event_tab)
 	tabs.add_child(_todo_tab())
 	refresh()
 
@@ -332,6 +330,9 @@ func _mat_region(m: String) -> String:
 	for r in S.REGIONS:
 		if S.REGIONS[r]["loot"].has(m):
 			return r
+	for k in S.MONSTERS: # seasonal materials: the region of the monster that drops them
+		if S.MONSTERS[k].get("loot", {}).has(m):
+			return S.MONSTERS[k]["region"]
 	return ""
 
 
@@ -349,6 +350,7 @@ func _refresh_mat_info(k: String) -> void:
 	p["uses"].visible = known
 	p["mwhere"].visible = not known or r != ""
 	var from: Array = S.REGIONS.keys().filter(func(x): return S.REGIONS[x]["loot"].has(k)).map(func(x): return S.REGIONS[x]["name"])
+	from += S.MONSTERS.keys().filter(func(x): return S.MONSTERS[x].get("loot", {}).has(k)).map(func(x): return S.MONSTERS[x]["name"]) # seasonal monsters
 	p["mwhere"].text = ("%s을(를) 열면 얻어요" % S.REGIONS[r]["name"]) if not known else "획득처 - %s" % ", ".join(from)
 	if known and p["uses_for"] != k:
 		p["uses_for"] = k
@@ -388,10 +390,10 @@ func _craft_tab() -> Control:
 	box.add_child(craft_status)
 	var inv := _std_tab(box)
 	craft_pane = inv
-	for key in S.RECIPES.keys() + S.UPGRADED.keys() + S.FURNITURE.keys():
+	for key in S.RECIPES.keys() + S.UPGRADED.keys() + S.FURNITURE.keys() + S.FEST_PARTS.keys():
 		var k: String = key
 		craft_rows[k] = _card_button(inv["grid"], func(b): _draw_craft_card(b, k), func(): craft_sel = k)
-		craft_rows[k].set_meta("tip", S.FURNITURE[k]["name"] if S.FURNITURE.has(k) else _thing_name(k))
+		craft_rows[k].set_meta("tip", _by_hand(k)["name"] if not _by_hand(k).is_empty() else _thing_name(k))
 	for cat in CRAFT_CATS: # like the 진열 shelf buttons
 		var ck: String = cat[0]
 		var cb := _sub_button(cat[1])
@@ -439,7 +441,8 @@ func _auto_toggle(parent: BoxContainer, text: String, on_toggle: Callable) -> Bu
 
 
 # Icon and words as one group in the middle of a button (its own text stays empty): set_meta "label" + queue_redraw to
-# change the words. toggle = an 자동 button: words white while off, yellow while on (the mark keeps its own colours).
+# change the words. toggle = an 자동 button: the mark stays at the left end, the words in the middle, white while off
+# and yellow while on (the mark keeps its own colours).
 func _button_face(b: Button, icon: String, label: String, toggle := false) -> void:
 	b.set_meta("label", label)
 	b.draw.connect(func():
@@ -447,14 +450,15 @@ func _button_face(b: Button, icon: String, label: String, toggle := false) -> vo
 		var words: String = b.get_meta("label")
 		var font := b.get_theme_font("font")
 		var fs := b.get_theme_font_size("font_size")
-		var tw := tex.get_width() + 4.0 if tex else 0.0
+		var tw := tex.get_width() + 4.0 if tex and not toggle else 0.0
 		var x := roundf((b.size.x - tw - font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) / 2.0)
 		var on := b.button_pressed
 		var col: Color = b.get_theme_color("font_pressed_color" if on else "font_color")
 		if toggle:
 			col = Color(1.0, 0.85, 0.3) if on else Color.WHITE
 		if tex:
-			b.draw_texture(tex, Vector2(x, roundf((b.size.y - tex.get_height()) / 2.0)), Color.WHITE)
+			var ix := b.get_theme_stylebox("normal").get_margin(SIDE_LEFT) if toggle else x
+			b.draw_texture(tex, Vector2(ix, roundf((b.size.y - tex.get_height()) / 2.0)), Color.WHITE)
 		b.draw_string(font, Vector2(x + tw, roundf((b.size.y + font.get_ascent(fs) - font.get_descent(fs)) / 2.0)), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col))
 
 
@@ -520,15 +524,15 @@ func _draw_prio(b: Button, pri: int, on: bool) -> void:
 # A 제작 card: icon in its rarity frame, name, stock and price; the auto mark turning; a bar while it is being made.
 func _draw_craft_card(b: Button, k: String) -> void:
 	var known: bool = _craft_known(k)
-	var furn: bool = S.FURNITURE.has(k)
-	_card_icon(b, _furn_tex(k) if furn else _icon(k), S.RARITY_COLORS[_craft_rarity(k)], known)
+	var furn: bool = not _by_hand(k).is_empty()
+	_card_icon(b, _furn_tex(k) if S.FURNITURE.has(k) else _icon(k), S.RARITY_COLORS[_craft_rarity(k)], known)
 	if not known:
 		return
 	if furn:
-		var fu: Dictionary = S.FURNITURE[k]
+		var fu := _by_hand(k)
 		b.draw_string(get_theme_default_font(), Vector2(40, 16), fu["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
 		var have: int = main.furniture.get(k, 0)
-		_draw_segs(b, Vector2(40, 33), [["box", "%d" % have, Color.WHITE if have > 0 else EMPTY_COL], ["gold", "+%d" % fu["appeal"], GOLD_COL]])
+		_draw_segs(b, Vector2(40, 33), [["box", "%d" % have, Color.WHITE if have > 0 else EMPTY_COL], ["gold", "+%d" % fu["appeal"], GOLD_COL] if S.FURNITURE.has(k) else ["up", _part_short(k), GOLD_COL]])
 		_draw_craft_bar(b, k)
 		return
 	var nm: String = S.PRODUCTS[k]["name"]
@@ -539,11 +543,41 @@ func _draw_craft_card(b: Button, k: String) -> void:
 	_draw_craft_bar(b, k)
 
 
+# Furniture and poster parts: made by hand only, kept on main.furniture. {} for everything else.
+func _by_hand(k: String) -> Dictionary:
+	return S.FURNITURE.get(k, S.FEST_PARTS.get(k, {}))
+
+
+func _part_short(k: String) -> String: # what a poster part adds, as short as a card needs
+	var fp: Dictionary = S.FEST_PARTS[k]
+	if fp["part"] == "band":
+		return "D-%d" % fp["days"]
+	if fp["part"] == "main" and S.MONSTERS.has(fp["target"]):
+		return "열림" # a hunt's ad opens it and nothing else
+	return "+%d%%" % int(round((S.FEST_AD if fp["part"] == "main" else S.FEST_DECO) * 100.0))
+
+
+func _part_fx(k: String) -> String:
+	var fp: Dictionary = S.FEST_PARTS[k]
+	if fp["part"] == "band":
+		return "행사 D-%d" % fp["days"]
+	if fp["part"] == "main": # the season's own things open only while their ad is up
+		var t: String = fp["target"]
+		if S.MONSTERS.has(t):
+			return "%s 토벌 열림" % S.MONSTERS[t]["name"]
+		return "%s 열림 · 값 %s" % [S.PRODUCTS.get(t, S.DISHES.get(t, {}))["name"], _part_short(k)]
+	return "%s %s" % [{"crowd": "손님", "pub": "호프 손님", "dish": "요리", "inn": "숙박비"}[fp["boost"]], _part_short(k)]
+
+
 func _craft_known(k: String) -> bool:
+	if S.FEST_PARTS.has(k):
+		return main.fest_part_open(k)
 	return main.furniture_open(k) if S.FURNITURE.has(k) else main.unlocked(k)
 
 
 func _craft_rarity(k: String) -> int:
+	if S.FEST_PARTS.has(k):
+		return 0
 	return S.FURNITURE[k]["grade"] if S.FURNITURE.has(k) else S.product_rarity(k)
 
 
@@ -567,8 +601,8 @@ func _craft_needs(k: String) -> Dictionary:
 		for m in S.RECIPES[k]:
 			out[m] = [main.materials.get(m, 0), S.RECIPES[k][m], S.MATERIALS[m]["name"]]
 	else:
-		var u: Dictionary = S.FURNITURE[k] if S.FURNITURE.has(k) else S.UPGRADED[k]
-		for b in u["base"]:
+		var u: Dictionary = _by_hand(k) if not _by_hand(k).is_empty() else S.UPGRADED[k]
+		for b in u.get("base", {}):
 			out[b] = [main.backroom.get(b, 0), u["base"][b], S.PRODUCTS[b]["name"] + " (보유)"]
 		for m in u["mats"]:
 			out[m] = [main.materials.get(m, 0), u["mats"][m], S.MATERIALS[m]["name"]]
@@ -615,7 +649,7 @@ func _refresh_craft() -> void:
 		craft_rows[k].queue_redraw()
 	var k := craft_sel
 	var p := craft_pane
-	var furn: bool = S.FURNITURE.has(k)
+	var furn: bool = not _by_hand(k).is_empty()
 	p["make"].visible = furn
 	p["auto"].visible = not furn
 	p["prio"][0].get_parent().visible = not furn
@@ -663,18 +697,19 @@ func _paint_needs(p: Dictionary, k: String) -> void:
 		_set_need(p["needs"][m], needs[m][0], needs[m][1], true)
 
 
-# The pane for a piece of furniture: what it takes, what it adds to a night and [만들기].
+# The pane for a hand-made piece (furniture, poster part): what it takes, what it adds and [만들기].
 func _refresh_craft_furn(p: Dictionary, k: String) -> void:
-	var fu: Dictionary = S.FURNITURE[k]
+	var fu := _by_hand(k)
+	var furn: bool = S.FURNITURE.has(k)
 	var known: bool = _craft_known(k)
-	_pane_head(p, _furn_tex(k), fu["name"], "", not known, S.RARITY_COLORS[fu["grade"]])
+	_pane_head(p, _furn_tex(k) if furn else _icon(k), fu["name"], "", not known, S.RARITY_COLORS[_craft_rarity(k)])
 	for key in ["sig", "where"]:
 		p[key].visible = false
 	p["price"].get_parent().visible = false
 	p["stars"].get_parent().visible = false
 	p["fx"].get_parent().get_parent().visible = known
-	p["fx"].get_parent().get_child(0).texture = _ui("gold")
-	p["fx"].text = "숙박비 +%dG" % fu["appeal"]
+	p["fx"].get_parent().get_child(0).texture = _ui("gold" if furn else "up")
+	p["fx"].text = "숙박비 +%dG" % fu["appeal"] if furn else _part_fx(k)
 	p["needs_row"].visible = known
 	p["foot"].visible = known
 	if not known:
@@ -698,12 +733,9 @@ var region_view: VBoxContainer
 var region_title: Label
 var region_grade: Label
 var region_bar: ProgressBar
-var selected_rnode := "visit"
-var upg_region := "meadow"    # region whose tree the 지역 page shows
 var upg_group := 0             # the 연구 list shows one of UPG_GROUPS
-var upg_cur := 0              # the picked row's kind: 0 guild upgrade, 1 region node, 2 연금실 research
-var upg_pick := "u:showcase"  # the picked row: u:<upgrade> · n:<region>:<node> · r:<research>
-var upg_fold := {}            # row id -> opened
+var upg_cur := 0              # the picked row's kind: 0 guild upgrade, 1 연금실 research
+var upg_pick := "u:sets"  # the picked row: u:<upgrade> · r:<research>
 var upg_list_key := ""        # what the 연구 list was last built from
 var lab_sel := "r_pudding"
 var region_badge: TextureRect
@@ -852,6 +884,7 @@ const TREE_STEP := 8.0 # the 지도 list indents this much per level, with an �
 
 # One row of the region list. With on_pick the whole row is a target (frame, brighter, lights up on hover);
 # without it the row only shows something (no frame, dim). level 1, 2 = under a region, drawn as ㄴ, ㄴㄴ.
+# The 지도 list only indents (no ㄴ lines there).
 # off = can be picked but not in use yet (a locked region): dark, grey edge, dim contents.
 func _list_row(level: int, kind: String, picked: bool, on_pick := Callable(), off := false, into: Control = null) -> HBoxContainer:
 	var live := on_pick.is_valid()
@@ -890,6 +923,8 @@ func _list_row(level: int, kind: String, picked: bool, on_pick := Callable(), of
 		tree.custom_minimum_size = Vector2(TREE_STEP * level + 2, 0)
 		tree.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tree.draw.connect(func():
+			if not into: # 지도: indent only
+				return
 			var col := Color(1.0, 0.85, 0.5, 0.45)
 			for i in level:
 				var x := 2.0 + i * TREE_STEP
@@ -1008,9 +1043,18 @@ func show_offers() -> void:
 
 
 
+# What 지도 lists: a posted one stays, to be changed on the same card. Season hunts come only from the poster.
+func _map_offers() -> Array:
+	return (main.job_offers + main.jobs).filter(func(o): return not _seasonal(o["monster"]))
+
+
+func _seasonal(m: String) -> bool:
+	return S.MONSTERS.get(m, {}).has("season")
+
+
 # Left: the regions in order; under an unfolded one its requests (new and posted), then the hall of fame.
 func _refresh_map_list() -> void:
-	var offers: Array = main.job_offers + main.jobs # a posted one stays listed, to be changed on the same card
+	var offers: Array = _map_offers()
 	var ids: Array = offers.map(func(o): return o["id"])
 	if map_offer_mode and not offer_sel in ids:
 		map_offer_mode = false
@@ -1073,18 +1117,6 @@ func _refresh_map_list() -> void:
 			if not open or not map_fold.get(k, false):
 				continue
 			_offer_rows(here, k) # the region's requests right under it (deep ones mixed in)
-			if not k in main.deep_regions: # deep monsters not open yet: a dim row each
-				for m in S.MONSTERS:
-					if S.MONSTERS[m]["region"] == k and S.MONSTERS[m].get("deep", false):
-						var lh := _list_row(1, "job", false)
-						var lock := _pic(_ui("lock"))
-						lock.custom_minimum_size.x = 22 # in the faces' column
-						lh.add_child(_ignore(lock))
-						var ln := Label.new()
-						ln.text = "???"
-						ln.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-						lh.add_child(_ignore(ln))
-						lh.get_parent().tooltip_text = "%s급 정복 시 열림" % S.GRADES[S.DEEP_GRADE]
 	for k in map_rows: # live: grade and conquest bar
 		var r: Dictionary = map_rows[k]
 		var g: int = main.region_progress[k]["grade"]
@@ -1166,7 +1198,7 @@ func _refresh_map_offers() -> void:
 	side.clear()
 	if not on:
 		return
-	for o in main.job_offers + main.jobs:
+	for o in _map_offers():
 		if o["id"] == offer_sel:
 			_offer_side(host, o)
 
@@ -1219,7 +1251,7 @@ func _refresh_map() -> void:
 	region_surv.text = "생존 %d%%" % int(round(main.survival(k) * 100))
 	var deep_open: bool = k in main.deep_regions
 	region_far.text = _far_word(S.REGION_FAR[k])
-	var times: Array = S.MONSTERS.keys().filter(func(m): return S.MONSTERS[m]["region"] == k and (deep_open or not S.MONSTERS[m].get("deep", false))) \
+	var times: Array = S.MONSTERS.keys().filter(func(m): return S.MONSTERS[m]["region"] == k and not _seasonal(m) and (deep_open or not S.MONSTERS[m].get("deep", false))) \
 		.map(func(m): return int(round(S.job_time({"monster": m, "count": main.job_count_now(m)}))))
 	region_far.get_parent().tooltip_text = "거리: 의뢰에 %d~%d시간 걸려요" % [S.game_hours(times.min()), S.game_hours(times.max())] if not times.is_empty() else ""
 	region_desc.text = r["desc"]
@@ -1231,7 +1263,7 @@ func _refresh_map() -> void:
 				ch.queue_free()
 		var brown := Color(0.55, 0.42, 0.28)
 		for m in S.MONSTERS: # what is hunted here; the deep ones stay dark until the deep area opens
-			if S.MONSTERS[m]["region"] != k:
+			if S.MONSTERS[m]["region"] != k or _seasonal(m):
 				continue
 			var seen: bool = deep_open or not S.MONSTERS[m].get("deep", false)
 			_frame_cell(region_people, _mon_tex(m), Color(0.7, 0.36, 0.3) if seen else Color(0.35, 0.3, 0.27),
@@ -1251,34 +1283,6 @@ func _refresh_map() -> void:
 		region_action.self_modulate = Color.WHITE if off else _shine() # glows with its padlock while it can be bought
 
 
-func _refresh_region_node() -> void:
-	var k := upg_region
-	var g: int = main.region_progress[k]["grade"]
-	var sel: Dictionary = S.REGION_NODES[selected_rnode]
-	var p := upgrade_pane
-	var have: bool = main.region_has(k, selected_rnode)
-	_pane_head(p, _region_tex(k), sel["name"], "Lv %d/1" % int(have), false)
-	p["price"].get_parent().visible = false
-	var need := [] # [[picture, hover name]] still missing
-	if g < sel["grade"]:
-		var want: String = S.GRADES[mini(int(sel["grade"]), S.GRADES.size() - 1)]
-		need.append([_ui("grade_" + want.to_lower()), "%s 지역 %s급" % [S.REGIONS[k]["name"], want]])
-	if sel["parent"] != "" and not main.region_has(k, sel["parent"]):
-		need.append([_region_tex(k), S.REGION_NODES[sel["parent"]]["name"]])
-	p["desc"].text = sel["desc"]
-	_show_reqs([] if have else need)
-	p["need"].visible = false
-	var can: bool = main.can_buy_region_node(k, selected_rnode)
-	p["buy"].icon = _ui("ok") if have else _ui("star") if can or need.is_empty() else _ui("lock")
-	p["buy"].text = "" if have else "1" if can or need.is_empty() else ""
-	p["buy"].add_theme_color_override("font_disabled_color", Color(1.0, 0.45, 0.4) if need.is_empty() and not have else Color(0.6, 0.6, 0.6))
-	p["buy"].tooltip_text = "강화됨" if have else "강화 (지역 포인트 1)" if can else "포인트 부족" if need.is_empty() else "조건 부족"
-	p["buy"].disabled = not can
-
-
-# Region nodes in list order (parents come from REGION_NODES)
-const RNODE_ORDER := ["visit", "fee", "cheap", "loot"]
-
 # Guild upgrades in list order: key -> parent ("" = root)
 const UPGRADE_TREE := {
 	"fridge": "", "sets": "",
@@ -1292,15 +1296,15 @@ const UPGRADE_TREE := {
 }
 
 # The 연구 list's groups (2026-12-12 사용자). The heads (main.AUTO_OPEN: 호프·공방·청소부 1) open by
-# themselves and are not listed. 레시피 is every r_* research; 의뢰 ends with the region rows.
+# themselves and are not listed, nor are main.RANK_GIFTS (room grows with the guild rank). 레시피 is every r_* research.
 const UPG_GROUPS := [
-	["가게", ["showcase", "cold", "hot", "sets", "ad", "supplier", "appraiser", "cleaner", "candle", "design"]],
-	["호프", ["pub_tables", "pub_chairs", "pub_tap", "pub_sets", "pub_snack", "pub_bard", "toilet", "inn", "inn_rooms"]],
-	["공방", ["forge", "forge_size", "craftsman", "signature", "fridge"]],
-	["의뢰", ["board_size", "board_appeal"]],
+	["가게", ["sets", "ad", "board_appeal", "supplier", "appraiser", "cleaner", "candle", "design"]],
+	["호프", ["pub_tap", "pub_sets", "pub_snack", "pub_bard", "toilet", "inn"]],
+	["공방", ["forge", "craftsman", "signature", "fridge"]],
 	["레시피", []],
 ]
-const UPG_UNDER := ["forge_size", "pub_bard", "inn_rooms", "board_appeal"] # drawn ㄴ under the row before it
+const UPG_UNDER := ["pub_bard"] # one ㄴ deeper: it follows the row before it
+const UPG_HEADS := ["", "pub", "workshop", ""] # the upgrade a group's head row stands for ("" = a name only)
 
 
 # 연구: the 의뢰 list on the right, one group at a time (the bar's buttons), the picked entry on the left.
@@ -1329,8 +1333,6 @@ func _upgrade_tab() -> Control:
 	inv["buy"] = _foot_button(inv["foot"], "")
 	inv["buy"].pressed.connect(func():
 		if upg_cur == 1:
-			main.buy_region_node(upg_region, selected_rnode)
-		elif upg_cur == 2:
 			main.start_research(lab_sel)
 		elif selected_upgrade == "design":
 			main.upgrade_style(_upg("design")["slot"])
@@ -1350,7 +1352,7 @@ func _upgrade_tab() -> Control:
 
 func _upg_show(i: int) -> void: # a group, with its first entry picked
 	upg_group = i
-	upg_pick = _upg_rows()[0]["id"]
+	upg_pick = _upg_rows()[1]["id"] # the first entry under the head
 	refresh()
 
 
@@ -1358,9 +1360,9 @@ func grid_scroll_top() -> void:
 	upgrade_pane["grid"].get_parent().scroll_vertical = 0
 
 
-# One row of the list: {id, level, name, tex, state (max/some/open/locked/busy), lv, max, kids}; a region row has points.
+# One row of the list: {id, level, name, tex, state (max/some/open/locked/busy), lv, max}.
 func _upg_row(id: String, level: int, name: String, tex: Texture2D, state: String, lv := 0, top := 0) -> Dictionary:
-	return {"id": id, "level": level, "name": name, "tex": tex, "state": state, "lv": lv, "max": top, "kids": false}
+	return {"id": id, "level": level, "name": name, "tex": tex, "state": state, "lv": lv, "max": top}
 
 
 func _guild_row(key: String, level: int) -> Dictionary:
@@ -1374,62 +1376,32 @@ func _guild_row(key: String, level: int) -> Dictionary:
 func _lab_row(k: String, level: int) -> Dictionary:
 	var l: int = S.rlv(k)
 	var top: int = S.research_max(k)
-	var req: String = S.RESEARCH[k]["req"]
-	var locked: bool = main.lv("fridge") == 0 or (req != "" and S.rlv(req) == 0)
+	var rank: int = S.RESEARCH[k].get("rank", 0)
+	var low: bool = main.rep_level() < rank # the guild rank that opens it, as a badge on the row
+	var locked: bool = main.lv("fridge") == 0 or low
 	var state := "busy" if k == main.researching.get("key", "") else "max" if l >= top else "some" if l > 0 else "locked" if locked else "open"
-	return _upg_row("r:" + k, level, S.RESEARCH[k]["name"].trim_prefix("레시피: "), _lab_icon(k), state, l, top)
-
-
-func _lab_rows(rows: Array, parent: String) -> void: # the recipes that follow one, ㄴ rows
-	for k in S.RESEARCH:
-		if S.RESEARCH[k]["req"] == parent:
-			rows.append(_lab_row(k, 1))
-			_lab_rows(rows, k)
-
-
-func _node_rows(rows: Array, r: String) -> void:
-	var g: int = main.region_progress[r]["grade"]
-	for n in RNODE_ORDER:
-		if not S.REGION_NODES.has(n):
-			continue
-		var node: Dictionary = S.REGION_NODES[n]
-		var got: bool = main.region_has(r, n)
-		var reachable: bool = g >= node["grade"] and (node["parent"] == "" or main.region_has(r, node["parent"]))
-		rows.append(_upg_row("n:%s:%s" % [r, n], 1, node["name"], _region_tex(r), "max" if got else "open" if reachable else "locked", int(got), 1))
+	var row := _upg_row("r:" + k, level, S.RESEARCH[k]["name"].trim_prefix("레시피: "), _lab_icon(k), state, l, top)
+	row["rank"] = rank if low else 0
+	return row
 
 
 func _upg_rows() -> Array:
 	var rows := []
+	var head: String = UPG_HEADS[upg_group]
+	var rank: int = S.UPGRADE_REP.get(head, 0) # 가게 is open from the start (F)
+	rows.append({"id": "u:" + head if head != "" else "", "level": 0, "name": UPG_GROUPS[upg_group][0], "head": true,
+		"rank": rank if UPG_GROUPS[upg_group][0] != "레시피" else -1, "low": main.rep_level() < rank, "state": ""})
 	for key in UPG_GROUPS[upg_group][1]:
-		rows.append(_guild_row(key, int(key in UPG_UNDER)))
+		rows.append(_guild_row(key, 1 + int(key in UPG_UNDER)))
 	if UPG_GROUPS[upg_group][0] == "레시피":
-		for k in S.RESEARCH:
-			if k.begins_with("r_") and S.RESEARCH[k]["req"] == "":
-				rows.append(_lab_row(k, 0))
-				_lab_rows(rows, k)
-	if UPG_GROUPS[upg_group][0] != "의뢰":
-		return rows
-	for r in S.REGIONS: # locked regions stay a mystery
-		var open: bool = main.region_open(r)
-		var row := _upg_row("g:" + r, 0, S.REGIONS[r]["name"] if open else "???", _region_tex(r), "open" if open else "locked")
-		row["kids"] = open
-		if open:
-			row["points"] = main.region_points(r)
-		rows.append(row)
-		if open and upg_fold.get(row["id"], false):
-			_node_rows(rows, r)
+		for k in S.RESEARCH: # in data order: the ranks that open them
+			if k.begins_with("r_"):
+				rows.append(_lab_row(k, 1))
 	return rows
 
 
 func _upg_tap(e: Dictionary) -> void:
-	var id: String = e["id"]
-	if e["kids"]:
-		upg_fold[id] = not upg_fold.get(id, false)
-	if id.begins_with("g:"): # a region row has nothing to buy: opening it picks its first node
-		if upg_fold[id]:
-			upg_pick = "n:%s:%s" % [id.substr(2), RNODE_ORDER[0]]
-	else:
-		upg_pick = id
+	upg_pick = e["id"]
 	refresh()
 
 
@@ -1445,14 +1417,13 @@ func _upg_list() -> void:
 		ch.queue_free()
 	for x in rows:
 		var e: Dictionary = x
-		var group: bool = e["id"].begins_with("g:")
+		if e.has("head"):
+			_upg_head(e, grid)
+			continue
 		var locked: bool = e["state"] == "locked"
-		var h := _list_row(e["level"], "region" if e["level"] == 0 else "job", e["id"] == upg_pick,
-			Callable() if group and locked else func(): _upg_tap(e), locked, grid)
+		var h := _list_row(e["level"], "job", e["id"] == upg_pick, func(): _upg_tap(e), locked, grid)
 		var row: Control = h.get_parent()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if e["level"] == 0:
-			row.custom_minimum_size.y = 40 # a group, as the 의뢰 list's region rows
 		var cell := _frame_cell(h, e["tex"], Color(0.55, 0.42, 0.28), "", 22.0)
 		cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_ignore(cell)
@@ -1461,25 +1432,48 @@ func _upg_list() -> void:
 		nm.clip_text = true
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(_ignore(nm))
-		if group: # what there is to spend: region points
-			if not locked:
-				var l := _chip(h, "star", "", 16)
-				l.text = "%d" % e["points"]
-				_ignore(l.get_parent())
-				row.tooltip_text = "의뢰를 마쳐 지역 등급이 오를 때마다 포인트가 생겨요"
-		else:
-			var num := Label.new()
-			num.text = "%d/%d" % [e["lv"], e["max"]]
-			num.custom_minimum_size = Vector2(28, 0)
-			num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			num.add_theme_font_size_override("font_size", 11)
-			if e["state"] == "max":
-				num.add_theme_color_override("font_color", Color(0.7, 1.0, 0.65))
-			h.add_child(_ignore(num))
+		if e.get("rank", 0) > 0:
+			var badge := _pic(_ui("rank_" + S.GUILD_RANKS[e["rank"]]))
+			badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(_ignore(badge))
+		var num := Label.new()
+		num.text = "%d/%d" % [e["lv"], e["max"]]
+		num.custom_minimum_size = Vector2(28, 0)
+		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		num.add_theme_font_size_override("font_size", 11)
+		if e["state"] == "max":
+			num.add_theme_color_override("font_color", Color(0.7, 1.0, 0.65))
+		h.add_child(_ignore(num))
 		var mark := _pic(_lock_tex() if locked else _ui("ok") if e["state"] == "max" else _ui("clock") if e["state"] == "busy" else null)
 		mark.custom_minimum_size = Vector2(12, 12)
 		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(_ignore(mark))
+
+
+# A group's head, as the 의뢰 list's region rows: its name and the guild rank that opens it, dim until then.
+func _upg_head(e: Dictionary, grid: Control) -> void:
+	var tap: Callable = func(): _upg_tap(e)
+	var h := _list_row(0, "region", e["id"] != "" and e["id"] == upg_pick, tap if e["id"] != "" else Callable(), false, grid)
+	var row: Control = h.get_parent()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.custom_minimum_size.y = 40
+	if e["id"] == "": # not tappable, so _list_row gave it no edge: the same one as the other rows, no lighter
+		var edged := row.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+		edged.border_color = Color(1.0, 0.85, 0.5, 0.6)
+		edged.set_border_width_all(1)
+		row.add_theme_stylebox_override("panel", edged)
+	h.modulate = Color(1, 1, 1, 0.5) if e["low"] else Color.WHITE
+	var nm := Label.new()
+	nm.text = e["name"]
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(_ignore(nm))
+	if e["rank"] >= 0:
+		var badge := _pic(_ui("rank_" + S.GUILD_RANKS[e["rank"]]))
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(_ignore(badge))
+		var pad := Control.new() # in line with the lock column below
+		pad.custom_minimum_size = Vector2(12, 0)
+		h.add_child(_ignore(pad))
 
 
 # [[picture, hover name]] the picked entry still waits for.
@@ -1530,8 +1524,9 @@ func _refresh_lab() -> void:
 	var running: bool = busy == lab_sel
 	if running:
 		why = "연구 중 %d시간" % S.game_hours(main.researching["t"])
-	var req: String = r["req"]
-	_show_reqs([[_lab_icon(req), S.RESEARCH[req]["name"]]] if req != "" and S.rlv(req) == 0 else [])
+	var rank: int = r.get("rank", 0)
+	var rank_name: String = S.GUILD_RANKS[rank]
+	_show_reqs([[_ui("rank_" + rank_name), "길드 %s급" % rank_name]] if main.rep_level() < rank else [])
 	p["need"].text = why if running or why == "연구 중" else ""
 	p["need"].visible = p["need"].text != ""
 	p["buy"].icon = _ui("ok") if why == "완료" else null if why == "" else _ui("lock") if not running else _ui("clock")
@@ -1578,13 +1573,8 @@ func _refresh_upgrades() -> void:
 	_upg_list()
 	upgrade_pane["mats"].visible = false # only 연금실 research shows them
 	var pick := upg_pick.split(":")
-	upg_cur = {"u": 0, "n": 1, "r": 2}[pick[0]]
+	upg_cur = 1 if pick[0] == "r" else 0
 	if upg_cur == 1:
-		upg_region = pick[1]
-		selected_rnode = pick[2]
-		_refresh_region_node()
-		return
-	if upg_cur == 2:
 		lab_sel = pick[1]
 		_refresh_lab()
 		return
@@ -1861,6 +1851,11 @@ func _rebuild_receipts(live: Dictionary) -> void:
 	for box in [receipts_box, today_box]:
 		for ch in box.get_children():
 			ch.queue_free()
+	var exam_row := _list_row(0, "region", receipt_sel == "exam", func(): receipt_sel = "exam", false, receipts_box)
+	exam_row.add_child(_ignore(_pic(_medal_tex(3))))
+	var exam_nm := Label.new()
+	exam_nm.text = "본부 시험"
+	exam_row.add_child(_ignore(exam_nm))
 	_receipt_row("live", live)
 	var shown := live
 	var list: Array = main.receipts.duplicate()
@@ -1871,7 +1866,28 @@ func _rebuild_receipts(live: Dictionary) -> void:
 		if key == receipt_sel:
 			shown = r.duplicate()
 			shown["closed"] = true
+	if receipt_sel == "exam":
+		_exam_page()
+		return
 	today_box.add_child(_receipt_box(shown, "%d일차%s" % [int(shown["day"]), "" if shown.has("closed") else " · 진행 중"]))
+
+
+# The two 본부 시험: the medals and what each needs (× the best of the last 3 days); the one running today is gold-edged.
+func _exam_page() -> void:
+	var running: String = main.event["kind"] if main.event_running() else ""
+	for kind in S.EVENTS:
+		var v := _card(today_box)
+		var head := Label.new()
+		head.text = S.EVENTS[kind]["name"]
+		head.add_theme_font_size_override("font_size", 12)
+		if kind == running:
+			head.add_theme_color_override("font_color", GOLD_COL)
+		v.add_child(head)
+		var meds := HBoxContainer.new()
+		meds.add_theme_constant_override("separation", 4)
+		for mi in 3:
+			_cell_under(meds, _medal_tex(mi + 1), _medal_edge(mi + 1), ["동메달", "은메달", "금메달"][mi]).text = "×%.1f" % S.EXAM_STEPS[mi]
+		v.add_child(meds)
 
 
 # 승급: the next goal and what is left of it (the ? by the guild name opens here).
@@ -1887,6 +1903,16 @@ func _rank_card(parent: Control) -> Control:
 	audit_ui["head"] = v.get_child(v.get_child_count() - 2)
 	for it in AUDIT_ITEMS:
 		var tip := "%s: 지금 / 다음 등급 목표" % it[2]
+		if it[0].begins_with("fac_"):
+			audit_ui[it[0]] = _chip(grid, "gold", tip)
+			var pic: TextureRect = audit_ui[it[0]].get_parent().get_child(0)
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			pic.custom_minimum_size = Vector2(12, 12)
+			pic.texture = _fac_icon(it[0].substr(4))
+			audit_ui[it[0]].add_theme_font_size_override("font_size", 12)
+			audit_ui[it[0]].get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			continue
 		if it[0] == "gold": # the coin before it, as the other money lines
 			audit_ui[it[0]] = _chip(grid, "gold", tip)
 			audit_ui[it[0]].add_theme_font_size_override("font_size", 12)
@@ -1952,6 +1978,8 @@ func refresh() -> void:
 	_refresh_map()
 	_refresh_jobs()
 	_refresh_inn()
+	_refresh_fest_board()
+	_refresh_fac()
 	_refresh_mercs()
 	_refresh_dishes()
 
@@ -1968,17 +1996,15 @@ func refresh() -> void:
 	var key: int = main.receipts.size() * 100000 + (int(main.receipts[-1]["day"]) if not main.receipts.is_empty() else 0)
 	if key != receipts_seen and receipts_seen >= 0 and not main.receipts.is_empty():
 		receipt_sel = str(int(main.receipts[-1]["day"])) # a day just closed: its receipt comes up
-	if receipt_sel != "live" and not main.receipts.any(func(rc): return str(int(rc["day"])) == receipt_sel):
+	if receipt_sel != "live" and receipt_sel != "exam" and not main.receipts.any(func(rc): return str(int(rc["day"])) == receipt_sel):
 		receipt_sel = "live"
 	receipts_seen = key
-	var all_key := "%s|%d|%s" % [live_key, key, receipt_sel]
+	var all_key := "%s|%d|%s|%s" % [live_key, key, receipt_sel, main.event.get("kind", "") if main.event_running() else ""]
 	if all_key != today_seen: # rebuilt only when something on it changed
 		today_seen = all_key
 		_rebuild_receipts(live)
 	if tabs.get_current_tab_control() == receipt_tab:
 		main.receipts_unread = 0
-	if tabs.get_current_tab_control() == event_tab:
-		_refresh_events()
 
 	for card in guild_cards:
 		card.visible = receipt_sel == "live"
@@ -2014,132 +2040,6 @@ func refresh() -> void:
 	_refresh_audit(lv)
 
 
-# ---------- 행사 tab: one seasonal festival per season (its 방침 on the left), and the 본부 시험 ----------
-const FEST_ICONS := ["event_flower", "event_festival", "event_harvest", "event_firstsnow"]
-var event_tab: Control
-var event_list: Container
-var event_pane := {}
-var event_group := -1 # 0-3 the seasons, 4 the guild exams; -1 = not opened yet: today's season
-var event_detail: VBoxContainer
-var event_sel := "exam_shop" # the exam picked on [시험]
-var event_seen_key := ""
-
-
-func _event_tab() -> Control: # the list-tab frame: details left, the list in the card bag, the group buttons over it
-	var box := VBoxContainer.new()
-	box.name = "행사"
-	var inv := _std_tab(box)
-	event_pane = inv
-	event_list = inv["grid"]
-	event_detail = inv["body"]
-	inv["sub"].visible = false
-	for i in 5:
-		var gb := _sub_button(["봄", "여름", "가을", "겨울", "시험"][i])
-		gb.pressed.connect(func():
-			event_group = i
-			refresh())
-		inv["bar"].add_child(gb)
-	return box
-
-
-func _refresh_events() -> void:
-	var today: int = main.day_of(main.game_time)
-	if event_group < 0:
-		event_group = S.season_of(today)
-	for i in 5:
-		event_pane["bar"].get_child(i).set_pressed_no_signal(i == event_group)
-	var running: String = main.event["kind"] if main.event_running() else ""
-	var key := "%d|%d|%d|%s|%s|%s" % [event_group, today, main.fest_now(), main.fest_pick, event_sel, running]
-	if key == event_seen_key:
-		return
-	event_seen_key = key
-	for box in [event_list, event_detail]:
-		for ch in box.get_children():
-			box.remove_child(ch)
-			ch.queue_free()
-	(event_list as GridContainer).columns = 2 if event_group == 4 else 1
-	if event_group == 4:
-		_exam_page(running)
-	else:
-		_fest_page(event_group, today)
-
-
-# The season's festival card and what only comes in that season (dim outside it); the three 방침 on the left.
-func _fest_page(se: int, today: int) -> void:
-	var fest: Dictionary = S.FESTS[se]
-	var on: bool = main.fest_now() == se
-	var left: int = main.fest_next_day(se) - today
-	var tex := _ui(FEST_ICONS[se])
-	var edge := Color(1.0, 0.85, 0.3) if on else Color(0.55, 0.42, 0.28)
-	var card := _card_button(event_list, func(b: Button):
-		_card_icon(b, tex, edge)
-		var font := get_theme_default_font()
-		b.draw_string(font, Vector2(40, 25), fest["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 100, 12, Color.WHITE)
-		b.draw_string(font, Vector2(b.size.x - 58, 14), "진행 중" if on else "D-%d" % left, HORIZONTAL_ALIGNMENT_RIGHT, 52, 10, edge if on else Color(0.8, 0.75, 0.68)), func(): pass)
-	card.set_pressed_no_signal(on) # lit only while the festival is on
-	card.pressed.connect(func(): card.set_pressed_no_signal(on))
-	var goods := VBoxContainer.new()
-	goods.add_theme_constant_override("separation", 2)
-	goods.modulate.a = 1.0 if se == S.season_of(today) else 0.45
-	event_list.add_child(goods)
-	var brown := Color(0.55, 0.42, 0.28)
-	var hunts: Array = S.MONSTERS.keys().filter(func(m): return S.MONSTERS[m].get("season", -1) == se)
-	var wares: Array = S.PRODUCTS.keys().filter(func(k): return S.PRODUCTS[k].get("season", -1) == se)
-	var dishes: Array = S.DISHES.keys().filter(func(k): return S.DISHES[k].get("season", -1) == se)
-	if not hunts.is_empty():
-		var row := _region_row("의뢰", goods)
-		for m in hunts:
-			_frame_cell(row, _mon_tex(m), Color(0.7, 0.36, 0.3), "%s 토벌" % S.MONSTERS[m]["name"], 30.0)
-	if not wares.is_empty():
-		var row := _region_row("상품", goods)
-		for k in wares:
-			_frame_cell(row, _icon(k), _item_edge(k), S.PRODUCTS[k]["name"], 30.0)
-	if not dishes.is_empty():
-		var row := _region_row("요리", goods)
-		for k in dishes:
-			_frame_cell(row, _icon(k), brown, S.DISHES[k]["name"], 30.0)
-
-	_pane_head(event_pane, tex, fest["name"], "", false, edge)
-	for p in fest["pol"].size(): # stacked 방침 buttons: fixed while the festival is on
-		var b := _sub_button("%s\n%s" % [fest["pol"][p][0], fest["pol"][p][1]])
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.add_theme_font_size_override("font_size", 11)
-		b.custom_minimum_size = Vector2(0, 40)
-		var mine: bool = int(main.fest_pick[se]) == p
-		b.button_pressed = mine
-		b.disabled = on and not mine
-		if on and not mine: # dim but readable: the choice is made until the festival ends
-			b.add_theme_color_override("font_disabled_color", Color(0.62, 0.58, 0.53))
-		if on:
-			b.tooltip_text = "행사 중에는 바꿀 수 없어요"
-		b.pressed.connect(func():
-			main.set_fest_pick(se, p)
-			event_seen_key = "" # also puts the pressed look back on a locked pick
-			refresh())
-		event_detail.add_child(b)
-
-
-# The two 본부 시험: the medals and what each needs (× the best of the last 3 days) under them.
-func _exam_page(running: String) -> void:
-	for key in S.EVENTS:
-		var kind: String = key
-		var on: bool = kind == running
-		var card := _card_button(event_list, func(b: Button):
-			_card_icon(b, _medal_tex(3), Color(1.0, 0.85, 0.3) if on else Color(0.55, 0.42, 0.28))
-			b.draw_string(get_theme_default_font(), Vector2(40, 25), S.EVENTS[kind]["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE),
-			func():
-				event_sel = kind
-				refresh())
-		card.set_pressed_no_signal(event_sel == kind)
-		card.set_meta("tip", S.EVENTS[kind]["name"])
-	_pane_head(event_pane, _medal_tex(3), S.EVENTS[event_sel]["name"], "", false, Color(1.0, 0.85, 0.3) if event_sel == running else Color(0.55, 0.42, 0.28))
-	var meds := HBoxContainer.new()
-	meds.add_theme_constant_override("separation", 4)
-	for mi in 3:
-		_cell_under(meds, _medal_tex(mi + 1), _medal_edge(mi + 1), ["동메달", "은메달", "금메달"][mi]).text = "×%.1f" % S.EXAM_STEPS[mi]
-	event_detail.add_child(meds)
-
-
 # The ? beside the guild name on the game screen: today's receipt, whose top says what the next rank takes.
 func show_rank_info() -> void:
 	receipt_sel = "live"
@@ -2153,8 +2053,12 @@ func _refresh_audit(lv: int) -> void:
 	audit_ui["head"].text = "길드 %s급 MAX" % main.rank_name() if top else "승급 %s → %s" % [main.rank_name(), S.GUILD_RANKS[mini(lv + 1, S.GUILD_RANKS.size() - 1)]]
 	for it in AUDIT_ITEMS:
 		var u: Label = audit_ui[it[0]]
-		(u.get_parent() if it[0] == "gold" else u).visible = p.has(it[0])
+		(u.get_parent() if it[0] == "gold" or it[0].begins_with("fac_") else u).visible = p.has(it[0])
 		if not p.has(it[0]):
+			continue
+		if it[0].begins_with("fac_"): # the facility's grade now / the one the next rank asks
+			u.text = "%s %s/%s" % [it[1], S.GUILD_RANKS[main.fac_grade(it[0].substr(4))], S.GUILD_RANKS[S.AUDIT_NEED[lv + 1]["fac"]]]
+			u.add_theme_color_override("font_color", Color(0.6, 0.95, 0.6) if p[it[0]] >= 1.0 else Color(0.9, 0.9, 0.9))
 			continue
 		var need: int = S.AUDIT_NEED[lv + 1][it[0]]
 		var have: int = int(main.audit_clean()) if it[0] == "clean" else main.region_grade("dragon") if it[0] == "dragon" else int(main.audit.get(it[0], 0))
@@ -2164,6 +2068,53 @@ func _refresh_audit(lv: int) -> void:
 			amount = "%s/%s" % [S.GRADES[have] if main.region_open("dragon") else "-", S.GRADES[mini(need, S.GRADES.size() - 1)]]
 		u.text = "%s %s" % [it[1], amount]
 		u.add_theme_color_override("font_color", Color(0.6, 0.95, 0.6) if full else Color(0.9, 0.9, 0.9))
+
+
+# ---------- 시설 등급: the badge on each placing board's head and on 요리 [세트] ----------
+
+var fac_badges := [] # [box, Callable giving the facility shown now ("" = none)]
+
+
+func _fac_icon(f: String) -> Texture2D:
+	match f:
+		"shop": return _ui("tab_display")
+		"board": return _ui("tab_post")
+	return _upg_icon({"forge": "forge", "pub": "sets", "inn": "inn"}[f])
+
+
+func _fac_badge(of: Callable) -> HBoxContainer:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	var n := Label.new() # filled cells, shown only while under half (that is why it is F)
+	n.add_theme_font_size_override("font_size", 10)
+	n.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+	box.add_child(n)
+	var pic := TextureRect.new()
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(pic)
+	fac_badges.append([box, of])
+	return box
+
+
+func _refresh_fac() -> void:
+	for b in fac_badges:
+		var box: HBoxContainer = b[0]
+		var f: String = b[1].call()
+		box.visible = f != "" and main.fac_open(f)
+		if not box.visible:
+			continue
+		var p: Array = main.fac_parts(f)
+		var sum := 0.0
+		for v in p[0]:
+			sum += v
+		box.tooltip_text = "평균 %.1f · %d/%d칸" % [sum / maxi(1, p[0].size()), p[1], p[2]]
+		var n: Label = box.get_child(0)
+		n.visible = float(p[1]) < S.FAC_FILL * p[2]
+		n.text = "%d/%d" % [p[1], p[2]]
+		(box.get_child(1) as TextureRect).texture = _ui("rank_" + S.GUILD_RANKS[main.fac_grade(f)])
 
 
 # ---------- 진열: backpack-style display grids ----------
@@ -2194,6 +2145,9 @@ var icons := {}
 
 
 func _icon(key: String) -> Texture2D:
+	var hunt: String = S.FEST_PARTS.get(key, {}).get("target", "")
+	if S.MONSTERS.has(hunt) and not ResourceLoader.exists("res://art/items/%s.png" % key):
+		return _mon_tex(hunt) # a hunt's ad with no art yet: the monster's face
 	if not icons.has(key):
 		var path := "res://art/items/%s.png" % key
 		icons[key] = load(path) if ResourceLoader.exists(path) else null
@@ -2281,6 +2235,7 @@ func _chip(parent: Control, icon: String, tip := "", min_w := 0) -> Label:
 var shelf_page: Control
 var board_page_box: Control
 var inn_page: Control
+var fest_board: Control
 
 
 # One tab, three screens: the shelf (진열), the wanted board (게시) and the attic inn (여관), switched over the left picture.
@@ -2290,7 +2245,8 @@ func _shelf_and_board() -> Control:
 	shelf_page = _display_tab()
 	board_page_box = _jobs_tab()
 	inn_page = _inn_tab()
-	for page in [shelf_page, board_page_box, inn_page]:
+	fest_board = _fest_board_tab()
+	for page in [shelf_page, board_page_box, inn_page, fest_board]:
 		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		wrap.add_child(page)
 	display_tab = wrap
@@ -2312,13 +2268,16 @@ func _show_page(which: String) -> void:
 		grid_area.get_meta("upkeep").call()
 	board_page_box.visible = which == "게시"
 	inn_page.visible = which == "여관"
+	fest_board.visible = which == "행사"
 
 
-# "< 매대 >" over the left picture of 진열 / 게시 / 여관: one head for all three, the arrows step through them.
+# "< 매대 >" over the left picture of 진열 / 게시 / 여관 / 행사: one head for all, the arrows step through them.
 func _left_pages() -> Array: # the left boards in arrow order
 	var pages := ["진열", "게시"]
 	if main.inn_room_count() > 0:
 		pages.append("여관") # the attic, once built
+	if main.lv("workshop") > 0:
+		pages.append("행사") # the festival posters (their parts are made in the workshop)
 	if main.lv("workshop") > 0:
 		pages.append("대장간")
 	return pages
@@ -2344,7 +2303,7 @@ func _draw_cell_line(c: Control, cr: Rect2) -> void: # one empty cell of a placi
 # edge and sides, the board's own picture (frame_<kind>: 토벌 roof, 여관 windows and door, 대장간 anvil) between them.
 func _draw_frame(c: Control, kind: String) -> void:
 	var full := Rect2(Vector2.ZERO, FRAME_SIZE)
-	var shelf := _ui("frame_shelf")
+	var shelf := _ui("frame_" + kind if kind.begins_with("poster") else "frame_shelf") # a season poster is its own rim too
 	var pts := PackedVector2Array() # cut to round corners (the pictures themselves are square)
 	var uvs := PackedVector2Array()
 	for corner in 4: # top left, top right, bottom right, bottom left
@@ -2430,12 +2389,18 @@ func _left_switch(pic: Control, here: String) -> void:
 	var title: Label = made[0]
 	var arrows: Array = made[1]
 	title.text = {"진열": "매대", "게시": "토벌"}.get(here, here) # shown name; `here` stays the page key
+	var badge := _fac_badge(func(): return {"진열": "shop", "게시": "board", "여관": "inn", "대장간": "forge"}.get(cur.call(), ""))
+	title.add_child(badge) # at the name's right end; the name stays centred
+	badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	badge.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var row: Control = title.get_parent()
 	var upkeep := func(): # an end arrow goes clear but keeps its room: the name never shifts
 		var pages := _left_pages()
 		var at: String = cur.call()
 		title.text = {"진열": "매대", "게시": "토벌"}.get(at, at)
 		_switch_ends(arrows, pages.find(at), pages.size())
+		_refresh_fac()
 	row.visibility_changed.connect(upkeep) # the attic is built on another tab, so showing again is soon enough
 	pic.set_meta("upkeep", upkeep)
 	upkeep.call()
@@ -2684,6 +2649,178 @@ func _refresh_inn() -> void:
 		inn_sel = -1
 	inn_pane["trash"].visible = inn_sel >= 0
 	inn_area.queue_redraw()
+
+
+# ---------- 행사 판: each season's festival poster (ribbon on top, two ads in the middle, 4 decorations below) ----------
+
+const PART_EDGE := Color(0.55, 0.42, 0.28) # poster parts have no grade
+var fest_area: Control
+var fest_pane := {}
+var fest_cards := {}         # part key -> its card
+var fest_season := -1        # the poster shown; -1 = today's season
+var fest_key := ""           # part picked from the list
+var fest_sel := ""           # piece picked on the poster: "band", "a0", "a1", "d0".."d3"
+const FEST_ZONES := ["band", "a0", "a1", "d0", "d1", "d2", "d3"]
+
+
+func _fest_board_tab() -> Control:
+	var box := VBoxContainer.new()
+	box.name = "포스터"
+	fest_area = Control.new()
+	fest_area.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	fest_area.draw.connect(_draw_fest)
+	fest_area.gui_input.connect(_fest_input)
+	var inv := _std_tab(box, fest_area)
+	_left_switch(fest_area, "행사")
+	fest_pane = inv
+	for i in 4:
+		var sb := _sub_button(S.SEASON_NAMES[i])
+		sb.pressed.connect(func():
+			fest_season = i
+			fest_key = ""
+			fest_sel = ""
+			refresh())
+		inv["bar"].add_child(sb)
+	for key in S.FEST_PARTS:
+		var k: String = key
+		fest_cards[k] = _card_button(inv["grid"], func(b): _draw_part_card(b, k),
+			func():
+				fest_key = k
+				fest_sel = ""
+				refresh())
+		fest_cards[k].set_meta("tip", S.FEST_PARTS[k]["name"])
+		fest_cards[k].tooltip_text = _part_fx(k)
+	inv["trash"].tooltip_text = "빼기"
+	inv["trash"].pressed.connect(func():
+		main.poster_remove(fest_season, _fest_row(fest_sel), _fest_i(fest_sel))
+		fest_sel = ""
+		refresh())
+	return box
+
+
+func _fest_row(zone: String) -> String: # main.posters' key for a zone
+	return "ads" if zone.begins_with("a") else "deco" if zone.begins_with("d") else "band"
+
+
+func _fest_i(zone: String) -> int: # which ad or decoration
+	return int(zone.substr(1)) if zone != "band" else 0
+
+
+func _fest_zone(c: Vector2i) -> String:
+	return "band" if c.y == 0 else "d%d" % c.x if c.y == 3 else "a%d" % (c.x / 2)
+
+
+func _fest_rect(zone: String) -> Rect2:
+	if zone == "band":
+		return Rect2(FRAME_IN, Vector2(4, 1) * BCELL)
+	if zone.begins_with("a"):
+		return Rect2(_slot_rect(S.POSTER_AD_CELLS[_fest_i(zone)]).position, BCELL * 2.0)
+	return _slot_rect(S.POSTER_DECO_CELLS[_fest_i(zone)])
+
+
+func _fest_at(zone: String) -> String: # the part standing there ("" = empty)
+	var p: Dictionary = main.posters[fest_season]
+	return p["band"] if zone == "band" else p[_fest_row(zone)][_fest_i(zone)]
+
+
+func _fest_fits(key: String, zone: String) -> bool:
+	return {"band": "band", "main": "ads", "deco": "deco"}[S.FEST_PARTS[key]["part"]] == _fest_row(zone)
+
+
+func _draw_fest() -> void:
+	if fest_season < 0:
+		return
+	var art := "poster_%d" % fest_season
+	_draw_frame(fest_area, art if _ui("frame_" + art) else "poster") # board, season rim and slot grooves in one picture
+	var on: bool = main.fest_now() == fest_season
+	var when := "진행 중" if on else "D-%d" % (main.fest_next_day(fest_season) - main.day_of(main.game_time))
+	var font := get_theme_default_font() # on the right of the board's top plank, as the 여관's fee
+	var at := Vector2(FRAME_SIZE.x - 14.0 - font.get_string_size(when, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 19.0)
+	fest_area.draw_string_outline(font, at, when, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
+	fest_area.draw_string(font, at, when, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GOLD_COL)
+	for zone in FEST_ZONES:
+		var r := _fest_rect(zone)
+		var k := _fest_at(zone)
+		if k != "": # an empty slot is just the groove in frame_poster
+			_draw_piece_box(fest_area, r.grow(-2), PART_EDGE, zone == fest_sel)
+			var tex := _icon(k)
+			var wide := _ui("fband_wide_%d" % S.FEST_PARTS[k]["days"]) if zone == "band" else null # the ribbon says D-n itself
+			if wide:
+				tex = wide
+			if tex:
+				var room := r.size - Vector2(4, 4) if wide else Vector2.ONE * (minf(r.size.x, r.size.y) - 10.0)
+				var up := maxi(1, floori(minf(room.x / tex.get_width(), room.y / tex.get_height())))
+				var size := tex.get_size() * up
+				fest_area.draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).round(), size), false)
+		if fest_key != "" and not _fest_fits(fest_key, zone): # dim where it can't go
+			fest_area.draw_rect(r, Color(0, 0, 0, 0.35))
+
+
+# Tap-tap, as on the other boards: a part picked from the list goes onto its zone; a tapped ad or decoration moves.
+func _fest_input(e: InputEvent) -> void:
+	if not (e is InputEventMouseButton and e.pressed) or main.fest_now() == fest_season:
+		return
+	var c := Vector2i(((e.position - FRAME_IN) / BCELL).floor())
+	if c.x < 0 or c.y < 0 or c.x >= 4 or c.y >= 4:
+		return
+	var zone := _fest_zone(c)
+	var here := _fest_at(zone)
+	if e.button_index == MOUSE_BUTTON_RIGHT and here != "":
+		main.poster_remove(fest_season, _fest_row(zone), _fest_i(zone))
+		fest_sel = ""
+	elif e.button_index != MOUSE_BUTTON_LEFT:
+		return
+	elif fest_key != "":
+		if _fest_fits(fest_key, zone) and main.poster_place(fest_season, fest_key, _fest_i(zone)):
+			fest_key = ""
+	elif fest_sel != "" and _fest_row(fest_sel) == _fest_row(zone) and _fest_at(fest_sel) != here: # move; what was there goes back
+		var k := _fest_at(fest_sel)
+		main.poster_remove(fest_season, _fest_row(fest_sel), _fest_i(fest_sel))
+		main.poster_place(fest_season, k, _fest_i(zone))
+		fest_sel = zone
+	elif here != "":
+		fest_sel = zone
+	refresh()
+
+
+func _draw_part_card(b: Button, k: String) -> void:
+	_card_icon(b, _icon(k), PART_EDGE)
+	var font := get_theme_default_font()
+	var nm: String = S.FEST_PARTS[k]["name"]
+	# the poster cells it takes, as the little squares on a shelf card (2026-12-13 사용자): band a row of 4, ad 2×2, decoration 1
+	var shape: Array = {"band": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)],
+		"main": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "deco": [Vector2i(0, 0)]}[S.FEST_PARTS[k]["part"]]
+	var wide := b.size.x - 48.0 - _shape_width(shape) * 8 # the longest hunt ad takes a step smaller
+	b.draw_string(font, Vector2(40, 16), nm, HORIZONTAL_ALIGNMENT_LEFT, wide, 12 if font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= wide else 11, Color.WHITE)
+	_draw_shape_mark(b, shape)
+	var n: int = main.furniture.get(k, 0)
+	_draw_segs(b, Vector2(40, 33), [["box", "%d" % n, Color.WHITE if n > 0 else EMPTY_COL], ["up", _part_short(k), GOLD_COL]])
+
+
+func _refresh_fest_board() -> void:
+	if main.lv("workshop") == 0: # a restart took the smith away
+		if fest_board.visible:
+			_show_page("진열")
+		return
+	if fest_season < 0:
+		fest_season = S.season_of(main.day_of(main.game_time))
+	for i in 4:
+		fest_pane["bar"].get_child(i).set_pressed_no_signal(i == fest_season)
+	var locked: bool = main.fest_now() == fest_season
+	if locked or int(main.furniture.get(fest_key, 0)) <= 0:
+		fest_key = ""
+	if locked or (fest_sel != "" and _fest_at(fest_sel) == ""):
+		fest_sel = ""
+	for k in fest_cards:
+		var fp: Dictionary = S.FEST_PARTS[k]
+		var n: int = main.furniture.get(k, 0)
+		fest_cards[k].visible = (fp["part"] == "band" or fp["season"] == fest_season) and (n > 0 or main.fest_part_open(k))
+		fest_cards[k].disabled = n <= 0 or locked
+		fest_cards[k].modulate.a = 1.0 if n > 0 and not locked else 0.5
+		fest_cards[k].set_pressed_no_signal(k == fest_key)
+		fest_cards[k].queue_redraw()
+	fest_pane["trash"].visible = fest_sel != ""
+	fest_area.queue_redraw()
 
 
 # The picked block: picture, name, count, price, and its three buttons (same size, along the bottom).
@@ -3243,8 +3380,8 @@ const WANTED := [["#...#", "#...#", "#.#.#", "##.##", "#...#"], [".#.", "#.#", "
 
 
 func _mon_tex(m: String) -> Texture2D:
-	if S.TRADES.has(m): # a trade shows what it brings back
-		return _icon(S.TRADES[m]["get"].keys()[0])
+	if S.TRADES.has(m): # a trade shows its region's trade parcel (2026-12-13 사용자)
+		return _ui("trade_" + S.TRADES[m]["region"])
 	var k := "mon:" + m
 	if not icons.has(k):
 		var face := "res://art/monsters/face_%s.png" % m # the face only, on posters; the whole body until it is drawn
@@ -3348,8 +3485,7 @@ func _draw_offer_card(b: Button, o: Dictionary) -> void:
 	b.draw_string(font, Vector2(40, 16), title, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 48 - sh.x * (cw + 1), 12, col)
 	var pay := int(o.get("bounty_pref", o.get("bounty", S.bounty_presets(o["reward"])[1])))
 	var segs := [["gold", "-%d" % pay, GOLD_COL]]
-	if not S.is_trade(o): # a trade earns no 명예
-		segs.append(["star", "%d" % main.job_honor(o.merged({"bounty": pay}, true)), Color(1.0, 0.85, 0.4)])
+	segs.append(["star", "%d" % main.job_honor(o.merged({"bounty": pay}, true)), Color(1.0, 0.85, 0.4)])
 	_draw_segs(b, Vector2(40, 33), segs)
 	var si := _ui(JOB_ICONS[st]) if st != "" else null # on the board / out / coming back
 	if si:
@@ -3576,61 +3712,66 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var box := _card(parent)
 	box.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 2)
+	box.add_theme_constant_override("separation", 2) # a hunt and a trade share this card: nothing may move between them
+	var bare := StyleBoxEmpty.new() # no border of its own: the head sits where the other info panes' heads do
+	bare.set_content_margin_all(1)
+	bare.content_margin_bottom = 6
+	box.get_parent().add_theme_stylebox_override("panel", bare)
 	var region: String = main.job_region(o)
-	var head := HBoxContainer.new() # the wanted paper as on the board | the hunt's name over its rewards
-	head.add_theme_constant_override("separation", 8)
-	var paper := Control.new()
-	paper.custom_minimum_size = Vector2(50, 50)
-	paper.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	paper.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	paper.mouse_filter = Control.MOUSE_FILTER_PASS
-	paper.tooltip_text = "%s급 이상만 맡아요" % S.MERC_RANKS[_orank(o)]
-	paper.draw.connect(func(): _draw_poster(paper, Rect2(Vector2(2, 2), paper.size - Vector2(4, 4)), o))
-	head.add_child(paper)
+	var head := HBoxContainer.new() # the hunt's face in the basic icon cell, its name beside it, as the other info panes
+	head.add_theme_constant_override("separation", 6)
+	var face := _frame_cell(head, _mon_tex(o["monster"]), S.RARITY_COLORS[TIER_EDGE[_orank(o)]], "%s급 이상만 맡아요" % S.MERC_RANKS[_orank(o)])
+	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var trade: bool = S.is_trade(o)
 	var named := VBoxContainer.new()
 	named.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	named.add_theme_constant_override("separation", 4)
+	named.add_theme_constant_override("separation", 0)
+	named.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var title := _header(S.job_title(o))
 	title.add_theme_font_size_override("font_size", 14)
-	named.add_child(title)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.clip_text = true
+	var titled := HBoxContainer.new() # the hunt's name, and at the right end how long it takes
+	titled.add_child(title)
+	var span := _chip(titled, "clock", "소요 시간: 다녀오기까지 (스테미너 물약이 줄여요)", 46) # fixed widths: the digits must not move things
+	named.add_child(titled)
+	var stats := HBoxContainer.new() # 수락률 | 생존, the name's second line, where the other panes have their price
+	stats.add_theme_constant_override("separation", 8)
+	named.add_child(stats)
+	var sat := _stat_cell(stats, "수락률", "emote_happy", "수락률: 이 현상금에 길드원이 맡을 확률")
+	sat.custom_minimum_size.x = 30 # "100%", so 생존 stays put
+	var surv: Label = null
+	if not trade:
+		var cut := VSeparator.new()
+		cut.modulate = Color(1, 1, 1, 0.4)
+		stats.add_child(cut)
+		surv = _stat_cell(stats, "생존", "hp", "생존률: 살아 돌아오면 성공 (길드원 평균, 전투력·체력·물약이 올려요)")
 	head.add_child(named)
 	box.add_child(head)
 	var items := HFlowContainer.new() # the goods, in the basic icon cells
 	items.add_theme_constant_override("h_separation", 4)
 	var brown := Color(0.55, 0.42, 0.28)
-	var trade: bool = S.is_trade(o)
 	var give := {} # a trade: good sent -> "have/need"
 	var gets := {} # a trade: what comes back -> its number
-	if trade: # sent -> received
-		for k in S.TRADES[o["monster"]]["give"]:
-			give[k] = _need_chip(items, k, "보냄: %s" % _got_name(k))
-		var to := Label.new()
-		to.text = "→"
-		to.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		items.add_child(to)
+	if trade:
 		for k in S.TRADES[o["monster"]]["get"]:
 			gets[k] = _need_chip(items, k, "받음: %s" % _got_name(k))
 	var haul := {} # material -> the number under its cell, at the picked bounty
-	for m in [] if trade else S.REGIONS[region]["loot"]:
+	for m in [] if trade else S.MONSTERS[o["monster"]].get("loot", S.REGIONS[region]["loot"]): # a seasonal monster brings its own material
 		haul[m] = _cell_under(items, _icon(m), brown, "전리품: %s" % S.MATERIALS[m]["name"])
 	var sp: Dictionary = o.get("special", {})
 	for m in sp:
 		_cell_under(items, _icon(m), Color(1.0, 0.6, 0.3), "특별 보상: %s ×%d" % [S.MATERIALS[m]["name"], sp[m]]).text = "×%d" % sp[m]
-	var honor: Label = null
-	if not trade:
-		honor = _cell_under(items, _ui("star"), brown, "명예: 성공하면 쌓여요") # a reward like the rest
-		honor.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
-	named.add_child(items)
+	var honor := _cell_under(items, _ui("star"), brown, "명예: 성공하면 쌓여요") # a reward like the rest
+	honor.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	if trade: # received, a cut, then what is sent
+		var cut := VSeparator.new()
+		cut.modulate = Color(1, 1, 1, 0.4)
+		items.add_child(cut)
+		for k in S.TRADES[o["monster"]]["give"]:
+			give[k] = _need_chip(items, k, "보냄: %s" % _got_name(k))
 	_part_line(box)
-	var stats := VBoxContainer.new() # 수락률 생존률 소요 시간, as the 창고 tab's 오늘/누적 lines
-	stats.add_theme_constant_override("separation", 3)
-	box.add_child(stats)
-	var sat := _stat_cell(stats, "수락률", "emote_sad", "수락률: 이 현상금에 길드원이 맡을 확률")
-	var surv: Label = null
-	if not trade:
-		surv = _stat_cell(stats, "생존률", "hp", "생존률: 살아 돌아오면 성공 (길드원 평균, 전투력·체력·물약이 올려요)")
-	var span := _stat_cell(stats, "소요 시간", "clock", "소요 시간: 다녀오기까지 (스테미너 물약이 줄여요)")
+	box.add_child(items) # the cells: 전리품·명예, or what a trade gets and sends
 	var fill := Control.new() # info on top, the touch rows at the bottom
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(fill)
@@ -3683,13 +3824,14 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	potrow.add_theme_constant_override("separation", 3)
 	var pots := []
 	var kinds := [[red, offer_supply, true, "체력"], [S.STAMINA_TIERS, offer_stamina, false, "스테미너"]]
-	for kind in kinds.slice(1) if trade else kinds: # nobody dies on a trade: no red one
+	for kind in kinds:
+		var ghost: bool = trade and kind[2] # nobody dies on a trade: the red one only keeps its room
 		var tiers: Array = [""] + kind[0] # the empty cell first: what is shown is what goes
 		var picks: Dictionary = kind[1]
 		if potrow.get_child_count() > 0:
 			var gsep := VSeparator.new()
 			gsep.add_theme_constant_override("separation", 6)
-			gsep.modulate = Color(1, 1, 1, 0.4)
+			gsep.modulate = Color(1, 1, 1, 0.0 if trade else 0.4)
 			potrow.add_child(gsep)
 		var memo := "%d:%s" % [id, kind[3]]
 		var need: int = S.supply_count(o) if kind[2] else 1
@@ -3725,7 +3867,15 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		potrow.add_child(arrows[0][0])
 		potrow.add_child(col)
 		potrow.add_child(arrows[1][0])
-		pots.append({"cell": cell, "num": num, "arrows": arrows, "tiers": tiers, "picks": picks, "potion": kind[2], "memo": memo})
+		if ghost:
+			for n in [arrows[0][0], col, arrows[1][0]]:
+				n.modulate.a = 0.0
+			for ar in arrows:
+				ar[0].disabled = true
+			cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			num.text = " "
+		else:
+			pots.append({"cell": cell, "num": num, "arrows": arrows, "tiers": tiers, "picks": picks, "potion": kind[2], "memo": memo})
 	potrow.size_flags_vertical = Control.SIZE_SHRINK_END # cells and the number line level with the 현상금 ones
 	lower.add_child(potrow)
 	box.add_child(lower)
@@ -3873,14 +4023,15 @@ func _refresh_jobs() -> void:
 			for ar in pt["arrows"]: # unlike the left switch's head, an end arrow stays, faint like a disabled one
 				ar[0].modulate.a = 0.35 if ar[0].disabled else 1.0
 			var cell: PanelContainer = pt["cell"]
-			var tex: Texture2D = _icon(tk) if tk != "" else null
+			var tex: Texture2D = _icon(tk if tk != "" else tiers[1]) # empty: a shade of the first bottle of its kind
 			var pic: TextureRect = cell.get_child(0).get_child(0)
 			pic.texture = tex
+			pic.self_modulate = Color.WHITE if tk != "" else Color(0.35, 0.3, 0.27)
 			pic.custom_minimum_size = tex.get_size() * maxi(1, floori(32.0 / maxf(tex.get_width(), tex.get_height()))) if tex else Vector2.ZERO # as _frame_cell
 			(cell.get_theme_stylebox("panel") as StyleBoxFlat).border_color = _item_edge(tk) if tk != "" else Color(0.55, 0.42, 0.28)
 			var held := _tier_held(o, tk) if tk != "" else 0
 			pt["num"].text = str(held) if tk != "" else " "
-			cell.modulate = Color(1, 1, 1, 0.45) if tk == "" else NONE_LEFT if held < (side["n"] if pt["potion"] else 1) else Color.WHITE
+			cell.modulate = Color.WHITE if tk == "" else NONE_LEFT if held < (side["n"] if pt["potion"] else 1) else Color.WHITE
 			if tk == "":
 				cell.tooltip_text = "물약 없음"
 				continue
@@ -3890,6 +4041,7 @@ func _refresh_jobs() -> void:
 				effect += "\n%s %s 대비" % [S.REGIONS[region]["name"], S.HAZARD_NAMES[region]]
 			cell.tooltip_text = "%s\n%s" % [S.PRODUCTS[tk]["name"], effect]
 		side["span"].text = "%d시간" % S.game_hours(S.job_time(preview))
+		side["honor"].text = "%d" % main.job_honor(preview)
 		if S.is_trade(o):
 			for k in side["give"]:
 				_set_need(side["give"][k], main.have_unit(k), int(S.TRADES[o["monster"]]["give"][k]))
@@ -3897,7 +4049,6 @@ func _refresh_jobs() -> void:
 			for k in side["gets"]:
 				side["gets"][k].text = "%d" % got[k]
 			return
-		side["honor"].text = "%d" % main.job_honor(preview)
 		var haul: Dictionary = main.loot_mat_range(preview)
 		for m in side["haul"]:
 			var span: Vector2i = haul[m]
@@ -4316,6 +4467,9 @@ func _dish_tab() -> Control:
 			main.set_craft_prio(deco_sel, n)
 		else:
 			main.set_dish_prio(dish_sel, n))
+	var pub_badge := _fac_badge(func(): return "pub" if dish_group == 4 else "")
+	pub_badge.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	groups.add_child(pub_badge)
 	inv["to_set"] = _foot_button(inv["foot"], "세트") # under [자동 …]: take this one to the 세트 cards
 	inv["to_set"].pressed.connect(func(): _to_set(deco_sel if dish_group in [2, 3] else dish_sel))
 	inv["unset"] = _foot_button(inv["foot"], "세트 해제") # a 세트: under its [자동 조리]
@@ -4493,7 +4647,7 @@ func _refresh_dishes() -> void:
 		dish_group = 0
 	if dish_group < 2 and not has[dish_group] and has[1 - dish_group]:
 		dish_group = 1 - dish_group
-	for i in dish_pane["groups"].get_child_count():
+	for i in shown.size():
 		dish_pane["groups"].get_child(i).visible = shown[i]
 		dish_pane["groups"].get_child(i).set_pressed_no_signal(i == dish_group)
 	var p := dish_pane
@@ -5523,7 +5677,7 @@ func _storage_mark(key: String) -> Texture2D:
 func _tip_item(key: String) -> String:
 	tip_key = key
 	tip_edge = _item_edge(key)
-	for table in [S.PRODUCTS, S.MATERIALS, S.DISHES, S.FURNITURE]:
+	for table in [S.PRODUCTS, S.MATERIALS, S.DISHES, S.FURNITURE, S.FEST_PARTS]:
 		if table.has(key):
 			return table[key]["name"]
 	return key
