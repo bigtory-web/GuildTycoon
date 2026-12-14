@@ -14,14 +14,15 @@ func _physics_process(_d: float) -> void:
 		wallet = 900.0
 		reputation = int(OS.get_environment("CS_REP")) if OS.get_environment("CS_REP") != "" else 35 # 115 = B rank (the A gauges)
 		audit["gold"] = 12345 # 매출액 toward the next rank
-		for k in ["fridge", "workshop", "ad", "pub", "cleaner", "pub_bard", "forge"]:
+		upgrades["supplier"]["level"] = 4
+		fac_best = {"shop": 2, "board": 1, "pub": 1, "forge": 0, "inn": 0}
+		quest = -1
+		for k in ["fridge", "workshop", "pub", "forge"]:
 			upgrades[k]["level"] = 1
-		upgrades["craftsman"]["level"] = 1
 		learned_recipes = ["salve", "sandwich", "scroll2"]
 		if OS.get_environment("CS_FOREST") != "":
 			unlocked_regions.append("forest")
-		premium["salve"] = [2, 1]
-		_sync_supplier()
+
 		_sync_displays()
 		for k in PRODUCTS:
 			backroom[k] += 5
@@ -100,9 +101,9 @@ func _physics_process(_d: float) -> void:
 	if _s_f == _s_start - 4 and OS.get_environment("CS_PUB") != "": # no pub yet: its upgrade picked (it costs 0)
 		upgrades["pub"]["level"] = 0
 		upgrades["fridge"]["level"] = 0
-		panel.upg_group = 1
-		panel.upg_pick = "u:pub_tables"
-	if _s_f == _s_start - 4 and OS.get_environment("CS_UPG") != "": # 연구 row to pick ("u:pub_tap")
+		panel.upg_group = 2
+		panel.upg_pick = "u:pub:1"
+	if _s_f == _s_start - 4 and OS.get_environment("CS_UPG") != "": # 연구 row to pick ("u:supplier:2", "g:pub_tables:1", "r:r_stew")
 		panel.upg_group = int(OS.get_environment("CS_UGRP")) # which group button
 		panel.upg_pick = OS.get_environment("CS_UPG")
 		panel.refresh()
@@ -233,7 +234,7 @@ func _physics_process(_d: float) -> void:
 			panel._inn_input(tap)
 	if _s_f == _s_start - 5 and OS.get_environment("CS_RECEIPT") != "": # a busy day so far: goods, pub, costs
 		today["sold"] = {"herb": [12, 24], "bread": [8, 24], "torch": [3, 12], "rope": [2, 8]}
-		today["extra"] = {"호프 매출": 320, "요리 매출": 140, "팁": 12, "의뢰비": -76, "고용비": -100}
+		today["extra"] = {"요리 매출": 460, "의뢰비": -76, "고용비": -100}
 		today["in"] = 540.0
 		today["out"] = 176.0
 		today["hon"] = 25
@@ -257,15 +258,6 @@ func _physics_process(_d: float) -> void:
 		unlocked_regions.assign(["meadow", "forest", "mine", "snow"])
 		upgrades["cold"]["level"] = 1
 		_sync_displays()
-	if _s_f == _s_start - 5 and OS.get_environment("CS_EXAM") != "": # 본부 시험 results: a silver medal and a miss
-		exams = [{"day": 4, "kind": "exam_shop", "medal": 2, "score": 30, "need": 40}, {"day": 11, "kind": "exam_job", "medal": 0, "score": 3, "need": 9}]
-		if not receipts.is_empty():
-			receipts[receipts.size() - 1]["exam"] = exams[0]
-		panel.today_seen = "" # the cards are only rebuilt when something on them changed
-	if _s_f == _s_start + 4 and OS.get_environment("CS_EXAM") != "" and OS.get_environment("CS_SEL").begins_with("exam:"): # the medal card sits at the end of [트로피]
-		panel.order_sel = OS.get_environment("CS_SEL")
-		panel.refresh()
-		panel.order_pane["grid"].get_parent().scroll_vertical = 9999
 	var taps := OS.get_environment("CS_CLICK").split(";", false) # "x,y" or "x,y;x,y": taps in turn before the first shot
 	for n in taps.size():
 		if _s_f == _s_start + 2 + n * 6 or _s_f == _s_start + 5 + n * 6:

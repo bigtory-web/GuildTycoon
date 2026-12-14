@@ -8,3 +8,4 @@ build/cert/
 .claude/settings.local.json
 *.exe
 keycounter/
+tools/balance-runs/

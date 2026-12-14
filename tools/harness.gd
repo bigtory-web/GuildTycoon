@@ -2,11 +2,12 @@
 
 # ---------- test harness: a bot that plays like a player who checks in often ----------
 var H_DAYS := int(OS.get_environment("CS_DAYS")) if OS.get_environment("CS_DAYS") != "" else 28 # days to play (CS_DAYS)
-const H_BUY := [["pub", 1], ["supplier", 4], ["ad", 3], ["fridge", 1], ["workshop", 1], ["appraiser", 1], ["board_size", 3], ["board_appeal", 3], ["pub_tap", 1],
-	["pub_tables", 1], ["pub_chairs", 1], ["pub_snack", 1], ["inn", 1], ["sets", 1], ["showcase", 1], 
-	["craftsman", 1], ["signature", 1], ["forge", 1], ["inn_rooms", 2], ["pub_bard", 1], ["toilet", 1], ["candle", 1], ["cleaner", 2], ["ad", 10],
-	["pub_tap", 3], ["pub_tables", 3], ["pub_chairs", 3], ["appraiser", 3], ["craftsman", 3], ["cleaner", 3], ["forge", 3],
-	]
+const H_BUY := [
+	["pub", 1], ["supplier", 2], ["workshop", 1], ["fridge", 1], ["stamina_lab", 1],
+	["pub_sets", 1], ["inn", 1], ["supplier", 4], ["elixir_lab", 1], ["trade", 1],
+	["forge", 1], ["pub_sets", 4], ["forge", 3],
+	["auto_shelf", 1], ["auto_supply", 1], ["auto_fit", 1],
+]
 var _h_day := 0
 var _h_bought: Array = []
 var _h_wallet_lo := 1e9
@@ -15,37 +16,29 @@ var _h_next := 0.0
 # play style (CS_STYLE): spender = spends everything, high bounties / saver = keeps the next wage + 100 back, low bounties /
 # jobs = board and potions first, no ads / lazy = like spender but only checks in every CS_EVERY seconds
 var _h_style := OS.get_environment("CS_STYLE") if OS.get_environment("CS_STYLE") != "" else "spender"
+var _h_seed := int(OS.get_environment("CS_SEED")) if OS.get_environment("CS_SEED") != "" else 0
+var _h_min_succ := float(OS.get_environment("CS_MIN_SUCC")) if OS.get_environment("CS_MIN_SUCC") != "" else 0.35
+var _h_started := false
+var _h_prev_t := -1.0
+var _h_open_t := 0.0
+var _h_empty_t := 0.0
+var _h_vis_t := 0.0
+var _h_act := {"shop": 0.0, "pub": 0.0, "board": 0.0, "sell": 0.0, "leave": 0.0}
+var _h_last_fallen := 0
+var _h_deaths_day := 0
 const H_BOUNTY := {"spender": 2, "saver": 0, "jobs": 1, "lazy": 1}
 
 
 func _physics_process(_d: float) -> void:
-	if Engine.time_scale != 20.0:
+	if not _h_started:
+		_h_started = true
+		if _h_seed > 0:
+			seed(_h_seed)
 		Engine.time_scale = 20.0
+		_h_prev_t = game_time
+		_h_last_fallen = fallen.size()
 		print("STYLE ", _h_style)
-	if game_over or day_of(game_time) > H_DAYS:
-		print("END day=%d over=%s wallet=%d cleared=%s rep=%d" % [day_of(game_time), game_over, wallet, game_cleared, reputation])
-		var lv_s := []
-		for k in upgrades:
-			if lv(k) > 0:
-				lv_s.append("%s%d" % [k, lv(k)])
-		print("UPG ", " ".join(lv_s))
-		for m in mercs:
-			print("MERC %s rank=%s hp=%d atk=%d pw=%.0f wins=%d fails=%d spent=%d set=%s+%s uses=%s %s" % [m["name"], MERC_RANKS[m["rank"]], m["hp"], m["atk"],
-				merc_power(m), m.get("wins", 0), m.get("fails", 0), m.get("spent", 0), m.get("gear", {}), m.get("set_plus", 0), m.get("set_uses", 0), m["trait"]])
-		var sold := []
-		for k in sold_all:
-			sold.append("%s:%d/%dG" % [k, sold_all[k][0], sold_all[k][1]])
-		print("SOLD ", " ".join(sold))
-		print("MATS ", materials)
-		print("LEARNED ", learned_recipes, " frags ", recipe_frags, " dishes ", dishes)
-		set_physics_process(false)
-		get_tree().quit()
-		return
-	_h_wallet_lo = minf(_h_wallet_lo, wallet)
-	if game_time >= _h_next:
-		_h_next = game_time + _h_every
-		for i in 12 if _h_every > 0.0 else 1: # a check-in does everything it can afford
-			_bot()
+		print("COND days=%d every=%.0f style=%s seed=%d min_succ=%.2f" % [H_DAYS, _h_every, _h_style, _h_seed, _h_min_succ])
 	if not receipts.is_empty() and receipts[-1]["day"] != _h_day:
 		var r: Dictionary = receipts[-1]
 		_h_day = r["day"]
@@ -60,10 +53,24 @@ func _physics_process(_d: float) -> void:
 			reg.append("%s:%s%d" % [k.left(3), GRADES[region_grade(k)], int(region_progress[k]["pct"])])
 		var ranks := mercs.map(func(m): return MERC_RANKS[m["rank"]])
 		print("D%02d sales=%d/%d in=%d clean=%d rep=%d(%s) wallet=%d lo=%d served=%d missed=%d stolen=%d | shop %d, %s | %s | mercs %s | buy %s" % [
-			r["day"], r["sales"], r["goal"], r.get("income", 0), cleanliness(), reputation, rank_name(), wallet, _h_wallet_lo, r["served"], r["missed"], r["stolen"], shop, ", ".join(ex),
+			r["day"], r["sales"], r["goal"], r.get("income", 0), 0, reputation, rank_name(), wallet, _h_wallet_lo, r["served"], r["missed"], r["stolen"], shop, ", ".join(ex),
 			" ".join(reg), "".join(ranks), " ".join(_h_bought)])
-		if r.has("exam"):
-			print("EXAM D%d %s medal=%d score=%d need=%d" % [r["day"], r["exam"]["kind"], r["exam"]["medal"], r["exam"]["score"], r["exam"]["need"]])
+		var empty_pct := int(round(_h_empty_t / _h_open_t * 100.0)) if _h_open_t > 0.0 else 0
+		var avg_vis := _h_vis_t / _h_open_t if _h_open_t > 0.0 else 0.0
+		var visits := int(r.get("visits", 0))
+		var stay_avg := _h_vis_t / float(visits) if visits > 0 else 0.0
+		var act_tot := maxf(0.001, _h_vis_t)
+		print("ALIVE empty=%d avg=%.2f stay=%.1f visits=%d missed=%d deaths=%d jobs=%d shop=%d pub=%d board=%d sell=%d leave=%d" % [
+			empty_pct, avg_vis, stay_avg, visits, int(r.get("missed", 0)), _h_deaths_day, int(r.get("jobs", 0)),
+			int(round(_h_act["shop"] / act_tot * 100.0)), int(round(_h_act["pub"] / act_tot * 100.0)),
+			int(round(_h_act["board"] / act_tot * 100.0)), int(round(_h_act["sell"] / act_tot * 100.0)),
+			int(round(_h_act["leave"] / act_tot * 100.0))])
+		_h_open_t = 0.0
+		_h_empty_t = 0.0
+		_h_vis_t = 0.0
+		_h_deaths_day = 0
+		for ak in _h_act:
+			_h_act[ak] = 0.0
 		var jb := {}
 		for j in jobs:
 			jb[job_region(j).left(3)+"/"+str(j["state"]).left(4)] = jb.get(job_region(j).left(3)+"/"+str(j["state"]).left(4), 0) + 1
@@ -72,10 +79,66 @@ func _physics_process(_d: float) -> void:
 			ofr[job_region(o).left(3)] = ofr.get(job_region(o).left(3), 0) + 1
 		print("JOBS ", jb, " OFFERS ", ofr)
 		print("AUDIT ", audit, " lv=", rep_level(), " last=", last_audit.get("passed", "-"))
+		var pr := []
+		var ap := audit_progress()
+		for pk in ap:
+			pr.append("%s=%d" % [pk, int(round(ap[pk] * 100.0))])
+		print("PROMO ", " ".join(pr))
 		print("REC ", records, " TROPHY ", trophies)
-		print("RELIC ", relics, " garrison=", garrison, " honor=", honor, " research=", research_lv)
+		print("RELIC ", relics, " honor=", honor, " research=", research_lv)
 		_h_bought = []
 		_h_wallet_lo = 1e9
+	if game_over or day_of(game_time) > H_DAYS:
+		print("END day=%d over=%s wallet=%d cleared=%s rep=%d" % [day_of(game_time), game_over, wallet, game_cleared, reputation])
+		var lv_s := []
+		for k in upgrades:
+			if lv(k) > 0:
+				lv_s.append("%s%d" % [k, lv(k)])
+		print("UPG ", " ".join(lv_s))
+		for m in mercs:
+			print("MERC %s rank=%s hp=%d atk=%d pw=%.0f wins=%d fails=%d spent=%d set=%s+%s uses=%s %s" % [m["name"], MERC_RANKS[m["rank"]], m["hp"], m["atk"],
+				merc_power(m), m.get("wins", 0), m.get("fails", 0), m.get("spent", 0), m.get("gear", {}), m.get("plus", 0), m.get("uses", 0), m["trait"]])
+		var sold := []
+		for k in sold_all:
+			sold.append("%s:%d/%dG" % [k, sold_all[k][0], sold_all[k][1]])
+		print("SOLD ", " ".join(sold))
+		print("MATS ", materials)
+		print("LEARNED ", learned_recipes, " frags ", recipe_frags, " dishes ", dishes)
+		set_physics_process(false)
+		get_tree().quit()
+		return
+	var dt := maxf(0.0, game_time - _h_prev_t)
+	_h_prev_t = game_time
+	if fallen.size() > _h_last_fallen:
+		_h_deaths_day += fallen.size() - _h_last_fallen
+	_h_last_fallen = fallen.size()
+	var hr := hour_of(game_time)
+	if dt > 0.0 and quest != 0 and hr >= 6.0 and hr < LAST_ENTRY:
+		_h_open_t += dt
+		var vis := 0
+		for c in customers:
+			if c.get("type", "") == "returner" or c.get("state", "") == "sleep":
+				continue
+			vis += 1
+			var st: String = c.get("state", "")
+			if st in ["browse", "linger", "queue", "sad"]:
+				_h_act["shop"] += dt
+			elif st in ["to_pub", "pub", "pub_exit", "to_inn"]:
+				_h_act["pub"] += dt
+			elif st in ["board", "inspect"]:
+				_h_act["board"] += dt
+			elif st in ["to_sell", "sell"]:
+				_h_act["sell"] += dt
+			else:
+				_h_act["leave"] += dt
+		if vis == 0:
+			_h_empty_t += dt
+		_h_vis_t += vis * dt
+	_h_wallet_lo = minf(_h_wallet_lo, wallet)
+	if game_time >= _h_next:
+		_h_next = game_time + _h_every
+		for i in 12 if _h_every > 0.0 else 1: # a check-in does everything it can afford
+			_bot()
 
 
 func _h_best_success(j: Dictionary) -> float:
@@ -87,12 +150,13 @@ func _h_best_success(j: Dictionary) -> float:
 
 
 func _bot() -> void:
+	quest_saw["mat"] = true # bots do not open panel tabs; avoid stalling at quest 8
 	var reserve := next_payment() * (1.0 if days_until_due() <= 3 else 0.0) + bounty_owed() # the whole wage kept back in its last three days
 	if _h_style == "saver":
 		reserve = next_payment() + 100.0 + bounty_owed()
 	# --- jobs ---
 	for o in job_offers.duplicate(): # hunts stay on the map: the bot turns [자동 게시] on for the winnable ones and places them
-		if _h_best_success(o) < 0.35:
+		if _h_best_success(o) < _h_min_succ:
 			if o.get("auto", false):
 				set_job_auto(o["id"], false)
 			continue
@@ -118,6 +182,7 @@ func _bot() -> void:
 			if fallen[i].has("merc") and (best < 0 or int(fallen[i]["rank"]) < int(fallen[best]["rank"])):
 				best = i
 		if best >= 0 and revive(best):
+			_h_last_fallen = fallen.size()
 			_h_bought.append("REVIVE")
 	# --- regions ---
 	for k in REGIONS:
@@ -128,36 +193,22 @@ func _bot() -> void:
 	for k in REGIONS:
 		if not region_open(k) and region_ready(k):
 			saving = minf(saving, REGIONS[k]["unlock"] * 0.15)
-	for k in (unlocked_regions if saving > 1e8 else []):
-		for n in ["visit", "fee", "loot", "cheap"]:
-			if buy_region_node(k, n):
-				_h_bought.append("%s.%s" % [k.left(3), n])
 	# --- upgrades: first affordable one in priority order; small buys only while saving for a region ---
-	var order: Array = H_BUY + [["ad", 99]]
-	if _h_style == "jobs": # the board first, no ads
-		order = [["board_size", 3], ["board_appeal", 3], ["fridge", 1], ["workshop", 1]] + H_BUY.filter(func(e): return e[0] != "ad")
+	var order: Array = H_BUY
+	if _h_style == "jobs": # workshop/potions/trade first
+		order = [["workshop", 1], ["fridge", 1], ["stamina_lab", 1], ["elixir_lab", 1], ["trade", 1]] + H_BUY
 	for e in order:
-		var u: Dictionary = upgrades[e[0]]
-		if u["level"] < mini(e[1], u["max"]) and upgrade_open(e[0]) and honor >= cost(u) and cost(u) <= saving \
-				and not (e[0] in UPGRADE_PARENT and lv(UPGRADE_PARENT[e[0]]) == 0):
-			buy(e[0])
-			_h_bought.append("%s%d" % [e[0], lv(e[0])])
-			break
-	# --- garrisons: one spare A/S member per region, then the 개척 nodes ---
-	# before 용의 둥지 S: only the BRANCH_GOAL branches, one member each, so A/S members stay for the dragon jobs
-	var dragon_done: bool = region_progress["dragon"]["grade"] >= GRADES.size() - 1
-	var staffed := GARRISON.keys().filter(func(k): return not garrison_members(k).is_empty()).size()
-	for r in GARRISON:
-		var room: bool = garrison_members(r).size() < branch_cap(r) if dragon_done else garrison_members(r).is_empty() and staffed < BRANCH_GOAL
-		if garrison_open(r) and room:
-			for mm in mercs.filter(func(x): return x["state"] == "idle" and x["rank"] >= GARRISON_MIN_RANK):
-				if send_garrison(mm["id"], r):
-					_h_bought.append("gar:" + r)
-					staffed += 1
-					break
-		for n in (["dev_cart", "dev_visit", "dev_loot", "dev_fee", "dev_relic"] if saving > 1e8 else []):
-			if buy_region_node(r, n):
-				_h_bought.append("dev:%s:%s" % [r, n])
+		var uk: String = e[0]
+		if not upgrades.has(uk) or uk in RANK_GIFTS:
+			continue
+		var u: Dictionary = upgrades[uk]
+		if u["level"] < mini(e[1], u["max"]) and upgrade_open(uk) and honor >= cost(u) and cost(u) <= saving \
+				and not (uk in UPGRADE_PARENT and lv(UPGRADE_PARENT[uk]) == 0):
+			var before := lv(uk)
+			buy(uk)
+			if lv(uk) > before:
+				_h_bought.append("%s%d" % [uk, lv(uk)])
+				break
 	# --- research (recipes first) ---
 	var rk := RESEARCH.keys()
 	rk.sort_custom(func(p, q): return p.begins_with("r_") and not q.begins_with("r_"))
@@ -173,8 +224,7 @@ func _bot() -> void:
 				var wanted: bool = not gear or mercs.any(func(m): return gear_fits(k, m["rank"], part_tier(m, PRODUCTS[k].get("gear", ""))))
 				craft_settings[k]["auto"] = wanted
 				craft_settings[k]["prio"] = 4 if SUPPLY_BONUS.has(k) else 2 if gear else 3
-		if lv("signature") > 0 and signature == "" and not learned_recipes.is_empty():
-			set_signature(learned_recipes[-1])
+
 	_h_inn()
 	# --- displays: every unlocked good gets a block; leftover cells get more blocks, round robin ---
 	for id in slot_ids():
@@ -212,10 +262,7 @@ func _bot() -> void:
 			for k in order_k:
 				if _h_place(id, k, g):
 					break
-		var c := style_cost(id)
-		if c > 0 and _h_style in ["spender", "lazy"] and wallet - c >= reserve + 400 and c <= saving:
-			upgrade_style(id)
-			_h_bought.append("style")
+
 
 
 func _h_place(id: String, k: String, g: Vector2i) -> bool:
