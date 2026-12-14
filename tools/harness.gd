@@ -123,7 +123,7 @@ func _physics_process(_d: float) -> void:
 			var st: String = c.get("state", "")
 			if st in ["browse", "linger", "queue", "sad"]:
 				_h_act["shop"] += dt
-			elif st in ["to_pub", "pub", "pub_exit", "to_inn"]:
+			elif st in ["to_pub", "pub", "pub_eat", "pub_exit", "to_inn"]:
 				_h_act["pub"] += dt
 			elif st in ["board", "inspect"]:
 				_h_act["board"] += dt

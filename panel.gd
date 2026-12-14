@@ -13,12 +13,12 @@ var selected_upgrade := "fridge"
 var stat := {}            # 정보 tab: name -> the number's Label
 var audit_ui := {}        # 영수증 승급: "head" and one text per goal toward the next guild rank (all full = promoted at once)
 const RARITY_FILL := Color(0.0, 0.0, 0.0, 0.38) # inside a rarity frame: a bit darker than around it
-const AUDIT_ITEMS := [["fac_shop", "매대", "매대 등급"], ["fac_board", "게시판", "현상금 게시판 등급"], ["fac_forge", "대장간", "대장간 등급"], ["fac_pub", "호프", "호프 세트 등급"], ["fac_inn", "여관", "여관 등급"], ["gold", "최고 일매출", "최고 일매출 (승급 뒤 하루에 가장 많이 번 골드)"], ["dragon", "용의 둥지", "용의 둥지 지역 등급"]] # [key, short name, tip]
+const AUDIT_ITEMS := [["fac_shop", "매대", "매대 등급"], ["fac_board", "게시판", "현상금 게시판 등급"], ["fac_forge", "대장간", "대장간 등급"], ["fac_pub", "호프", "호프 세트 등급"], ["fac_inn", "여관", "여관 등급"], ["gold", "최고 일매출", "최고 일매출 (승급 뒤 하루에 가장 많이 번 골드)"], ["meadow", "초원", "초원 지역 등급"], ["forest", "어둠의 숲", "어둠의 숲 지역 등급"], ["mine", "버려진 광산", "버려진 광산 지역 등급"], ["dragon", "용의 둥지", "용의 둥지 지역 등급"]] # [key, short name, tip]
 var top_cells: Array = [] # 영수증 많이 팔린 것: {cell, pic, n, frame}
 var guild_label: Label
 var guild_cards := []     # 영수증: the 승급 and 기록 cards, shown with today only
 var mat_labels := {}      # material -> inventory slot
-var store_cat := "shelf"     # 창고 sub-tab: "shelf" 진열, "mat" 매입, "pub" 생산
+var store_cat := "shelf"     # 창고 sub-tab: "shelf" 진열, "mat" 재료, "pub" 생산
 var mat_pane := {}
 var craft_rows := {}      # product -> inventory slot
 var craft_cat := "potion" # 제작 sub-tab: a kind from _craft_kind
@@ -33,6 +33,9 @@ const ITEM_DESC := { # the hover / long-press tip of an item
 	"stamina": "의뢰에 함께 보내요", "stamina2": "의뢰에 함께 보내요", "stamina3": "의뢰에 함께 보내요",
 	"elixir_meadow": "의뢰에 함께 보내요", "elixir_forest": "의뢰에 함께 보내요", "elixir_mine": "의뢰에 함께 보내요",
 	"elixir_snow": "의뢰에 함께 보내요", "elixir_dragon": "의뢰에 함께 보내요",
+	"herb_pouch": "약초를 담는 질긴 가죽 주머니", "jelly_jerky": "젤리를 발라 말린 고기", "jelly_polish": "장비를 반짝이게 닦아요",
+	"shroom_pie": "버섯과 고기를 넣은 파이", "jelly_balm": "얼지 않는 젤리 연고", "ice_necklace": "원석과 얼음으로 엮은 목걸이",
+	"scale_charm": "용 비늘에 약초를 꿴 부적", "frost_scale": "서리가 내려앉은 비늘 장식",
 	"frost": "녹지 않는 얼음 결정", "icecandy": "차갑고 달콤한 얼음 사탕", "coldflask": "늘 차가운 냉기 물병", "skewer": "불에 구운 고기 꼬치", "emberstone": "식지 않는 불씨 돌", "lavabread": "뜨끈한 용암 빵", "head_meadow": "새내기의 가죽 두건", "body_meadow": "가볍고 질긴 가죽옷", "wpn_meadow": "허리춤에 차는 단검",
 	"head_forest": "숲에 녹아드는 모자", "body_forest": "나뭇잎 빛깔 조끼", "wpn_forest": "멀리 쏘는 사냥 활",
 	"head_mine": "갱도에서 머리를 지켜요", "body_mine": "묵직한 강철 가슴받이", "wpn_mine": "바위도 쪼개는 도끼",
@@ -189,7 +192,7 @@ func _order_tab() -> Control:
 	var inv := _std_tab(box)
 	order_pane = inv
 	mat_pane = inv
-	for c in [["shelf", "진열"], ["mat", "매입"], ["pub", "생산"], ["trophy", "트로피"]]:
+	for c in [["shelf", "진열"], ["mat", "재료"], ["pub", "생산"], ["trophy", "트로피"]]:
 		var cat: String = c[0]
 		var cb := _sub_button(c[1])
 		cb.set_meta("cat", cat)
@@ -301,9 +304,8 @@ func _refresh_order() -> void:
 	p["shelf"].get_parent().get_child(0).texture = _ui("box" if pub else "shelf")
 	p["shelf"].get_parent().tooltip_text = "창고에 있는 수 (호프에서 바로 써요)" if pub else "가진 수 (매대+창고)"
 	_pane_head(p, _icon(k), S.PRODUCTS[k]["name"], "", not ok, S.RARITY_COLORS[S.product_rarity(k)])
-	var base: int = main.base_price(k)
-	p["price"].text = "%d" % base
-	p["price"].get_parent().tooltip_text = "원래가"
+	p["price"].text = "%d" % S.buy_cost(k)
+	p["price"].get_parent().tooltip_text = "구매가: 하나에 (판매가는 진열 탭)"
 	p["price"].get_parent().visible = ok
 	p["shelf"].get_parent().visible = false # auto-order keeps the shelves: the count says little here
 	p["sold_day"].get_parent().visible = ok
@@ -311,13 +313,14 @@ func _refresh_order() -> void:
 	p["sold_day"].text = "오늘 %d개" % int(main.today["sold"].get(k, [0, 0])[0])
 	p["sold_all"].text = "누적 %d개" % int(main.sold_total.get(k, 0))
 	p["shelf"].text = ("창고 %d" % main.backroom.get(k, 0)) if S.PRODUCTS[k]["storage"] == "pub" else "진열 %d" % main.have_unit(k)
-	p["foot"].visible = ok
+	p["foot"].visible = false # no [자동 발주]: goods are bought as they sell (2026-12-14 사용자)
 	var st: String = S.PRODUCTS[k]["storage"]
 	if not ok:
 		p["where"].text = ("%s 지역이 열리고 대장장이가 있어야 해요" % S.REGIONS[S.PRODUCTS[k]["region"]]["name"]) if st == "forge" else ("업그레이드에서 %s을(를) 사면 열려요" % S.STORAGE_NAMES[st]) if st != "shelf" and main.lv(st) == 0 else ("길드 %s급이 되거나 거래처를 넓히면 열려요" % S.GUILD_RANKS[S.PRODUCTS[k].get("tier", 0)])
 	else:
 		p["where"].text = ""
 	p["auto"].set_pressed_no_signal(main.order_settings[k]["auto"])
+
 
 
 # Where a material drops: the first region whose loot has it ("" = none).
@@ -337,9 +340,7 @@ func _refresh_mat_info(k: String) -> void:
 	var r := _mat_region(k)
 	var known: bool = n > 0 or r == "" or main.region_open(r)
 	_pane_head(p, _icon(k), S.MATERIALS[k]["name"], "", not known)
-	p["price"].get_parent().visible = known
-	p["price"].text = "매입 %dG" % int(S.MATERIALS[k]["price"])
-	p["price"].get_parent().tooltip_text = "길드원이 가져오면 이 값에 자동으로 매입해요"
+	p["price"].get_parent().visible = false # no price shown: hunt loot is free now (2026-12-14 사용자)
 	p["uses_head"].visible = known
 	p["uses"].visible = known
 	p["mwhere"].visible = not known or r != ""
@@ -411,7 +412,7 @@ func _craft_tab() -> Control:
 	inv["needs_for"] = ""
 	inv["where"] = _pane_text(body)
 	_auto_foot(inv, "자동 제작", func(v): main.craft_settings[craft_sel]["auto"] = v, func(n): main.set_craft_prio(craft_sel, n))
-	inv["auto"].tooltip_text = "켜진 것 중 우선순위가 높은 것부터 알아서 만들어요 (재고 %d개까지)" % S.CRAFT_CAP
+	inv["auto"].visible = false # nothing is made ahead: only 1..5 (재료가 모자라면 높은 것부터)
 	inv["make"] = _foot_button(inv["foot"], "만들기") # furniture is made by hand, one at a time
 	inv["make"].pressed.connect(func(): main.craft_one(craft_sel); refresh())
 	return box
@@ -492,7 +493,7 @@ func _prio_paint(p: Dictionary, pri: int) -> void:
 
 # A list card's auto marks: the priority number in the fixed right column (dim when off), the turning mark in the
 # bottom-right corner (as on 발주 cards). No edge round the card: edges belong to the icon cell only.
-func _draw_prio(b: Button, pri: int, on: bool) -> void:
+func _draw_prio(b: Button, pri: int, on: bool, spin := true) -> void: # spin false: a made-as-used good (no auto)
 	var font := get_theme_default_font()
 	var pcol: Color = S.PRIO_COLORS[pri - 1] if on else Color(1, 1, 1, 0.3)
 	var psb := StyleBoxFlat.new() # the same look as the pane's 1..5 buttons: dark cell, rounded edge in the priority colour
@@ -502,7 +503,7 @@ func _draw_prio(b: Button, pri: int, on: bool) -> void:
 	psb.set_corner_radius_all(3)
 	b.draw_style_box(psb, Rect2(b.size.x - 21, 5, 15, 15))
 	b.draw_string(font, Vector2(b.size.x - 21, 17), "%d" % pri, HORIZONTAL_ALIGNMENT_CENTER, 15, 11, pcol)
-	if not on:
+	if not on or not spin:
 		return
 	_draw_spin(b, Vector2(b.size.x - 11.0, b.size.y - 11.0))
 
@@ -519,14 +520,11 @@ func _draw_craft_card(b: Button, k: String) -> void:
 		b.draw_string(get_theme_default_font(), Vector2(40, 16), fu["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
 		var have: int = main.furniture.get(k, 0)
 		_draw_segs(b, Vector2(40, 33), [["box", "%d" % have, Color.WHITE if have > 0 else EMPTY_COL], ["gold", "+%d" % fu["appeal"], GOLD_COL] if S.FURNITURE.has(k) else ["up", _part_short(k), GOLD_COL]])
-		_draw_craft_bar(b, k)
 		return
 	var nm: String = S.PRODUCTS[k]["name"]
 	b.draw_string(get_theme_default_font(), Vector2(40, 16), nm, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
-	var n: int = main.stock.get(k, 0) + main.backroom.get(k, 0)
-	_draw_segs(b, Vector2(40, 33), [["box", "%d" % n, Color.WHITE if n > 0 else EMPTY_COL], ["gold", "%d" % main.base_price(k), GOLD_COL]])
-	_draw_prio(b, int(main.craft_settings[k]["prio"]), main.craft_settings[k]["auto"])
-	_draw_craft_bar(b, k)
+	_draw_segs(b, Vector2(40, 33), [["gold", "%d" % main.base_price(k), GOLD_COL]]) # made as it is used: its price and priority
+	_draw_prio(b, int(main.craft_settings[k]["prio"]), true, false)
 
 
 # Furniture and poster parts: made by hand only, kept on main.furniture. {} for everything else.
@@ -567,12 +565,6 @@ func _craft_rarity(k: String) -> int:
 	return S.FURNITURE[k]["grade"] if S.FURNITURE.has(k) else S.product_rarity(k)
 
 
-func _draw_craft_bar(b: Button, k: String) -> void:
-	var line: Dictionary = main.craft_line(k) # smith or alchemist: each runs on its own
-	if line["product"] == k: # being made: a bar along the bottom
-		var v := clampf(1.0 - line["t"] / S.CRAFT_TIME, 0.0, 1.0)
-		b.draw_rect(Rect2(40, b.size.y - 5, (b.size.x - 46) * v, 3), Color(1.0, 0.85, 0.3))
-
 
 func _craft_in_cat(k: String, cat: String = craft_cat) -> bool:
 	return _craft_kind(k) == cat
@@ -602,7 +594,7 @@ func _craft_needs(k: String) -> Dictionary:
 	else:
 		var u: Dictionary = _by_hand(k) if not _by_hand(k).is_empty() else S.UPGRADED[k]
 		for b in u.get("base", {}):
-			out[b] = [main.backroom.get(b, 0), u["base"][b], S.PRODUCTS[b]["name"] + " (보유)"]
+			out[b] = [main.have_unit(b) if S.made_on_sale(k) else main.backroom.get(b, 0), u["base"][b], S.PRODUCTS[b]["name"] + " (보유)"]
 		for m in u["mats"]:
 			out[m] = [main.materials.get(m, 0), u["mats"][m], S.MATERIALS[m]["name"]]
 	return out
@@ -655,7 +647,7 @@ func _refresh_craft() -> void:
 	var p := craft_pane
 	var furn: bool = not _by_hand(k).is_empty()
 	p["make"].visible = furn
-	p["auto"].visible = not furn
+	p["auto"].visible = false
 	p["prio"][0].get_parent().visible = not furn
 	if furn:
 		_refresh_craft_furn(p, k)
@@ -675,11 +667,10 @@ func _refresh_craft() -> void:
 	p["where"].visible = not known
 	if not known:
 		p["where"].text = ("레시피 조각 %d/%d · %s 전리품에서 나와요" % [main.recipe_frags.get(k, 0), S.FRAGS_NEEDED, S.REGIONS[S.UPGRADED[k]["region"]]["name"]]) if premium else ("%s이(가) 필요해요" % S.STORAGE_NAMES[S.PRODUCTS[k]["storage"]])
-	p["foot"].visible = known
+	p["foot"].visible = known # 1..5 only: who gets the materials first
 	if not known:
 		return
 	_paint_needs(p, k)
-	p["auto"].set_pressed_no_signal(main.craft_settings[k]["auto"])
 	_prio_paint(p, int(main.craft_settings[k]["prio"]))
 
 
@@ -715,7 +706,7 @@ func _refresh_craft_furn(p: Dictionary, k: String) -> void:
 		return
 	_paint_needs(p, k)
 	var needs := _craft_needs(k)
-	p["make"].disabled = main.craft_line(k)["product"] != "" or needs.values().any(func(n): return n[0] < n[1])
+	p["make"].disabled = needs.values().any(func(n): return n[0] < n[1])
 
 
 # ---------- 지도: pixel-art world map (left) + region info (right) ----------
@@ -1287,7 +1278,7 @@ func _refresh_map() -> void:
 const UPGRADE_TREE := {
 	"fridge": "workshop", "stamina_lab": "fridge", "elixir_lab": "fridge", "trade": "", "auto_supply": "",
 	"workshop": "", "forge": "workshop", "forge_size": "forge", "auto_fit": "workshop", "cold": "", "hot": "",
-	"pub": "", "pub_tables": "pub", "pub_chairs": "pub", "pub_sets": "pub",
+	"pub": "", "pub_sets": "pub",
 	"inn": "pub", "inn_rooms": "inn",
 	"supplier": "", "auto_shelf": "", "showcase": "", "board_size": "",
 }
@@ -1295,8 +1286,7 @@ const UPGRADE_TREE := {
 # The 연구 list's groups (2026-12-14 사용자): one per facility (main.UPGRADE_FAC, the room from main.GIFT_FAC,
 # the 호프's recipes), [길드] for what fits no facility, [행사] for the poster parts. Every row sits under the
 # guild rank that opens it ("길드 F", "길드 E" …; 연구 잠금은 길드 등급).
-const UPG_GROUPS := [["매대", "shop"], ["게시판", "board"], ["호프", "pub"], ["대장간", "forge"], ["여관", "inn"], ["길드", ""], ["행사", "fest"]]
-const GUILD_UPGS := ["workshop"]
+const UPG_GROUPS := [["매대", "shop"], ["게시판", "board"], ["호프", "pub"], ["대장간", "forge"], ["행사", "fest"]] # [여관][길드] gone (2026-12-15 사용자): 다락방·공방 open by themselves, 여관 확장 is a rank gift
 
 
 # 연구: the 의뢰 list on the right, one group at a time (the bar's buttons), the picked entry on the left.
@@ -1359,13 +1349,6 @@ func _upg_row(id: String, level: int, name: String, tex: Texture2D, state: Strin
 	return {"id": id, "level": level, "name": name, "tex": tex, "state": state, "lv": lv, "max": top}
 
 
-func _guild_row(key: String, level: int) -> Dictionary:
-	var e := _upg(key)
-	var rank_locked: bool = e["level"] == 0 and not _upg_open(key) # bought levels stay, so only unbought ones look locked
-	var state := "max" if e["level"] >= e["max"] else "some" if e["level"] > 0 else "locked" if rank_locked or not _upgrade_parent_ok(key) else "open"
-	return _upg_row("u:" + key, level, e["label"], _upg_icon(key), state, e["level"], e["max"])
-
-
 # A recipe row under 호프: opens with 호프 + guild rank, unlocks immediately with 명예.
 func _lab_row(k: String, level: int) -> Dictionary:
 	var l: int = S.rlv(k)
@@ -1406,10 +1389,7 @@ func _upg_rows() -> Array:
 		if not by.has(g):
 			by[g] = []
 		by[g].append(row)
-	if f == "":
-		for key in GUILD_UPGS:
-			add.call(int(S.UPGRADE_REP.get(key, 0)), _guild_row(key, 1))
-	elif f == "fest":
+	if f == "fest":
 		for k in S.FEST_PARTS:
 			add.call(S.fest_rank(k), _fest_upg_row(k))
 	else:
@@ -2429,7 +2409,7 @@ func _left_switch(pic: Control, here: String) -> void:
 	var title: Label = made[0]
 	var arrows: Array = made[1]
 	title.text = {"진열": "매대", "게시": "토벌"}.get(here, here) # shown name; `here` stays the page key
-	var badge := _fac_badge(func(): return {"진열": "shop", "게시": "board", "여관": "inn", "대장간": "forge"}.get(cur.call(), ""))
+	var badge := _fac_badge(func(): return {"여관": "inn"}.get(cur.call(), "")) # 매대·게시판·대장간 등급은 이제 아무 데도 안 씀 (12-14 사용자): 배지 없음
 	title.add_child(badge) # at the name's right end; the name stays centred
 	badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -3009,14 +2989,14 @@ func _draw_grid() -> void:
 
 
 	var blocks: Array = main.displays[selected_slot]["blocks"]
-	for i in blocks.size(): # one framed box per block over all its cells: count on top, picture in the middle, price tag at the bottom
-		if not hover.is_empty() and hover.get("from", -2) == i:
-			continue
+	for i in blocks.size(): # one framed box per block over all its cells; a picked one stays where it is until it lands (2026-12-14 사용자)
 		var b: Dictionary = blocks[i]
 		var col: Color = S.PRODUCTS[b["key"]]["color"]
 		var r := _block_rect(b).grow(-2)
+		var picked: bool = i == selected_block and block_armed and palette_key == "" # in hand: faded where it was
+
 		_draw_piece_box(grid_area, r, S.RARITY_COLORS[S.product_rarity(b["key"])], i == selected_block)
-		var a := 1.0 if main.have_unit(b["key"]) > 0 else 0.35 # sold out (shelf and warehouse): faded
+		var a := (1.0 if main.have_unit(b["key"]) > 0 else 0.35) * (0.4 if picked else 1.0) # sold out: faded; picked up: faded too
 		var mid := r.grow(-3)
 		var itex := _icon(b["key"])
 		if itex: # whole-number scale, centred
@@ -3073,8 +3053,8 @@ func _draw_stats(c: CanvasItem, at: Vector2, key: String, price_only := false) -
 	var held: int = main.backroom.get(key, 0)
 	var blk_at: Array = main.block_of(key)
 	var second := ["box", "%d" % held, Color.WHITE if held > 0 else EMPTY_COL] if pub else ["shelf", "%d" % main.have_unit(key), Color.WHITE if main.have_unit(key) > 0 or not main.displayed(key) else EMPTY_COL]
-	for seg in [["gold", "%d" % main.base_price(key), GOLD_COL],
-			second].slice(0, 1 if price_only else 2):
+	for seg in [["gold", "%d" % S.buy_cost(key) if price_only else "%d" % main.base_price(key), GOLD_COL], # 창고: what one costs to buy (판매가는 진열에, 2026-12-14 사용자)
+			second].slice(0, 1 if price_only or S.bought(key) else 2): # bought goods: no count, they come as they sell
 		var ic := _ui(seg[0])
 		if ic:
 			c.draw_texture(ic, at + Vector2(0, -10))
@@ -3173,8 +3153,7 @@ func _draw_mat_card(b: Button, k: String) -> void:
 	if not known:
 		return
 	b.draw_string(get_theme_default_font(), Vector2(40, 16), S.MATERIALS[k]["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
-	_draw_segs(b, Vector2(40, 33), [["box", "%d" % n, Color.WHITE if n > 0 else EMPTY_COL],
-		["gold", "%d" % int(S.MATERIALS[k]["price"]), GOLD_COL]])
+	_draw_segs(b, Vector2(40, 33), [["box", "%d" % n, Color.WHITE if n > 0 else EMPTY_COL]])
 
 
 func _draw_card(b: Button, key: String) -> void:
@@ -3186,7 +3165,7 @@ func _draw_card(b: Button, key: String) -> void:
 		return
 	var ring := StyleBoxFlat.new()
 	ring.bg_color = RARITY_FILL
-	var none_left: bool = b.get_parent() != palette_box and not main.order_settings[key]["auto"] and int(main.stock[key]) <= 0 and int(main.backroom.get(key, 0)) <= 0
+	var none_left: bool = b.get_parent() != palette_box and main.have_unit(key) <= 0
 	ring.border_color = Color(0.9, 0.25, 0.2) if none_left else S.RARITY_COLORS[S.product_rarity(key)] # red: none left, nobody ordering
 	ring.set_border_width_all(2)
 	ring.set_corner_radius_all(3)
@@ -3208,8 +3187,6 @@ func _draw_card(b: Button, key: String) -> void:
 	var order_card: bool = b.get_parent() != palette_box
 	_draw_stats(b, Vector2(40, 33), key, order_card)
 	if order_card: # 발주 keys: the shelf block's price tags after the price, the auto-order mark in the bottom-right corner
-		if main.order_settings[key]["auto"]:
-			_draw_spin(b, Vector2(b.size.x - 11.0, b.size.y - 11.0))
 		return
 
 
@@ -3506,10 +3483,7 @@ func _draw_offer_card(b: Button, o: Dictionary) -> void:
 	var pay := int(o.get("bounty_pref", o.get("bounty", S.bounty_presets(o["reward"])[1])))
 	var segs := [["gold", "-%d" % pay, Color.WHITE]]
 	segs.append(["star", "%d" % main.job_honor(o.merged({"bounty": pay}, true)), Color(1.0, 0.85, 0.4)])
-	_draw_segs(b, Vector2(40, 33), segs)
-	var si := _ui(JOB_ICONS[st]) if st != "" else null # on the board / out / coming back
-	if si:
-		b.draw_texture(si, Vector2(b.size.x - 8, b.size.y - 8) - si.get_size())
+	_draw_segs(b, Vector2(40, 33), segs) # no state mark in the corner (12-14 사용자): the title colour says it
 
 
 # A small tier badge drawn with its bottom-right corner at br (board papers).
@@ -3797,6 +3771,12 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var sp: Dictionary = o.get("special", {})
 	for m in sp:
 		_cell_under(rew, _icon(m), Color(1.0, 0.6, 0.3), "특별 보상: %s ×%d" % [S.MATERIALS[m]["name"], sp[m]]).text = "×%d" % sp[m]
+	if not trade: # a recipe fragment may come with the haul (main._find_fragment: this region's recipe first)
+		var open: Array = S.UPGRADED.keys().filter(func(u): return not u in main.learned_recipes and main.region_open(S.UPGRADED[u]["region"]))
+		var here: Array = open.filter(func(u): return S.UPGRADED[u]["region"] == region)
+		if not open.is_empty():
+			var fk: String = (here if not here.is_empty() else open)[0]
+			_cell_under(rew, _icon(fk), Color(0.7, 0.5, 0.95), "레시피 조각 %d%%: %s (%d/%d)" % [int(S.FRAG_CHANCE * 100), S.PRODUCTS[fk]["name"], main.recipe_frags.get(fk, 0), S.FRAGS_NEEDED]).text = "%d%%" % int(S.FRAG_CHANCE * 100)
 	var honor := _cell_under(rew, _ui("star"), brown, "명예: 성공하면 쌓여요") # a reward like the rest
 	honor.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
 	if trade: # what is sent, on its own row
@@ -4443,7 +4423,7 @@ var deco_sel := ""           # 데코 shown on the left
 var dish_set_rows := []      # the 세트 칸 cards (a pool of S-max; main.set_slots() of them show)
 var set_sel := 0             # 세트 칸 shown on the left
 var dish_hand := ""          # 세트: the dish, drink, 접시 or 인형 taken from its pane; a tap on a 세트 card puts it there
-var dish_set_tmp := ["", "", "", ""] # the first empty 칸 while it is no set yet: [dish, drink, 접시, 인형]
+var dish_set_tmp := ["", "", ""] # the first empty 칸 while it is no set yet: [dish, drink, 데코]
 var dish_pane := {}
 
 
@@ -4461,7 +4441,7 @@ func _dish_tab() -> Control:
 	var groups: HFlowContainer = inv["bar"] # 요리 | 술: same workings, two shelves of the menu
 	inv["groups"] = groups
 	for i in 5:
-		var gb := _sub_button(["요리", "술", "접시", "인형", "세트"][i])
+		var gb := _sub_button(["요리", "술", "데코", "", "세트"][i]) # 3: the old 인형 group, never shown (merged into 데코)
 		gb.pressed.connect(func():
 			dish_group = i
 			dish_sel = ""
@@ -4612,8 +4592,8 @@ func _set_card_tap(i: int) -> void:
 		_set_put(i, dish_hand)
 
 
-func _set_kind(h: String) -> int: # which of the four places: [요리][술][접시][인형]
-	return (3 if S.PRODUCTS[h].has("doll") else 2) if S.PRODUCTS.has(h) else 1 if S.DISHES[h].get("drink", false) else 0
+func _set_kind(h: String) -> int: # which of the three places: [요리][술][데코]
+	return 2 if S.PRODUCTS.has(h) else 1 if S.DISHES[h].get("drink", false) else 0
 
 
 func _set_clear(i: int) -> void:
@@ -4621,7 +4601,7 @@ func _set_clear(i: int) -> void:
 	if cur != "":
 		main.set_dish_set(cur, "")
 	else:
-		dish_set_tmp = ["", "", "", ""]
+		dish_set_tmp = ["", "", ""]
 
 
 # Dish, drink, 접시 or 인형 h into 세트 칸 i (over what is there). An empty 칸 becomes a set once dish and drink are both in.
@@ -4639,20 +4619,16 @@ func _set_put(i: int, h: String) -> void:
 		return
 	var dish := cur
 	if cur != "":
-		if kind == 3:
-			main.set_dish_doll(cur, h)
-		elif kind == 2:
+		if kind == 2:
 			main.set_dish_deco(cur, h)
 		elif kind == 1:
 			main.set_dish_set(cur, h)
-		else: # another dish with the same drink, 접시 and 인형
+		else: # another dish with the same drink and 데코
 			var dk: String = main.dishes[cur]["set"]
 			var deco: String = main.dishes[cur]["deco"]
-			var doll: String = main.dishes[cur]["doll"]
 			main.set_dish_set(cur, "")
 			main.set_dish_set(h, dk)
 			main.set_dish_deco(h, deco)
-			main.set_dish_doll(h, doll)
 			dish = h
 	else:
 		dish_set_tmp[kind] = h
@@ -4660,8 +4636,7 @@ func _set_put(i: int, h: String) -> void:
 			dish = dish_set_tmp[0]
 			main.set_dish_set(dish, dish_set_tmp[1])
 			main.set_dish_deco(dish, dish_set_tmp[2])
-			main.set_dish_doll(dish, dish_set_tmp[3])
-			dish_set_tmp = ["", "", "", ""]
+			dish_set_tmp = ["", "", ""]
 	set_sel = maxi(_set_list().find(dish), 0) if dish != "" else i # its place may shift: the sets come first
 	dish_hand = ""
 
@@ -4677,10 +4652,8 @@ func _refresh_dishes() -> void:
 		if main.dish_open(dk):
 			has[1 if S.DISHES[dk].get("drink", false) else 0] = true
 	var decos: Array = deco_rows.keys().filter(func(x): return main.unlocked(x))
-	var trays: Array = decos.filter(func(x): return not S.PRODUCTS[x].has("doll"))
-	var dolls: Array = decos.filter(func(x): return S.PRODUCTS[x].has("doll"))
-	var sets: bool = main.sets_open() # 접시·인형·세트 come with the 세트 메뉴판 research (2026-12-12 사용자)
-	var shown := [has[0] or not has[1], has[1], sets and not trays.is_empty(), sets and not dolls.is_empty(), sets and has[0] and has[1]]
+	var sets: bool = main.sets_open() # 데코·세트 come with the 세트 메뉴판 research (2026-12-12 사용자)
+	var shown := [has[0] or not has[1], has[1], sets and not decos.is_empty(), false, sets and has[0] and has[1]]
 	if not shown[dish_group]:
 		dish_group = 0
 	if dish_group < 2 and not has[dish_group] and has[1 - dish_group]:
@@ -4695,7 +4668,7 @@ func _refresh_dishes() -> void:
 	if not sets_on: # a 세트 shows its own in _refresh_sets: hiding a button, even for an instant, drops the press on it
 		p["ings"].visible = true
 		p["foot"].visible = true
-		p["auto"].visible = true
+		p["auto"].visible = not dish_group in [2, 3] # 데코 is made as a set goes out: 1..5 only
 		p["prow"].visible = true
 		_set_auto_dead(p, false)
 		p["unset"].visible = false
@@ -4716,7 +4689,7 @@ func _refresh_dishes() -> void:
 	for sb in dish_set_rows:
 		sb.visible = false
 	if dish_group in [2, 3]:
-		_refresh_decos(trays if dish_group == 2 else dolls)
+		_refresh_decos(decos)
 		return
 	var drinks := dish_group == 1
 	if not dish_rows.has(dish_sel) or S.DISHES[dish_sel].get("drink", false) != drinks or not main.dish_open(dish_sel):
@@ -4795,19 +4768,15 @@ func _refresh_decos(open: Array) -> void:
 		c.set_meta("red", have < mats[m])
 		c.set_meta("tip", S.MATERIALS[m]["name"])
 		c.queue_redraw()
-	p["rest"].visible = true
-	p["sold"].get_parent().tooltip_text = "창고에 있는 수"
-	p["sold"].text = "창고 %d" % main.backroom.get(deco_sel, 0)
-	p["gold"].get_parent().visible = false
-	p["auto"].set_pressed_no_signal(main.craft_settings[deco_sel]["auto"])
+	p["rest"].visible = false # made as a set goes out: no count
 	_prio_paint(p, int(main.craft_settings[deco_sel]["prio"]))
 
 
 func _draw_deco_card(b: Button, k: String) -> void:
 	_card_icon(b, _icon(k), _item_edge(k), true)
 	b.draw_string(get_theme_default_font(), Vector2(40, 16), S.PRODUCTS[k]["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 64, 12, Color.WHITE)
-	_draw_segs(b, Vector2(40, 33), [["emote_love", "%d" % S.deco_appeal(k), APPEAL_COL], ["box", "%d" % main.backroom.get(k, 0), Color.WHITE]])
-	_draw_prio(b, int(main.craft_settings[k]["prio"]), main.craft_settings[k]["auto"])
+	_draw_segs(b, Vector2(40, 33), [["emote_love", "%d" % S.deco_appeal(k), APPEAL_COL]])
+	_draw_prio(b, int(main.craft_settings[k]["prio"]), true, false)
 
 
 # The 세트 group: the cards on the right. The left shows what is in hand (picture and name), or the picked set:
@@ -4818,8 +4787,8 @@ func _refresh_sets() -> void:
 	set_sel = clampi(set_sel, 0, list.size() - 1)
 	var free: int = list.find("")
 	if free < 0:
-		dish_set_tmp = ["", "", "", ""]
-	var shown := ["", "", "", ""] # the picked card's places
+		dish_set_tmp = ["", "", ""]
+	var shown := ["", "", ""] # the picked card's places
 	var used: Array = main.dishes.values().map(func(x): return int(x.get("set_icon", -1)))
 	var free_icons: Array = range(S.SET_ICONS).filter(func(n): return not n in used) # what the empty 칸 will get, in turn
 	var next_icon := 0
@@ -4830,7 +4799,7 @@ func _refresh_sets() -> void:
 		if not b.visible:
 			continue
 		var cur: String = list[i]
-		var parts: Array = [cur, main.dishes[cur]["set"], main.dishes[cur]["deco"], main.dishes[cur]["doll"]] if cur != "" else dish_set_tmp if i == free else ["", "", "", ""]
+		var parts: Array = [cur, main.dishes[cur]["set"], main.dishes[cur]["deco"]] if cur != "" else dish_set_tmp if i == free else ["", "", ""]
 		b.set_meta("set", cur)
 		b.set_meta("n", i + 1)
 		var picked := i == set_sel
@@ -4851,7 +4820,7 @@ func _refresh_sets() -> void:
 			shown = parts.duplicate()
 	var cur: String = list[set_sel]
 	var made_one: bool = dish_hand == "" and cur != "" # only a made 세트 has its [자동 조리] and 1..5
-	var any: bool = dish_hand == "" and shown != ["", "", "", ""] # something in the picked 칸: it can be emptied
+	var any: bool = dish_hand == "" and shown != ["", "", ""] # something in the picked 칸: it can be emptied
 	p["foot"].visible = true
 	p["unset"].visible = true # faint when there is nothing to take out, so the two above never move
 	p["unset"].modulate.a = 1.0 if any else 0.4
@@ -4881,14 +4850,14 @@ func _refresh_sets() -> void:
 		p["ings_for"] = "set"
 		for ch in p["ings"].get_children():
 			ch.queue_free()
-		p["cells"] = range(4).map(func(_h): return _ing_button(p["ings"], func():
+		p["cells"] = range(3).map(func(_h): return _ing_button(p["ings"], func():
 			if dish_hand != "":
 				_set_put(set_sel, dish_hand), "plain"))
-	for h in 4:
+	for h in 3:
 		var x: String = shown[h]
 		var c: Button = p["cells"][h]
 		c.set_meta("aim", dish_hand != "" and h == _set_kind(dish_hand))
-		_set_cell(c, x, h == 2 and cur != "" and x != "" and int(main.backroom.get(x, 0)) <= 0)
+		_set_cell(c, x, h == 2 and cur != "" and x != "" and main.have_unit(x) <= 0)
 		c.set_meta("tip", "" if x == "" else _thing_name(x) if S.PRODUCTS.has(x) else str(S.DISHES[x]["name"]))
 	if cur == "" or dish_hand != "":
 		return
@@ -4923,7 +4892,7 @@ func _draw_set_card(b: Button) -> void:
 			b.draw_texture_rect(pic, Rect2(Vector2((40.0 - ts.x) / 2.0, (42.0 - ts.y) / 2.0).round(), ts), false, Color(1, 1, 1, 0.35))
 	b.draw_string(get_theme_default_font(), Vector2(40, 16), "세트 %d" % int(b.get_meta("n", 1)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE if made else Color(0.7, 0.7, 0.7))
 	if made:
-		_draw_segs(b, Vector2(40, 33), [["gold", "%d" % main.set_price(cur), GOLD_COL], ["box", "%d" % int(main.dishes[cur].get("set_sold", 0)), Color.WHITE], ["emote_love", "%d" % main.set_appeal(cur), APPEAL_COL]], b.size.x - 18.0)
+		_draw_segs(b, Vector2(40, 33), [["gold", "%d" % main.set_price(cur), GOLD_COL], ["emote_love", "%d" % main.set_appeal(cur), APPEAL_COL]], b.size.x - 18.0)
 		var on: bool = main.dishes[cur]["set_on"] # priority and ⟳ in the same corners as on the 요리 and 술 cards
 		var ready: bool = main.set_ready(cur)
 		_draw_prio(b, int(main.dishes[cur]["set_prio"]), on and ready)
@@ -4941,7 +4910,7 @@ func _draw_dish_card(b: Button, k: String) -> void:
 	var st: Dictionary = main.dishes[k]
 	var ready: bool = main.dish_ready(k)
 	b.draw_string(get_theme_default_font(), Vector2(40, 16), d["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE if ready else Color(0.7, 0.7, 0.7))
-	_draw_segs(b, Vector2(40, 33), [["gold", "%d" % main.dish_price_now(k), GOLD_COL], ["box", "%d" % int(st.get("sold", 0)), Color.WHITE], ["emote_love", "%d" % main.dish_appeal(k), APPEAL_COL]],
+	_draw_segs(b, Vector2(40, 33), [["gold", "%d" % main.dish_price_now(k), GOLD_COL], ["emote_love", "%d" % main.dish_appeal(k), APPEAL_COL]],
 		b.size.x - (38.0 if st["set"] != "" else 20.0)) # the set drink, or the ⟳, sits at the right
 	_draw_prio(b, int(st.get("prio", 3)), st["on"] and ready)
 	if st["on"] and not ready:
@@ -5976,8 +5945,7 @@ func _fx_upg_rect(k: String) -> Rect2:
 		"forge": return Rect2(S.WORKSHOP_X + 46, S.WORKSHOP_FEET - 20, 26, 20)
 		"pub": return Rect2(S.PUB_X + 4, f2 - 42, 52, 42)
 
-		"pub_tables": return Rect2(main.pub_table_x(main.pub_tables() - 1) - 11, f2 - 18, 22, 18)
-		"pub_chairs": return Rect2(main.pub_table_x(0) - 14, f2 - 20, main.pub_table_x(main.pub_tables() - 1) - main.pub_table_x(0) + 28, 20) # every table
+
 
 	return Rect2()
 

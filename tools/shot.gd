@@ -48,7 +48,16 @@ func _physics_process(_d: float) -> void:
 			place_job(job_offers[0]["id"], free_board_slot(job_size(job_offers[0])))
 		if not panel.visible and _s_tabs[0] != "":
 			toggle_panel()
-	if _s_f == _s_start - 4 and OS.get_environment("CS_GROUP") != "": # 요리 tab group: 0 요리, 1 술, 2 접시, 3 인형, 4 세트
+	if _s_f == _s_start - 60 and OS.get_environment("CS_SETS") != "": # pub + 세트 open, a pudding+mead set with a 데코
+		upgrades["pub"]["level"] = 1
+		upgrades["pub_sets"]["level"] = 1
+		dishes["pudding"]["level"] = 1
+		dishes["mead"]["level"] = 1
+		for k in materials: materials[k] = 20
+		research_lv["r_beer"] = 1
+		set_dish_set("pudding", "mead")
+		set_dish_deco("pudding", OS.get_environment("CS_SETS"))
+	if _s_f == _s_start - 4 and OS.get_environment("CS_GROUP") != "": # 요리 tab group: 0 요리, 1 술, 2 데코, 4 세트
 		panel.dish_group = int(OS.get_environment("CS_GROUP"))
 	if _s_f == _s_start - 5 and OS.get_environment("CS_PLUS") != "": # the meadow two steps past S, 40 % into the next
 		region_progress["meadow"] = {"grade": 4, "pct": 100.0}
@@ -58,6 +67,14 @@ func _physics_process(_d: float) -> void:
 			j["t0"] = 100.0
 			j["t"] = 60.0
 		jobs_version += 1
+	if _s_f == _s_start - 4 and OS.get_environment("CS_HUNT") != "" and not job_offers.is_empty(): # the last hunt offer picked on the 의뢰 tab
+		learned_recipes = [] # so a fragment can drop
+		var ho: Dictionary = job_offers[-1]
+		panel.selected_region = job_region(ho)
+		panel.map_fold[job_region(ho)] = true
+		panel.offer_sel = ho["id"]
+		panel.map_offer_mode = true
+		panel.refresh()
 	if _s_f == _s_start - 4 and OS.get_environment("CS_TRADE") != "": # a meadow trade picked on the 의뢰 tab; "board" = one placed, one waiting
 		var tkeys := ["tr_meadow_bed", "tr_meadow_plant"]
 		for i in 2:
@@ -123,6 +140,10 @@ func _physics_process(_d: float) -> void:
 		backroom[POTION_TIERS[0]] = 8
 		backroom[POTION_TIERS[1]] = 8
 		backroom[STAMINA_TIERS[0]] = 3
+	if _s_f == _s_start - 5 and OS.get_environment("CS_CRAFT") != "": # this good picked in 제작, its kind's tab open
+		panel.craft_sel = OS.get_environment("CS_CRAFT")
+		panel.craft_cat = panel._craft_kind(panel.craft_sel)
+		panel.refresh()
 	if _s_f == _s_start - 5 and OS.get_environment("CS_ALCHEMY") != "": # 약제학 at this level, the 체력 물약 picked in 제작
 		panel.craft_sel = "potion"
 		panel.refresh()
