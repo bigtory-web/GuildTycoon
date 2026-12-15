@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dagdv6c2q4jdo"
-path="res://.godot/imported/fband_wide_3.png-0d8a3c988b709c18c8392e8c1d2b0e9d.ctex"
+uid="uid://cf0tkeanynau8"
+path="res://.godot/imported/torch.png-0987d2b238584679cd793ddfce2a7d4b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/fband_wide_3.png"
-dest_files=["res://.godot/imported/fband_wide_3.png-0d8a3c988b709c18c8392e8c1d2b0e9d.ctex"]
+source_file="res://art/shelf/torch.png"
+dest_files=["res://.godot/imported/torch.png-0987d2b238584679cd793ddfce2a7d4b.ctex"]
 
 [params]
 

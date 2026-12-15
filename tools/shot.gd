@@ -15,7 +15,7 @@ func _physics_process(_d: float) -> void:
 		reputation = int(OS.get_environment("CS_REP")) if OS.get_environment("CS_REP") != "" else 35 # 115 = B rank (the A gauges)
 		audit["gold"] = 12345 # 매출액 toward the next rank
 		upgrades["supplier"]["level"] = 4
-		fac_best = {"shop": 2, "board": 1, "pub": 1, "forge": 0, "inn": 0}
+
 		quest = -1
 		for k in ["fridge", "workshop", "pub", "forge"]:
 			upgrades[k]["level"] = 1
@@ -31,7 +31,14 @@ func _physics_process(_d: float) -> void:
 		place_block("shelf0", "scroll", Vector2i(1, 0))
 		place_block("shelf0", "torch", Vector2i(0, 1))
 		place_block("shelf0", "rope", Vector2i(2, 1))
-		place_block("shelf0", "bread", Vector2i(0, 2))
+		place_block("shelf0", "bread", Vector2i(1, 2))
+		place_block("shelf0", "tent", Vector2i(4, 0))
+		place_block("shelf0", "sandwich", Vector2i(2, 3), 1)
+		if OS.get_environment("CS_LINES") != "": # line goods, straight and turned
+			place_block("shelf0", "rope2", Vector2i(0, 4))
+			place_block("shelf0", "torch2", Vector2i(0, 5), 1)
+			place_block("shelf0", "jelly_jerky", Vector2i(3, 3), 1)
+			place_block("shelf0", "lantern", Vector2i(4, 3))
 		displays["shelf0"]["blocks"][0]["units"] = 3
 		displays["shelf0"]["blocks"][1]["discount"] = 20
 		displays["shelf0"]["blocks"][2]["units"] = 4
@@ -48,16 +55,16 @@ func _physics_process(_d: float) -> void:
 			place_job(job_offers[0]["id"], free_board_slot(job_size(job_offers[0])))
 		if not panel.visible and _s_tabs[0] != "":
 			toggle_panel()
-	if _s_f == _s_start - 60 and OS.get_environment("CS_SETS") != "": # pub + 세트 open, a pudding+mead set with a 데코
+	if _s_f == _s_start - 60 and OS.get_environment("CS_MENU") != "": # pub open, a few recipes on the 메뉴판 and this 데코 ("" = none)
 		upgrades["pub"]["level"] = 1
-		upgrades["pub_sets"]["level"] = 1
-		dishes["pudding"]["level"] = 1
-		dishes["mead"]["level"] = 1
+		upgrades["workshop"]["level"] = 1
 		for k in materials: materials[k] = 20
-		research_lv["r_beer"] = 1
-		set_dish_set("pudding", "mead")
-		set_dish_deco("pudding", OS.get_environment("CS_SETS"))
-	if _s_f == _s_start - 4 and OS.get_environment("CS_GROUP") != "": # 요리 tab group: 0 요리, 1 술, 2 데코, 4 세트
+		for r in ["r_beer", "r_pudding", "r_mead", "r_jelly_snack"]:
+			research_lv[r] = 1
+			_menu_auto(RESEARCH[r]["dish"])
+		menu_place(18, OS.get_environment("CS_MENU"))
+		panel.show_left("메뉴판")
+	if _s_f == _s_start - 4 and OS.get_environment("CS_GROUP") != "": # 요리 tab group: 0 요리, 1 술, 2 반찬
 		panel.dish_group = int(OS.get_environment("CS_GROUP"))
 	if _s_f == _s_start - 5 and OS.get_environment("CS_PLUS") != "": # the meadow two steps past S, 40 % into the next
 		region_progress["meadow"] = {"grade": 4, "pct": 100.0}
@@ -98,6 +105,12 @@ func _physics_process(_d: float) -> void:
 		trophies = ["shop_1", "shop_2", "inn_1", "rank_1"]
 		relics = ["slime"]
 		hunts = {"slime": 15, "rat": 7}
+	if _s_f == _s_start + 1 and OS.get_environment("CS_HAND") != "": # 진열: this good in hand, turned once, ghost at (4,2) (crosses the plank: red)
+		panel.refresh()
+		panel.palette_key = OS.get_environment("CS_HAND") # after refresh: a good not unlocked here would be dropped
+		panel.hold_r = 1
+		panel.turn_btn.visible = true
+		panel._set_hover(panel.palette_key, Vector2i(4, 2))
 	if _s_f == _s_start - 2 and OS.get_environment("CS_SEL") != "": # 창고 [트로피] with this entry picked, scrolled to it
 		panel.store_cat = "trophy"
 		panel.order_sel = OS.get_environment("CS_SEL")
@@ -118,7 +131,7 @@ func _physics_process(_d: float) -> void:
 	if _s_f == _s_start - 4 and OS.get_environment("CS_PUB") != "": # no pub yet: its upgrade picked (it costs 0)
 		upgrades["pub"]["level"] = 0
 		upgrades["fridge"]["level"] = 0
-		panel.upg_group = 2
+		panel.upg_group = 0
 		panel.upg_pick = "u:pub:1"
 	if _s_f == _s_start - 4 and OS.get_environment("CS_UPG") != "": # 연구 row to pick ("u:supplier:2", "g:pub_tables:1", "r:r_stew")
 		panel.upg_group = int(OS.get_environment("CS_UGRP")) # which group button
@@ -174,7 +187,7 @@ func _physics_process(_d: float) -> void:
 		upgrades["fridge"]["level"] = 1
 		for k in FEST_PARTS:
 			furniture[k] = 3
-		for p in [["fband_2", null], ["fad_flower_sprite", 0], ["fad_flowertea", 1], ["fdeco_wreath", 0], ["fdeco_ribbon", 1], ["fdeco_wreath", 3]]:
+		for p in [["fband_1", null], ["fad_flower_sprite", 0], ["fad_flowertea", 1], ["fdeco_wreath", 0], ["fdeco_ribbon", 1], ["fdeco_wreath", 3]]:
 			poster_place(0, p[0], p[1])
 		panel._show_page("행사")
 		if OS.get_environment("CS_FEST") == "3": # a poster part picked on 제작

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://2hxbdq5rying"
-path="res://.godot/imported/fband_2.png-2879108081ba83fdf835b1835774285f.ctex"
+uid="uid://cv8heuyicpg23"
+path="res://.godot/imported/herb_pouch.png-cb74d658fce2098c42b45abaac4de58e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/items/fband_2.png"
-dest_files=["res://.godot/imported/fband_2.png-2879108081ba83fdf835b1835774285f.ctex"]
+source_file="res://art/shelf/herb_pouch.png"
+dest_files=["res://.godot/imported/herb_pouch.png-cb74d658fce2098c42b45abaac4de58e.ctex"]
 
 [params]
 

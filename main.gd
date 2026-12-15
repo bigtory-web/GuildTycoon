@@ -50,7 +50,7 @@ const HERO_H := 35.0       # drawn character height at HERO_SCALE
 const SLOT_W := 34.0       # one display (shelf / cabinet / chest / rack) per slot
 const DESK := Rect2(98, 518, 48, 30) # where the desk stood (gone 2026-12-12 사용자): loot sellers still stop here, effects still land here
 # upgrade tree (drawn by panel.gd): a child can only be bought once its parent has a level
-const UPGRADE_PARENT := {"pub_sets": "pub",
+const UPGRADE_PARENT := {
 		"forge": "workshop", "inn": "pub", "inn_rooms": "inn", "fridge": "workshop", "stamina_lab": "fridge", "elixir_lab": "fridge", "auto_fit": "workshop"}
 const SLOT_PROPS := {"shelf": "shelf", "fridge": "cabinet_mana", "freezer": "chest_ice", "forge": "rack_weapon", "cold": "shelf_cold", "hot": "shelf_hot"}
 const SHOP_ORDER := ["shelf", "cold", "hot"] # the 1층 displays drawn side by side (the rest are only on the 진열 tab)
@@ -101,19 +101,19 @@ const PRODUCTS := {
 	"herb": {"name": "약초", "storage": "shelf", "price": 2, "box_qty": 10, "box_cost": 10, "color": Color(0.4, 0.8, 0.3),
 		"shape": [Vector2i(0, 0)], "bundle": 5},
 	"bread": {"name": "여행용 빵", "storage": "shelf", "price": 3, "box_qty": 8, "box_cost": 14, "color": Color(0.85, 0.62, 0.32),
-		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 4},
+		"shape": [Vector2i(0, 0)], "bundle": 4},
 	"scroll": {"name": "귀환 주문서", "storage": "shelf", "price": 5, "box_qty": 6, "box_cost": 18, "color": Color(0.96, 0.92, 0.72),
-		"shape": [Vector2i(0, 0)], "bundle": 3},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 3},
 	"torch": {"name": "횃불", "storage": "shelf", "price": 4, "box_qty": 8, "box_cost": 16, "color": Color(0.95, 0.55, 0.2),
-		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 4, "tier": 1},
+		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 4, "tier": 1},
 	"rope": {"name": "밧줄", "storage": "shelf", "price": 4, "box_qty": 6, "box_cost": 12, "color": Color(0.75, 0.62, 0.4),
-		"shape": [Vector2i(0, 0)], "bundle": 3, "tier": 1},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 3, "tier": 1},
 	"antidote": {"name": "해독제", "storage": "shelf", "price": 7, "box_qty": 6, "box_cost": 24, "color": Color(0.5, 0.85, 0.55),
 		"shape": [Vector2i(0, 0)], "bundle": 3, "tier": 2},
 	"map": {"name": "던전 지도", "storage": "shelf", "price": 12, "box_qty": 4, "box_cost": 28, "color": Color(0.9, 0.82, 0.6),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 2, "tier": 3},
 	"tent": {"name": "야영 텐트", "storage": "shelf", "price": 20, "box_qty": 2, "box_cost": 24, "color": Color(0.45, 0.6, 0.35),
-		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 1, "tier": 4},
+		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 1, "tier": 4},
 	"potion": {"name": "체력 물약", "storage": "fridge", "price": 6, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.2, 0.25),
 		"shape": [Vector2i(0, 0)], "bundle": 3},
 	"potion2": {"name": "상급 체력 물약", "storage": "fridge", "price": 14, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.95, 0.3, 0.35),
@@ -143,13 +143,13 @@ const PRODUCTS := {
 		"shape": [Vector2i(0, 0)], "bundle": 3},
 	# seasonal goods: made any time, bought only in their season ("season" 0 봄 … 3 겨울)
 	"bouquet": {"name": "꽃다발", "storage": "shelf", "price": 14, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(1.0, 0.7, 0.8),
-		"shape": [Vector2i(0, 0)], "bundle": 2, "season": 0},
+		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0)], "bundle": 2, "season": 0},
 	"lantern": {"name": "반딧불 등", "storage": "shelf", "price": 24, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 1.0, 0.45),
-		"shape": [Vector2i(0, 0)], "bundle": 2, "season": 1},
+		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)], "bundle": 2, "season": 1},
 	"shroom_basket": {"name": "버섯 바구니", "storage": "shelf", "price": 30, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.55, 0.25),
-		"shape": [Vector2i(0, 0)], "bundle": 2, "season": 2},
+		"shape": [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)], "bundle": 2, "season": 2},
 	"cloak": {"name": "겨울 망토", "storage": "shelf", "price": 60, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.2, 0.2),
-		"shape": [Vector2i(0, 0)], "bundle": 1, "season": 3},
+		"shape": [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)], "bundle": 1, "season": 3},
 	"coldflask": {"name": "냉기 물병", "storage": "cold", "price": 26, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.95, 1.0),
 		"shape": [Vector2i(0, 0)], "bundle": 2},
 	"skewer": {"name": "화염 고기 꼬치", "storage": "hot", "price": 50, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.35, 0.2),
@@ -229,39 +229,39 @@ const PRODUCTS := {
 		"shape": [Vector2i(0, 0)], "bundle": 1, "grade": 2, "deco": 30, "region": "dragon"},
 	# upgraded goods: a basic product + loot, made in the workshop once the recipe is learned (see UPGRADED)
 	"salve": {"name": "약초 연고", "storage": "shelf", "price": 8, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.95, 0.6),
-		"shape": [Vector2i(0, 0)], "bundle": 4},
+		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 4},
 	"sandwich": {"name": "고기 샌드위치", "storage": "shelf", "price": 10, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.5, 0.35),
-		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 3},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)], "bundle": 3},
 	"scroll2": {"name": "고급 귀환 주문서", "storage": "shelf", "price": 20, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.7, 1.0),
-		"shape": [Vector2i(0, 0)], "bundle": 2},
+		"shape": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 2},
 	"torch2": {"name": "오래 타는 횃불", "storage": "shelf", "price": 12, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.55, 0.95),
-		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 3},
+		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)], "bundle": 3},
 	"rope2": {"name": "가죽 밧줄", "storage": "shelf", "price": 12, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.4, 0.3),
-		"shape": [Vector2i(0, 0)], "bundle": 2},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 2},
 	"antidote2": {"name": "만능 해독제", "storage": "shelf", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.3, 0.75, 0.75),
-		"shape": [Vector2i(0, 0)], "bundle": 2},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)], "bundle": 2},
 	"map2": {"name": "마력 지도", "storage": "shelf", "price": 30, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.75, 1.0),
-		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 1},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 1},
 	"tent2": {"name": "방한 텐트", "storage": "shelf", "price": 50, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.85, 0.95),
-		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 1},
+		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)], "bundle": 1},
 	# 섞은 상품 (12-14 사용자): a lower region's material + this region's, so the early hunts still matter once the
 	# 매대 fills with later goods. Open with the region ("mix"), no recipe to learn.
 	"herb_pouch": {"name": "약초 가죽 주머니", "storage": "shelf", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.5, 0.3),
-		"shape": [Vector2i(0, 0)], "bundle": 3, "region": "forest", "mix": true},
+		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 3, "region": "forest", "mix": true},
 	"jelly_jerky": {"name": "젤리 육포", "storage": "shelf", "price": 14, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.4, 0.35),
-		"shape": [Vector2i(0, 0)], "bundle": 3, "region": "forest", "mix": true},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 3, "region": "forest", "mix": true},
 	"jelly_polish": {"name": "젤리 광택제", "storage": "shelf", "price": 20, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.5, 0.85, 0.7),
-		"shape": [Vector2i(0, 0)], "bundle": 3, "region": "mine", "mix": true},
+		"shape": [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)], "bundle": 3, "region": "mine", "mix": true},
 	"shroom_pie": {"name": "버섯 고기 파이", "storage": "shelf", "price": 22, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.6, 0.4),
-		"shape": [Vector2i(0, 0)], "bundle": 2, "region": "mine", "mix": true},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 2, "region": "mine", "mix": true},
 	"jelly_balm": {"name": "방한 젤리 연고", "storage": "shelf", "price": 24, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.85, 1.0),
-		"shape": [Vector2i(0, 0)], "bundle": 3, "region": "snow", "mix": true},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)], "bundle": 3, "region": "snow", "mix": true},
 	"ice_necklace": {"name": "얼음 원석 목걸이", "storage": "shelf", "price": 34, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.8, 1.0),
-		"shape": [Vector2i(0, 0)], "bundle": 2, "region": "snow", "mix": true},
+		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2)], "bundle": 2, "region": "snow", "mix": true},
 	"scale_charm": {"name": "비늘 약초 부적", "storage": "shelf", "price": 80, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.35, 0.25),
-		"shape": [Vector2i(0, 0)], "bundle": 1, "region": "dragon", "mix": true},
+		"shape": [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2)], "bundle": 1, "region": "dragon", "mix": true},
 	"frost_scale": {"name": "서리 비늘 장식", "storage": "shelf", "price": 85, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.6, 0.9),
-		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 1, "region": "dragon", "mix": true},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2)], "bundle": 1, "region": "dragon", "mix": true},
 }
 # upgraded goods: base product units from the warehouse + loot materials; the recipe is learned from 3 fragments
 # found in loot from its region (or any open region)
@@ -280,7 +280,8 @@ const FRAG_CHANCE := 0.15     # per loot bundle
 const SUBSTITUTE_BUY := 0.85  # a shopper after the basic item takes the upgraded one at this × the usual chance
 
 # display grids (cols x rows) per storage kind, one row per shelf board in the image; items lie flat (1 row tall)
-const GRID := {"shelf": Vector2i(4, 4), "fridge": Vector2i(4, 4), "freezer": Vector2i(4, 4), "forge": Vector2i(4, 4), "cold": Vector2i(4, 4), "hot": Vector2i(4, 4)} # every placing board is 4×4 (진열·게시·여관)
+const SHELF_SPLIT := 3 # 매대 = 윗칸 3줄 + 아랫칸 3줄; a block can't cross the plank between (2026-12-15 사용자)
+const GRID := {"shelf": Vector2i(6, 6), "fridge": Vector2i(4, 4), "freezer": Vector2i(4, 4), "forge": Vector2i(4, 4), "cold": Vector2i(4, 4), "hot": Vector2i(4, 4)} # every placing board is 4×4 (진열·게시·여관)
 const ROW_FLOORS := [14.0, 24.0, 34.0, 42.0] # y of each shelf board inside a 28x44 display image (2026-12-13 사용자: 낮게) (rows top to bottom)
 const DISCOUNTS := [0, 10, 20, 30] # % off, cycled per block
 # 가격·매입가·팔릴 확률을 올리던 연구 (2026-12-14 사용자 삭제): 예전 세이브는 쓴 명예를 돌려줌 (cut_v). [base, mult]
@@ -328,6 +329,11 @@ const DISHES := {
 	"firefly_ade": {"name": "반딧불 에이드", "needs": {"firefly_dust": 1, "water": 1}, "price": 14, "region": "forest", "drink": true, "season": 1},
 	"hotpot": {"name": "버섯 전골", "needs": {"autumn_shroom": 2, "meat": 1, "herb": 1}, "price": 30, "region": "mine", "season": 2},
 	"cocoa": {"name": "코코아", "needs": {"snowflake": 1, "milk": 1}, "price": 22, "region": "snow", "drink": true, "season": 3},
+	# 밑반찬 ("side", 12-15 사용자): small cheap dishes, the same workings as dishes, on the 메뉴판's 반찬 row
+	"jelly_snack": {"name": "젤리 과자", "needs": {"jelly": 1, "honey": 1}, "price": 5, "region": "meadow", "side": true},
+	"herb_salad": {"name": "약초 무침", "needs": {"wildherb": 1, "herb": 1}, "price": 6, "region": "forest", "side": true},
+	"shroom_grill": {"name": "버섯 구이", "needs": {"mushroom": 1, "herb": 1}, "price": 7, "region": "mine", "side": true},
+	"cheese": {"name": "서리 치즈", "needs": {"ice": 1, "milk": 1}, "price": 9, "region": "snow", "side": true},
 }
 const MEMBER_CAP := [3, 5, 8, 12, 16, 16] # guild members allowed per guild rank; extra applicants wait
 # a member's circumstances: 사정 기능은 없앰 (2026-12-12 사용자) — kept only as data, no effect, not shown
@@ -341,33 +347,26 @@ const MERC_TRAITS := {
 const GUILD_RANKS := ["F", "E", "D", "C", "B", "A"] # guild rank name per reputation level; reaching the last one (A) clears the game
 # furniture and facilities that need a guild rank (reputation level) before they can be bought; the rest are open from F
 const UPGRADE_REP := {"pub": 1, "workshop": 1, "cold": 2, "hot": 3, "inn": 2}
-# 연구 탭 = 등급 있는 시설별 (2026-12-14 사용자): 시설 등급이 한 번 오르면 그대로 남고(fac_best), 그 등급의 업그레이드가 열림.
-# key -> [시설, [단계마다 필요한 시설 등급 0 F · 1 E · 2 D · 3 C · 4 B]]
+# key -> [시설, [단계마다 필요한 길드 등급 0 F · 1 E · 2 D · 3 C · 4 B]] (12-15: 시설 등급 없앰, 연구는 [길드] 한 묶음)
 const UPGRADE_FAC := {
 	"supplier": ["shop", [0, 1, 1, 2]], "auto_shelf": ["shop", [4]],
 	"fridge": ["board", [0]], "stamina_lab": ["board", [1]], "elixir_lab": ["board", [2]], "trade": ["board", [3]], "auto_supply": ["board", [4]],
-	"pub": ["pub", [0]], "pub_sets": ["pub", [0, 1, 2, 3]],
+	"pub": ["pub", [0]],
 	"forge": ["forge", [0, 1, 2]], "auto_fit": ["forge", [3]],
 	"inn": ["inn", [0]],
 }
 # 공간 보상(RANK_GIFTS)도 그 시설 등급으로 (2026-12-14 사용자)
-const GIFT_FAC := {"showcase": "shop", "board_size": "board", "forge_size": "forge", "inn_rooms": "inn"}
+const GIFT_FAC := {"board_size": "board", "forge_size": "forge", "inn_rooms": "inn"}
 const DAY_GOALS := [80, 400, 900, 1400, 2000, 2000] # a good day's takings at each guild rank
 const AUDIT_EVERY := 3 # days between the guild inspector's visits
 # what the inspector wants to see since the last promotion
 # indexed by the level being reached: [2] = E->D, [3] = D->C, [4] = C->B (F->E is the first-day gift)
 # [5] = B->A, the game's goal: "dragon" is the region grade (index in GRADES) the last region must have reached (S)
 # counts keep it climbing day by day, 매출액 (gold in) makes the big steps
-# Next rank: every open facility at that grade or better (2026-12-13 사용자: 개수 대신 시설 등급), the best day's takings (청결 없앰 12-14).
-# a region key = that region's grade (GRADES index: 2 = B, 4 = S) in place of the 게시판 facility (12-14 사용자)
-const AUDIT_NEED := [{}, {}, {"fac": 2, "gold": 600, "meadow": 2},
-	{"fac": 3, "gold": 1500, "forest": 2}, {"fac": 4, "gold": 3000, "mine": 2},
-	{"fac": 5, "gold": 4500, "dragon": 4}]
-# 시설 등급 (2026-12-13 사용자 확정): the average of what is placed (1~3 points each), with at least half the cells filled.
-const FACILITIES := ["shop", "board", "forge", "pub", "inn"] # 1층 매대·현상금 게시판, 2층 대장간·호프(세트), 3층 여관
-const RANK_FACS := ["pub"] # the ones the rank-up looks at (12-14 사용자: 매대·대장간·여관 뺌, 게시판은 지역 등급으로)
-const FAC_STEPS := [1.0, 1.4, 1.8, 2.2, 2.6] # average reached → E D C B A (1..5); under half filled = F (0)
-const FAC_FILL := 0.5
+# Next rank: the best day's takings and a region's grade (GRADES index: 2 = B, 4 = S). 시설 등급 없앰 (2026-12-15 사용자).
+const AUDIT_NEED := [{}, {}, {"gold": 600, "meadow": 2},
+	{"gold": 1500, "forest": 2}, {"gold": 3000, "mine": 2},
+	{"gold": 4500, "dragon": 4}]
 const REP_NEED := [0, 10, 35, 70, 115, 170] # guild reputation points (sum of daily stars) for Lv0..4; each level opens a supplier tier
 const RECIPES := {
 	"potion": {"wildherb": 2},
@@ -443,6 +442,10 @@ const RESEARCH := {
 	"r_shaved": {"name": "레시피: 설원 빙수", "desc": "호프 메뉴에 설원 빙수", "mats": {"ice": 4, "jelly": 2}, "req": "", "pos": Vector2(2, 3), "max": 1, "rank": 3, "dish": "shaved"},
 	"r_firebrew": {"name": "레시피: 용의 불술", "desc": "호프 메뉴에 용의 불술", "mats": {"scale": 2, "ice": 2}, "req": "", "pos": Vector2(3, 2), "max": 1, "rank": 3, "dish": "firebrew"},
 	"r_steak": {"name": "레시피: 용꼬리 스테이크", "desc": "호프 메뉴에 용꼬리 스테이크", "mats": {"tail": 2, "wildherb": 4}, "req": "", "pos": Vector2(2, 4), "max": 1, "rank": 3, "dish": "steak"},
+	"r_jelly_snack": {"name": "레시피: 젤리 과자", "desc": "밑반찬에 젤리 과자", "mats": {"jelly": 3}, "req": "", "pos": Vector2(4, 0), "max": 1, "rank": 0, "dish": "jelly_snack"},
+	"r_herb_salad": {"name": "레시피: 약초 무침", "desc": "밑반찬에 약초 무침", "mats": {"wildherb": 3}, "req": "", "pos": Vector2(4, 1), "max": 1, "rank": 1, "dish": "herb_salad"},
+	"r_shroom_grill": {"name": "레시피: 버섯 구이", "desc": "밑반찬에 버섯 구이", "mats": {"mushroom": 3}, "req": "", "pos": Vector2(4, 2), "max": 1, "rank": 2, "dish": "shroom_grill"},
+	"r_cheese": {"name": "레시피: 서리 치즈", "desc": "밑반찬에 서리 치즈", "mats": {"ice": 3}, "req": "", "pos": Vector2(4, 3), "max": 1, "rank": 3, "dish": "cheese"},
 }
 
 
@@ -521,23 +524,37 @@ static func trade_get(j: Dictionary) -> Dictionary: # what comes back, by the bo
 # Each hunt brings its own material ("loot", the whole haul) and 0~2 of an "extra" (2026-12-14 사용자): what you want to make
 # picks the hunt. Seasonal monsters bring only their own.
 const MONSTERS := {
+	# 지역마다 일반 3 · 중간 2 ("mid": 지역 C급부터) · 보스 1 ("deep": 지역 B급부터) (2026-12-15 사용자)
 	"slime": {"name": "슬라임", "region": "meadow", "power": 1, "count": [20, 60], "loot": {"jelly": 1}, "extra": "wildherb"},
 	"rat": {"name": "들쥐", "region": "meadow", "power": 1, "count": [30, 100], "loot": {"wildherb": 1}, "extra": "ore"}, # 무기의 철 (12-14 사용자): rats drag scrap iron
+	"horn_rabbit": {"name": "뿔토끼", "region": "meadow", "power": 1, "count": [20, 60], "loot": {"wildherb": 1}, "extra": "jelly"},
+	"boar": {"name": "멧돼지", "region": "meadow", "power": 6, "count": [5, 20], "mid": true, "loot": {"meat": 1}, "extra": "pelt"},
+	"giant_bee": {"name": "거대 벌", "region": "meadow", "power": 8, "count": [5, 15], "mid": true, "loot": {"wildherb": 1}, "extra": "jelly"},
+	"slime_king": {"name": "킹 슬라임", "region": "meadow", "power": 15, "count": [1, 3], "deep": true, "loot": {"jelly": 1}, "extra": "gem"},
 	"wolf": {"name": "늑대", "region": "forest", "power": 2, "count": [30, 100], "loot": {"pelt": 1}, "extra": "meat"},
 	"goblin": {"name": "고블린", "region": "forest", "power": 3, "count": [10, 50], "loot": {"meat": 1}, "extra": "ore"}, # goblins carry iron
-	"kobold": {"name": "코볼트", "region": "mine", "power": 4, "count": [10, 40], "loot": {"mushroom": 1}, "extra": "ore"},
-	"golem": {"name": "바위 골렘", "region": "mine", "power": 12, "count": [2, 8], "loot": {"ore": 1}, "extra": "gem"},
-	"icewolf": {"name": "얼음 늑대", "region": "snow", "power": 6, "count": [10, 30], "loot": {"pelt": 1}, "extra": "ice"},
-	"yeti": {"name": "설인", "region": "snow", "power": 20, "count": [2, 6], "loot": {"ice": 1}, "extra": "meat"},
-	"wyvern": {"name": "와이번", "region": "dragon", "power": 60, "count": [1, 4], "loot": {"tail": 1}, "extra": "scale"},
-	"dragon": {"name": "레드 드래곤", "region": "dragon", "power": 400, "count": [1, 1], "loot": {"scale": 1}, "extra": "gem"},
-	# deep areas: open when the region reaches grade B
-	"slime_king": {"name": "킹 슬라임", "region": "meadow", "power": 15, "count": [1, 3], "deep": true, "loot": {"jelly": 1}, "extra": "gem"},
-	"wolf_alpha": {"name": "늑대 우두머리", "region": "forest", "power": 25, "count": [1, 3], "deep": true, "loot": {"pelt": 1}, "extra": "meat"},
+	"spider": {"name": "독거미", "region": "forest", "power": 3, "count": [10, 50], "loot": {"pelt": 1}, "extra": "wildherb"},
+	"wolf_alpha": {"name": "늑대 우두머리", "region": "forest", "power": 25, "count": [1, 3], "mid": true, "loot": {"pelt": 1}, "extra": "meat"},
+	"bear": {"name": "숲 곰", "region": "forest", "power": 20, "count": [1, 4], "mid": true, "loot": {"meat": 1}, "extra": "pelt"},
 	"goblin_chief": {"name": "고블린 족장", "region": "forest", "power": 30, "count": [1, 2], "deep": true, "loot": {"meat": 1}, "extra": "gem"},
+	"kobold": {"name": "코볼트", "region": "mine", "power": 4, "count": [10, 40], "loot": {"mushroom": 1}, "extra": "ore"},
+	"bat": {"name": "박쥐", "region": "mine", "power": 4, "count": [10, 40], "loot": {"mushroom": 1}, "extra": "ore"},
+	"skeleton": {"name": "해골 광부", "region": "mine", "power": 5, "count": [10, 30], "loot": {"ore": 1}, "extra": "gem"},
+	"golem": {"name": "바위 골렘", "region": "mine", "power": 12, "count": [2, 8], "mid": true, "loot": {"ore": 1}, "extra": "gem"},
+	"cave_spider": {"name": "동굴 거미", "region": "mine", "power": 15, "count": [2, 8], "mid": true, "loot": {"mushroom": 1}, "extra": "gem"},
 	"mine_wyrm": {"name": "광산 웜", "region": "mine", "power": 40, "count": [1, 2], "deep": true, "loot": {"mushroom": 1}, "extra": "gem"},
+	"icewolf": {"name": "얼음 늑대", "region": "snow", "power": 6, "count": [10, 30], "loot": {"pelt": 1}, "extra": "ice"},
+	"snow_rabbit": {"name": "눈토끼", "region": "snow", "power": 5, "count": [10, 40], "loot": {"pelt": 1}, "extra": "ice"},
+	"ice_spirit": {"name": "얼음 정령", "region": "snow", "power": 7, "count": [10, 30], "loot": {"ice": 1}, "extra": "gem"},
+	"yeti": {"name": "설인", "region": "snow", "power": 20, "count": [2, 6], "mid": true, "loot": {"ice": 1}, "extra": "meat"},
+	"mammoth": {"name": "매머드", "region": "snow", "power": 30, "count": [1, 4], "mid": true, "loot": {"meat": 1}, "extra": "ice"},
 	"frost_giant": {"name": "서리 거인", "region": "snow", "power": 80, "count": [1, 2], "deep": true, "loot": {"ice": 1}, "extra": "gem"},
-	"elder_dragon": {"name": "고룡", "region": "dragon", "power": 1000, "count": [1, 1], "deep": true, "loot": {"scale": 1}, "extra": "tail"},
+	"salamander": {"name": "불도마뱀", "region": "dragon", "power": 30, "count": [5, 20], "loot": {"tail": 1}, "extra": "gem"},
+	"imp": {"name": "화염 임프", "region": "dragon", "power": 35, "count": [5, 15], "loot": {"gem": 1}, "extra": "tail"},
+	"lava_slime": {"name": "용암 슬라임", "region": "dragon", "power": 25, "count": [5, 20], "loot": {"gem": 1}, "extra": "scale"},
+	"wyvern": {"name": "와이번", "region": "dragon", "power": 60, "count": [1, 4], "mid": true, "loot": {"tail": 1}, "extra": "scale"},
+	"drake": {"name": "드레이크", "region": "dragon", "power": 100, "count": [1, 4], "mid": true, "loot": {"tail": 1}, "extra": "scale"},
+	"dragon": {"name": "레드 드래곤", "region": "dragon", "power": 400, "count": [1, 1], "deep": true, "loot": {"scale": 1}, "extra": "gem"},
 	# seasonal: posted any time, but members go out only in their season; each brings back its own material ("loot")
 	"flower_sprite": {"name": "꽃 정령", "region": "meadow", "power": 2, "count": [10, 30], "season": 0, "loot": {"petal": 1}},
 	"firefly": {"name": "반딧불 정령", "region": "forest", "power": 3, "count": [10, 30], "season": 1, "loot": {"firefly_dust": 1}},
@@ -547,7 +564,26 @@ const MONSTERS := {
 # conquest: finished bounties fill a region's progress; 100% = next grade (D C B A S)
 const GRADES := ["D", "C", "B", "A", "S"]
 # a region opens once every region it needs is at its "need" grade (index in GRADES) and the unlock price is paid
-const DEEP_GRADE := 2   # B opens the region's deep area (stronger bounties)
+const DEEP_GRADE := 2   # B opens the region's deep area (its boss)
+const MID_GRADE := 1    # C opens a region's 중간 몬스터 ("mid")
+# Old monsters' pictures stand in until the new ones are drawn (art/monsters/<key>.png).
+const MON_STANDIN := {"horn_rabbit": "rat", "boar": "wolf", "giant_bee": "firefly", "spider": "goblin", "bear": "wolf_alpha",
+	"bat": "firefly", "skeleton": "kobold", "cave_spider": "kobold", "snow_rabbit": "icewolf", "ice_spirit": "snow_golem",
+	"mammoth": "yeti", "salamander": "wyvern", "imp": "goblin", "lava_slime": "slime", "drake": "wyvern"}
+
+
+static func mon_art(k: String) -> String: # the picture a monster uses now
+	return k if ResourceLoader.exists("res://art/monsters/%s.png" % k) else MON_STANDIN.get(k, k)
+
+
+# The region grade a monster's bounties need: 보스 B, 중간 C, 일반 none.
+static func mon_grade(m: String) -> int:
+	return DEEP_GRADE if MONSTERS[m].get("deep", false) else MID_GRADE if MONSTERS[m].get("mid", false) else 0
+
+
+func mon_seen(m: String) -> bool: # its bounties can come (the region itself aside)
+	var r: String = MONSTERS[m]["region"]
+	return (r in deep_regions) if MONSTERS[m].get("deep", false) else region_grade(r) >= mon_grade(m)
 const DEEP_NAMES := {"meadow": "초원 지하 동굴", "forest": "숲 깊은 곳", "mine": "광산 최하층", "snow": "설산 정상",
 	"dragon": "고룡의 둥지"}
 # random day-long events, rolled when a day starts
@@ -585,7 +621,21 @@ const JOB_STORY := { # the client's own words, shown in quotes on the request ca
 	"frost_giant": "서리 거인 때문에 골짜기가 다 얼었어요. 살려 주세요!",
 	"wyvern": "와이번이 가축을 채 가요. 목장이 텅 비었어요!",
 	"dragon": "붉은 용이 깨어났어요. 왕국이 현상금을 걸었습니다!",
-	"elder_dragon": "전설의 고룡이 눈을 떴어요. 길드의 이름을 걸어 주세요!",
+	"horn_rabbit": "뿔토끼가 채소밭을 들이받고 다녀요. 울타리가 남아나질 않아요!",
+	"boar": "멧돼지가 밀밭을 다 파헤쳤어요. 수확을 지켜 주세요!",
+	"giant_bee": "벌통만 한 벌이 꽃밭을 차지했어요. 아이들이 못 나가요!",
+	"spider": "숲길마다 독거미 줄이 쳐졌어요. 나무꾼이 못 다녀요!",
+	"bear": "숲 곰이 꿀 창고를 부쉈어요. 겨울 전에 쫓아 주세요!",
+	"bat": "갱도에 박쥐 떼가 들끓어서 등불이 다 꺼져요!",
+	"skeleton": "옛 광부들의 해골이 아직도 곡괭이를 휘둘러요. 쉬게 해 주세요.",
+	"cave_spider": "동굴 거미가 갱도를 거미줄로 막았어요. 짐수레가 걸려요!",
+	"snow_rabbit": "눈토끼 떼가 마을 곳간을 갉아 먹어요!",
+	"ice_spirit": "얼음 정령이 우물을 꽁꽁 얼려 버렸어요. 물을 못 길어요!",
+	"mammoth": "매머드가 산길 다리를 밟아 부쉈어요. 길 좀 열어 주세요!",
+	"salamander": "불도마뱀이 마을 창고에 불을 놓아요. 큰일이에요!",
+	"imp": "화염 임프가 장작더미에 장난을 쳐요. 집이 탈 뻔했어요!",
+	"lava_slime": "용암 슬라임이 흘러내려 길을 녹여요. 막아 주세요!",
+	"drake": "드레이크가 화산 길목을 지켜요. 용사님들이 못 지나가요!",
 }
 
 
@@ -609,7 +659,10 @@ const RELIC_BONUS := 0.05 # per relic of a kind
 const RELIC_KINDS := {"visit": "손님 +5%", "pub": "호프 손님 +5%", "fee": "명예 +5%", "loot": "토벌 전리품 +5%"}
 const RELICS := {"slime": "pub", "rat": "visit", "slime_king": "fee", "wolf": "loot", "goblin": "visit", "wolf_alpha": "fee",
 	"goblin_chief": "pub", "kobold": "loot", "golem": "fee", "mine_wyrm": "visit", "icewolf": "pub", "yeti": "loot",
-	"frost_giant": "fee", "wyvern": "visit", "dragon": "fee", "elder_dragon": "pub",
+	"frost_giant": "fee", "wyvern": "visit", "dragon": "fee",
+	"horn_rabbit": "loot", "boar": "pub", "giant_bee": "visit", "spider": "loot", "bear": "pub", "bat": "visit",
+	"skeleton": "fee", "cave_spider": "loot", "snow_rabbit": "visit", "ice_spirit": "fee", "mammoth": "pub",
+	"salamander": "loot", "imp": "visit", "lava_slime": "pub", "drake": "loot",
 	"flower_sprite": "visit", "firefly": "pub", "giant_shroom": "loot", "snow_golem": "fee"}
 # events no longer just happen: the guild pays to hold one, for a day; one at a time; price grows with the guild rank
 
@@ -705,9 +758,9 @@ var upgrades := {
 
 
 
-	"pub_sets": {"label": "세트 메뉴판", "desc": "세트 열림 · 세트 칸 +1", "base": 600.0, "mult": 2.5, "max": 4, "level": 0}, # 1단계가 세트·접시·인형을 엶 (2026-12-12 사용자)
 
-	"showcase": {"label": "매대 확장", "desc": "매대 한 장 더 (일반 1 → 일반 3)", "base": 200.0, "mult": 4.0, "max": 2, "level": 0},
+
+
 	"cold": {"label": "얼음 매대", "desc": "차가운 상품을 놓는 매대 (설산이 열리면)", "base": 600.0, "mult": 1.0, "max": 1, "level": 0},
 	"hot": {"label": "화염 매대", "desc": "뜨거운 상품을 놓는 매대 (용의 둥지가 열리면)", "base": 1200.0, "mult": 1.0, "max": 1, "level": 0},
 	"forge_size": {"label": "대장간 확장", "desc": "대장간 판 한 장 더 (마네킹 4개)", "base": 400.0, "mult": 3.0, "max": 3, "level": 0},
@@ -726,7 +779,7 @@ var wallet := START_WALLET:
 			else:
 				today["out"] += wallet - v
 		wallet = v
-var fac_best := {} # facility -> best grade it has reached (0 F … 5 A), kept for good
+
 var stock := {}    # product -> units on display (mirror of the blocks, see _recount)
 var backroom := {} # product -> units delivered, not shelved yet
 var orders: Array = [] # {product, t}
@@ -785,7 +838,8 @@ var reputation := 0        # sum of every closed day's stars
 var sold_all := {}         # product -> [units, gold] since the start, for the best-seller list
 var gps_samples: Array = [] # stats.sales once a real second, last 60 (gold per second)
 var gps_t := 0.0
-var dishes := {}           # dish -> {level: 0 = not learned, on: on the menu}
+var dishes := {}           # dish -> {level: 0 = not learned, slots, sold, gold}
+var menu_board := []       # 호프 메뉴판 cells, MENU_GRID.x × y keys ("" = empty): only what is on it is sold
 var order_settings := {}   # product -> {auto}: reorder one box once shelf and warehouse are both empty
 var auto_order_t := 1.0
 var today := {}            # running day's ledger: {day, wallet, stats, sold: {product: [n, gold]}, extra: {label: gold}}
@@ -903,7 +957,7 @@ func rank_name() -> String:
 const UPGRADE_REGION := {"cold": "snow", "hot": "dragon"} # opens only once this region is open too
 # Room that grows by itself, not bought (2026-12-13 사용자): one level at each guild rank listed (E 1 · D 2 · C 3 · B 4 · A 5);
 # the ice and fire displays come with their region (UPGRADE_REGION).
-const RANK_GIFTS := {"showcase": [1, 3], "board_size": [1, 2, 4],
+const RANK_GIFTS := {"board_size": [1, 2, 4],
 	"forge_size": [3, 4, 5], "inn_rooms": [3, 4], "cold": [], "hot": []}
 
 
@@ -938,11 +992,6 @@ func upgrade_fac_need(key: String) -> int:
 	return int(g[mini(lv(key), g.size() - 1)])
 
 
-# A facility's grade: the best it has reached, kept for good (2026-12-14 사용자: 실시간 아님, 달성하면 그 자체).
-func fac_level(f: String) -> int:
-	return int(fac_best.get(f, 0))
-
-
 # Labels of the facilities a rank opens, for the rank-up banner.
 func rank_unlocks(level: int) -> Array:
 	return UPGRADE_REP.keys().filter(func(k): return UPGRADE_REP[k] == level).map(func(k): return upgrades[k]["label"])
@@ -961,8 +1010,8 @@ func lv(key: String) -> int:
 func unlocked(key: String) -> bool:
 	if UPGRADED.has(key):
 		return key in learned_recipes
-	if PRODUCTS[key].has("deco"): # 접시·인형: once 세트 메뉴판 is researched and the region is open (2026-12-12 사용자)
-		return sets_open() and can_cook() and region_open(PRODUCTS[key]["region"])
+	if PRODUCTS[key].has("deco"): # 데코: once the pub cooks and the region is open (세트 메뉴판 gone, 12-15)
+		return can_cook() and region_open(PRODUCTS[key]["region"])
 	if PRODUCTS[key].has("gear"): # a region's set, once the smith works and the region is open
 		return lv("workshop") > 0 and region_open(PRODUCTS[key]["region"])
 	if PRODUCTS[key].get("mix", false): # 섞은 상품: once its region is open (12-14 사용자)
@@ -990,11 +1039,9 @@ func capacity(key: String) -> int:
 	return n
 
 
-# Display slots in the shop, left to right: 1 shelf + 매대 확장 (2026-12-12 사용자, like 게시판 확장), then the storage upgrades.
+# Display slots in the shop, left to right: one 6×6 매대 (매대 확장 gone, 2026-12-15), then the storage upgrades.
 func slot_ids() -> Array:
 	var ids := ["shelf0"]
-	for i in lv("showcase"):
-		ids += ["shelf%d" % (i + 1)]
 	for k in ["cold", "hot"]:
 		if lv(k) > 0:
 			ids += [k + "0"]
@@ -1008,22 +1055,36 @@ static func slot_kind(id: String) -> String:
 	return id.left(-1)
 
 
+# A product's cells turned 90° clockwise r times, moved back to start at (0, 0) (매대 모양 맞추기, 2026-12-15 사용자).
+static func shape_of(key: String, r := 0) -> Array:
+	var cells: Array = PRODUCTS[key]["shape"]
+	for i in posmod(r, 4):
+		cells = cells.map(func(o): return Vector2i(-o.y, o.x))
+	var lo := Vector2i(cells.map(func(o): return o.x).min(), cells.map(func(o): return o.y).min())
+	return cells.map(func(o): return o - lo)
+
+
 static func block_cells(b: Dictionary) -> Array:
-	return PRODUCTS[b["key"]]["shape"].map(func(o): return o + Vector2i(b["x"], b["y"]))
+	return shape_of(b["key"], int(b.get("r", 0))).map(func(o): return o + Vector2i(b["x"], b["y"]))
 
 
 # Whether a block of this product fits at cell on a grid already holding blocks (block index `ignore` skipped).
-static func fits(blocks: Array, grid: Vector2i, key: String, cell: Vector2i, ignore := -1) -> bool:
+static func fits(blocks: Array, grid: Vector2i, key: String, cell: Vector2i, ignore := -1, r := 0) -> bool:
 	var used := {}
 	for i in blocks.size():
 		if i != ignore:
 			for c in block_cells(blocks[i]):
 				used[c] = true
-	for o in PRODUCTS[key]["shape"]:
-		var c: Vector2i = cell + o
+	var cells: Array = shape_of(key, r).map(func(o): return cell + o)
+	for c in cells:
 		if c.x < 0 or c.y < 0 or c.x >= grid.x or c.y >= grid.y or used.has(c):
 			return false
-	return true
+	return one_shelf(cells, grid)
+
+
+# On the 매대 (the only 6×6 grid) every cell of a block is on the same plank: upper 3 rows or lower 3.
+static func one_shelf(cells: Array, grid: Vector2i) -> bool:
+	return grid != GRID["shelf"] or cells.all(func(c): return (c.y < SHELF_SPLIT) == (cells[0].y < SHELF_SPLIT))
 
 
 # 대장간 board (4×4) = four 2×2 마네킹: 머리 top-left, 몸 under it, 무기 standing 2 tall on the right.
@@ -1085,9 +1146,19 @@ func slot_choices(id: String) -> Array:
 		(slot_kind(id) == "forge" or not PRODUCTS[k].get("craft", false) or have_unit(k) > 0 or on_display(k))) # made goods show once some are made (2026-12-13 사용자)
 
 
-func can_place(id: String, key: String, cell: Vector2i, ignore := -1) -> bool:
+func can_place(id: String, key: String, cell: Vector2i, ignore := -1, r := 0) -> bool:
 	return displays.has(id) and key in slot_choices(id) and (slot_kind(id) != "forge" or forge_cell_ok(key, cell)) and \
-		fits(displays[id]["blocks"], GRID[slot_kind(id)], key, cell, ignore)
+		fits(displays[id]["blocks"], GRID[slot_kind(id)], key, cell, ignore, r)
+
+
+# The first free [cell, r] for a good on a grid (scanning rows, then turns), or [].
+static func find_spot(blocks: Array, grid: Vector2i, key: String) -> Array:
+	for r in 4:
+		for y in grid.y:
+			for x in grid.x:
+				if fits(blocks, grid, key, Vector2i(x, y), -1, r):
+					return [Vector2i(x, y), r]
+	return []
 
 
 # Puts an empty block on a display; the porter fills it from the warehouse.
@@ -1099,21 +1170,23 @@ func on_display(key: String) -> bool:
 	return false
 
 
-func place_block(id: String, key: String, cell: Vector2i) -> bool:
-	if not can_place(id, key, cell) or on_display(key):
+func place_block(id: String, key: String, cell: Vector2i, r := 0) -> bool:
+	if not can_place(id, key, cell, -1, r) or on_display(key):
 		return false
-	displays[id]["blocks"].append({"key": key, "x": cell.x, "y": cell.y, "units": 0, "discount": 0})
+	displays[id]["blocks"].append({"key": key, "x": cell.x, "y": cell.y, "r": r, "units": 0, "discount": 0})
 	_bump("slot:" + id)
 	save_game()
 	return true
 
 
-func move_block(id: String, i: int, cell: Vector2i) -> bool:
+func move_block(id: String, i: int, cell: Vector2i, r := -1) -> bool:
 	var b: Dictionary = displays[id]["blocks"][i]
-	if not can_place(id, b["key"], cell, i):
+	r = int(b.get("r", 0)) if r < 0 else r
+	if not can_place(id, b["key"], cell, i, r):
 		return false
 	b["x"] = cell.x
 	b["y"] = cell.y
+	b["r"] = r
 	save_game()
 	return true
 
@@ -1121,16 +1194,18 @@ func move_block(id: String, i: int, cell: Vector2i) -> bool:
 # Tap-tap placing: puts a good at a cell, taking off whatever block is in the way (its stock goes back to the
 # warehouse). from_id/from_i = a block already on a display to move there (it keeps its stock and tags);
 # without them a new empty block is placed (refused if that good is already shown elsewhere).
-func place_replace(id: String, key: String, cell: Vector2i, from_id := "", from_i := -1) -> bool:
+func place_replace(id: String, key: String, cell: Vector2i, from_id := "", from_i := -1, r := 0) -> bool:
 	if not displays.has(id) or not key in slot_choices(id) or (slot_kind(id) == "forge" and not forge_cell_ok(key, cell)):
 		return false
 	var grid: Vector2i = GRID[slot_kind(id)]
 	var cells := {}
-	for o in PRODUCTS[key]["shape"]:
+	for o in shape_of(key, r):
 		var c: Vector2i = cell + o
 		if c.x < 0 or c.y < 0 or c.x >= grid.x or c.y >= grid.y:
 			return false
 		cells[c] = true
+	if not one_shelf(cells.keys(), grid):
+		return false
 	var moving = null
 	if from_id != "":
 		moving = displays[from_id]["blocks"][from_i]
@@ -1141,11 +1216,12 @@ func place_replace(id: String, key: String, cell: Vector2i, from_id := "", from_
 		if blocks[i] != moving and block_cells(blocks[i]).any(func(c): return cells.has(c)):
 			remove_block(id, i)
 	if moving == null:
-		blocks.append({"key": key, "x": cell.x, "y": cell.y, "units": 0, "discount": 0})
+		blocks.append({"key": key, "x": cell.x, "y": cell.y, "r": r, "units": 0, "discount": 0})
 	else:
 		displays[from_id]["blocks"].erase(moving)
 		moving["x"] = cell.x
 		moving["y"] = cell.y
+		moving["r"] = r
 		blocks.append(moving)
 	_recount()
 	_bump("slot:" + id)
@@ -1388,12 +1464,15 @@ func days_until_due() -> int:
 func _ready() -> void:
 	ThemeDB.fallback_font = load("res://art/fonts/Galmuri11.ttf") # Korean pixel font (OFL); browsers have no system fonts
 	assert(cost({"base": 20.0, "mult": 1.15, "level": 1}) == 11)
-	var bl := [{"key": "bread", "x": 0, "y": 0}] # bread takes (0,0)-(1,0)
+	var bl := [{"key": "scroll", "x": 0, "y": 0}] # scroll takes (0,0)-(1,0)
 	var g := Vector2i(3, 4)
 	assert(not fits(bl, g, "herb", Vector2i(1, 0)) and fits(bl, g, "herb", Vector2i(2, 0)))
-	assert(not fits(bl, g, "tent", Vector2i(1, 1)) and fits(bl, g, "tent", Vector2i(0, 3))) # 3 wide: only from column 0
-	assert(fits(bl, g, "bread", Vector2i(0, 0), 0)) # moving a block ignores itself
-	assert(PRODUCTS.values().all(func(p): return p.has("gear") or p["shape"].all(func(o): return o.y == 0))) # every item lies flat, but the set 마네킹 stand 1×2
+	assert(not fits(bl, g, "tent", Vector2i(2, 0)) and fits(bl, g, "tent", Vector2i(0, 1)) and fits(bl, g, "tent", Vector2i(1, 2), -1, 2)) # L: (0,0)(0,1)(1,1)
+	assert(fits(bl, g, "scroll", Vector2i(0, 0), 0)) # moving a block ignores itself
+	assert(PRODUCTS.keys().all(func(k): return shape_of(k) == PRODUCTS[k]["shape"])) # shapes start at (0, 0)
+	assert(shape_of("tent", 1) == [Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1)] and shape_of("tent", 4) == shape_of("tent"))
+	assert(find_spot([], Vector2i(1, 3), "rope") == [Vector2i(0, 0), 1]) # a 2-wide good stands up in a 1-wide gap
+	assert(not fits([], GRID["shelf"], "torch", Vector2i(0, 2)) and fits([], GRID["shelf"], "torch", Vector2i(0, 3)) and fits([], GRID["shelf"], "tent2", Vector2i(0, 3)))
 	assert(craft_station("head_meadow") == "smith" and craft_station("wpn_dragon") == "smith" and craft_station("potion") == "alchemy")
 	assert(DISHES.values().all(func(d): return d["needs"].keys().slice(1).all(func(x): return int(d["needs"][x]) == 1)))
 	assert(made_on_sale("bouquet") and made_on_sale("potion") and made_on_sale("head_meadow") and made_on_sale("deco_leaf") and not made_on_sale("herb"))
@@ -1438,7 +1517,7 @@ func _ready() -> void:
 		if fp["part"] == "main":
 			var tg: Dictionary = PRODUCTS.get(fp["target"], DISHES.get(fp["target"], MONSTERS.get(fp["target"], {})))
 			assert(int(tg.get("season", -1)) == int(fp["season"]), fk)
-	assert(fest_start_day(0, 0) >= 3 and fest_start_day(0, 3) + FEST_LEN - 1 <= 4 * SEASON_DAYS and season_of(fest_start_day(2, 1) + FEST_LEN - 1) == 1)
+	assert(fest_now(1) == 0 and fest_now(SEASON_DAYS + 1) == 1 and fest_next_day(season_of(day_of(game_time))) == day_of(game_time))
 	for sw in SEASON_WEATHER:
 		for wk in sw:
 			assert(WEATHER_NAMES.has(wk))
@@ -1504,6 +1583,9 @@ func _ready() -> void:
 		craft_settings[k] = {"auto": false, "prio": 3, "dir": 1}
 	for k in DISHES:
 		dishes[k] = _new_dish(k)
+	menu_board.clear()
+	menu_board.resize(MENU_GRID.x * MENU_GRID.y)
+	menu_board.fill("")
 	posters = [empty_poster(), empty_poster(), empty_poster(), empty_poster()]
 	for k in PRODUCTS:
 		order_settings[k] = {"auto": true, "target": 10} # only unlocked goods get ordered
@@ -1551,10 +1633,11 @@ func _ready() -> void:
 		if ResourceLoader.exists("res://art/items/%s.png" % k):
 			props["mat_" + k] = load("res://art/items/%s.png" % k)
 	for k in MONSTERS:
-		if ResourceLoader.exists("res://art/monsters/%s.png" % k):
-			props["mon_" + k] = load("res://art/monsters/%s.png" % k)
-		if ResourceLoader.exists("res://art/monsters/face_%s.png" % k): # just the head, for wanted posters
-			props["face_" + k] = load("res://art/monsters/face_%s.png" % k)
+		var a := mon_art(k)
+		if ResourceLoader.exists("res://art/monsters/%s.png" % a):
+			props["mon_" + k] = load("res://art/monsters/%s.png" % a)
+		if ResourceLoader.exists("res://art/monsters/face_%s.png" % a): # just the head, for wanted posters
+			props["face_" + k] = load("res://art/monsters/face_%s.png" % a)
 	for k in ["gold", "member", "up", "bounty", "box", "cart", "star", "clock", "fail", "ok", "rank_F", "rank_E", "rank_D", "rank_C", "rank_B", "rank_A", "moon", "weather_sun", "weather_rain", "weather_heat", "weather_wind", "weather_snow", "event_flower", "event_rainpub", "event_heat", "event_harvest", "event_firstsnow", "event_surge", "event_festival", "event_caravan", "token", "mug", "shelf", "upg_pub", "ghost", "campfire", "trophy_shop", "trophy_pub", "trophy_dish", "trophy_craft", "trophy_inn", "trophy_rank", "medal_1", "medal_2", "medal_3", "season_0", "season_1", "season_2", "season_3"]:
 		if ResourceLoader.exists("res://art/ui/%s.png" % k):
 			props["ui_" + k] = load("res://art/ui/%s.png" % k)
@@ -1729,16 +1812,13 @@ func _chip_pressed(act: String) -> void:
 # What one 승급 condition shows, have/need: "C/B", "820/600", "92%/90%".
 func audit_amount(k: String) -> String:
 	var need_all: Dictionary = AUDIT_NEED[rep_level() + 1]
-	if k.begins_with("fac_"):
-		return "%s/%s" % [GUILD_RANKS[fac_level(k.substr(4))], GUILD_RANKS[int(need_all["fac"])]]
 	var need: int = need_all[k]
 	if REGIONS.has(k):
 		return "%s/%s" % [GRADES[region_grade(k)] if region_open(k) else "-", GRADES[mini(need, GRADES.size() - 1)]]
 	return "%d/%d" % [int(audit.get(k, 0)), need]
 
 
-const AUDIT_ICONS := {"fac_shop": "tab_display", "fac_board": "tab_post", "fac_forge": "upg_forge", "fac_pub": "upg_sets",
-	"fac_inn": "upg_inn", "gold": "gold", "meadow": "region_meadow", "forest": "region_forest", "mine": "region_mine", "dragon": "region_dragon"}
+const AUDIT_ICONS := {"gold": "gold", "meadow": "region_meadow", "forest": "region_forest", "mine": "region_mine", "dragon": "region_dragon"}
 var rank_card: Control # the 승급 card: opens from the guild name or its "?", any tap closes it
 
 
@@ -2109,7 +2189,7 @@ static func region_job_size(key: String) -> float:
 	var total := 0.0
 	var n := 0
 	for m in MONSTERS:
-		if MONSTERS[m]["region"] == key and not MONSTERS[m].get("deep", false):
+		if MONSTERS[m]["region"] == key and mon_grade(m) == 0 and not MONSTERS[m].has("season"):
 			total += MONSTERS[m]["power"] * (MONSTERS[m]["count"][0] + MONSTERS[m]["count"][1]) / 2.0
 			n += 1
 	return total / maxi(n, 1)
@@ -2190,11 +2270,10 @@ func _roll_day() -> void:
 
 
 # ---------- seasons and festivals (2026-12-12 사용자) ----------
-# Every season has its own job and goods (bought / gone out on only then), and one festival whose start day is fixed
-# per year (shown as D-n). How it is held is a poster the player decorates on the 진열 [행사] board (2026-12-13 사용자):
-# a period ribbon (1~3 days, none = no festival), one main ad (that season good or dish sells dearer), decorations.
+# Every season has its own job and goods (bought / gone out on only then), and its festival runs the whole season
+# (2026-12-15 사용자: D-n 기간 없음, 그 계절이 되면 적용). How it is held is a poster the player decorates on the
+# 진열 [행사] board (2026-12-13 사용자): a ribbon (just a decoration now), two ads (that season good or dish sells dearer), decorations.
 const YEAR_DAYS := 56
-const FEST_LEN := 3 # the longest ribbon: the window the start day is rolled to fit
 const FESTS := [{"name": "꽃축제"}, {"name": "여름밤 축제"}, {"name": "수확제"}, {"name": "등불제"}]
 const SEASON_REGION := ["meadow", "forest", "mine", "snow"] # whose seasonal material the season's parts are made of
 const FEST_AD := 0.3     # the main ad's good or dish: price +30 %
@@ -2202,9 +2281,7 @@ const FEST_DECO := 0.03  # each decoration: its boost +3 %
 # Poster parts, made by hand on the alchemist's line, kept in the furniture pile until placed. part: band / main / deco.
 # main "target" = the season good or dish advertised; deco "boost" = crowd (shop visitors), pub (pub guests), dish (food price), inn (inn fee).
 const FEST_PARTS := {
-	"fband_1": {"name": "행사 띠 D-1", "part": "band", "days": 1, "mats": {"pelt": 1}},
-	"fband_2": {"name": "행사 띠 D-2", "part": "band", "days": 2, "mats": {"pelt": 2}},
-	"fband_3": {"name": "행사 띠 D-3", "part": "band", "days": 3, "mats": {"pelt": 3}},
+	"fband_1": {"name": "행사 띠", "part": "band", "boost": "crowd", "mats": {"pelt": 1}}, # the top row's one decoration (2026-12-15 사용자)
 	# hunt ads open the season monster's job; made of its region's plain loot (the season materials come only from those hunts)
 	"fad_flower_sprite": {"name": "꽃 정령 토벌 광고", "part": "main", "season": 0, "target": "flower_sprite", "mats": {"jelly": 2, "wildherb": 1}},
 	"fad_firefly": {"name": "반딧불 정령 토벌 광고", "part": "main", "season": 1, "target": "firefly", "mats": {"wildherb": 2, "meat": 1}},
@@ -2237,11 +2314,6 @@ static func empty_poster() -> Dictionary:
 	return {"band": "", "ads": ["", ""], "deco": ["", "", "", ""]}
 
 
-# How many days the season's festival runs: its ribbon (no ribbon, no festival).
-func fest_days(se: int) -> int:
-	var b: String = posters[se]["band"]
-	return int(FEST_PARTS[b]["days"]) if b != "" else 0
-
 
 # Poster parts open with the workshop; a season's own parts once its material's region is open.
 func fest_part_open(key: String) -> bool:
@@ -2258,7 +2330,7 @@ var fest_known := {"fband_1": true}
 static func fest_rank(k: String) -> int:
 	var fp: Dictionary = FEST_PARTS[k]
 	match fp["part"]:
-		"band": return [0, 0, 1, 3][int(fp["days"])]
+		"band": return 0
 		"main": return 0 if MONSTERS.has(fp["target"]) else 1 if PRODUCTS.has(fp["target"]) else 2 # 토벌 F · 상품 E · 요리·술 D
 	return 0 if fp["boost"] == "crowd" else 2 # 손님 장식 F · 호프·요리·여관 장식 D
 
@@ -2278,8 +2350,8 @@ func learn_fest(k: String) -> bool:
 
 # Puts a part from the pile on the season's poster (slot: an ad or deco index; null = first empty); what was there goes back.
 func poster_place(se: int, key: String, slot = null) -> bool:
-	if fest_now() == se or not FEST_PARTS.has(key) or int(furniture.get(key, 0)) <= 0:
-		return false # a running festival's poster is fixed
+	if not FEST_PARTS.has(key) or int(furniture.get(key, 0)) <= 0:
+		return false
 	var fp: Dictionary = FEST_PARTS[key]
 	if fp.has("season") and int(fp["season"]) != se:
 		return false
@@ -2301,8 +2373,6 @@ func poster_place(se: int, key: String, slot = null) -> bool:
 
 # Takes a part off a season's poster back to the pile: row "band" / "ads" / "deco", i its index (band: 0).
 func poster_remove(se: int, row: String, i := 0) -> void:
-	if fest_now() == se:
-		return
 	var p: Dictionary = posters[se]
 	if row == "band":
 		_poster_back(p["band"])
@@ -2329,39 +2399,30 @@ func fest_boost(kind: String) -> float:
 	var se := fest_now()
 	if se < 0:
 		return 1.0
-	return 1.0 + FEST_DECO * posters[se]["deco"].filter(func(k): return k != "" and FEST_PARTS[k]["boost"] == kind).size()
+	return 1.0 + FEST_DECO * (posters[se]["deco"] + [posters[se]["band"]]).filter(func(k): return k != "" and FEST_PARTS[k]["boost"] == kind).size()
 
 
 func fest_price(key: String) -> float:
 	return 1.0 + FEST_AD if key != "" and key in fest_targets() else 1.0
 
 
-# At the close of a festival's last day its poster is used up: the next year's is made anew.
+# At the close of a season's last day its poster is used up: the next year's is made anew.
 func _use_up_posters(d: int) -> void:
-	var se := season_of(d)
-	var st := fest_start_day((d - 1) / YEAR_DAYS, se)
-	if fest_days(se) > 0 and d == st + fest_days(se) - 1:
-		posters[se] = empty_poster()
+	if season_of(d + 1) != season_of(d):
+		posters[season_of(d)] = empty_poster()
 
 
-static func fest_start_day(year: int, s: int) -> int:
-	return year * YEAR_DAYS + s * SEASON_DAYS + 3 + absi(hash(year * 4 + s)) % 7 # days 3..9 of the season: all 3 days fit
-
-
-# The season whose festival runs on day d (today if -1), or -1.
+# The season whose festival runs on day d (today if -1): always the season itself (2026-12-15 사용자).
 func fest_now(d := -1) -> int:
-	if d < 0:
-		d = day_of(game_time)
-	var se := season_of(d)
-	var st := fest_start_day((d - 1) / YEAR_DAYS, se)
-	return se if d >= st and d < st + fest_days(se) else -1
+	return season_of(day_of(game_time) if d < 0 else d)
 
 
-# Day the season's next festival starts (this year's if not over yet, else next year's): for the D-n on the 행사 tab.
+# The first day of the season's festival from today on: for the D-n on the 행사 tab.
 func fest_next_day(se: int) -> int:
 	var d := day_of(game_time)
-	var st := fest_start_day((d - 1) / YEAR_DAYS, se)
-	return st if d < st + FEST_LEN else fest_start_day((d - 1) / YEAR_DAYS + 1, se)
+	while season_of(d) != se:
+		d += 1
+	return d
 
 
 # Seasonal goods, dishes and jobs only go in their own season.
@@ -2428,8 +2489,7 @@ func _find(list: Array, id: int) -> Variant:
 # Every hunt and trade of an open region is on the map at once (deep monsters once its deep area is open; season hunts
 # only through a poster). One request per monster, kept for good (2026-12-13 사용자: 간격 없이 한꺼번에).
 func _new_job_offer() -> void:
-	var ms := MONSTERS.keys().filter(func(m): return region_open(MONSTERS[m]["region"]) and not MONSTERS[m].has("season") and \
-		(not MONSTERS[m].get("deep", false) or MONSTERS[m]["region"] in deep_regions))
+	var ms := MONSTERS.keys().filter(func(m): return region_open(MONSTERS[m]["region"]) and not MONSTERS[m].has("season") and mon_seen(m))
 	if lv("trade") > 0: # 교역 의뢰는 게시판 C 업그레이드부터 (2026-12-14)
 		ms += TRADES.keys().filter(func(t): return region_open(TRADES[t]["region"]))
 	var taken := (jobs + job_offers).map(func(o): return o["monster"])
@@ -2534,7 +2594,7 @@ func board_pages() -> int:
 # Which of the 3 poster papers (0..2) a job uses: its tier is its difficulty.
 # Poster size by the monster: swarms are small, lone brutes and bosses big (the tier still shows in the border colour).
 const POSTER_BY_MONSTER := {"golem": 1, "yeti": 1, "wyvern": 1, "slime_king": 1, "wolf_alpha": 1, "goblin_chief": 1,
-	"mine_wyrm": 2, "frost_giant": 2, "dragon": 2, "elder_dragon": 2}
+	"mine_wyrm": 2, "frost_giant": 2, "dragon": 2, "boar": 1, "giant_bee": 1, "bear": 1, "cave_spider": 1, "mammoth": 1, "drake": 1}
 
 
 func poster_kind(j: Dictionary) -> int:
@@ -2758,7 +2818,7 @@ static func _rank_stats(m: Dictionary) -> void:
 # The panel starts the rank choice here; the poster shows it, like the difficulty on a real wanted poster.
 func job_min_rank(j: Dictionary) -> int:
 	var m: Dictionary = mdef(j["monster"])
-	return mini(REGIONS.keys().find(m["region"]) + (1 if m.get("deep", false) else 0), MERC_RANKS.size() - 1)
+	return mini(REGIONS.keys().find(m["region"]) + (1 if m.get("deep", false) or m.get("mid", false) else 0), MERC_RANKS.size() - 1)
 
 
 # Combat power of a mercenary: grows ~x1.7 per rank (F about 6, S about 140), worn gear included, at most ~590.
@@ -2904,6 +2964,8 @@ func _merc_dies(m: Dictionary, j: Dictionary) -> void:
 	_repost(j)
 	jobs_version += 1
 	_celebrate(merc_label(m), "", "emote_sad")
+	if m.get("auto_revive", false): # 자동 부활 (12-15 사용자): paid at once when the gold is there, else the usual wait
+		revive(fallen.size() - 1)
 	save_game()
 
 
@@ -3118,7 +3180,6 @@ const TODO := [
 	["밸런스", "후반 가게 매출이 낮음(원인 미확인)"],
 	["밸런스", "상급품(약초 연고·횃불·주문서·해독제)이 재료 부족으로 적게 팔림"],
 	["밸런스", "지부 수입(하루 24~150G)이 너무 적은지"],
-	["확인 안 함", "매대 확장 연구로 [일반 2]·[일반 3]이 늘어나는 장면"],
 	["확인 안 함", "새 토벌 판 그림이 게임 화면에서 칸 선과 맞는지"],
 	["확인 안 함", "거리 호버팁 n시간, 연구 중 n시간 글자"],
 	["확인 안 함", "수락률 60% 초록 글자, 현상금 적음·많음 호버팁"],
@@ -3640,8 +3701,7 @@ func _update_pub_guest(c: Dictionary, delta: float) -> void:
 # (dish and drink then sell on their own) until it is restocked or taken off.
 
 const APPEAL_GOLD := 3   # price per appeal point above (or below) the plain recipe
-const SET_BONUS := 1.15  # a dish and a drink sold together
-const SET_MATCH := 1.25  # ... when both come from the same region
+
 
 
 static func dish_main(key: String) -> String:
@@ -3683,7 +3743,7 @@ static func dish_base_appeal(key: String) -> int:
 
 
 func _new_dish(key: String) -> Dictionary:
-	return {"level": 0, "on": true, "slots": dish_default_slots(key), "deco": "", "set": "", "set_icon": -1, "set_on": true, "prio": 3, "set_prio": 3, "sold": 0, "gold": 0, "set_sold": 0}
+	return {"level": 0, "slots": dish_default_slots(key), "sold": 0, "gold": 0}
 
 
 func have_ingredient(x: String) -> int:
@@ -3699,7 +3759,7 @@ func dish_open(key: String) -> bool:
 
 
 func dish_appeal(key: String) -> int:
-	var a := 0
+	var a := 0 if DISHES[key].get("drink", false) else menu_deco_appeal() # 데코 on the 메뉴판 lifts every dish and 반찬
 	for x in dishes[key]["slots"]:
 		a += ingredient_appeal(x)
 	return a
@@ -3731,105 +3791,93 @@ func dish_ready(k: String) -> bool:
 	return _have_all(dish_needs(k))
 
 
-# Can this dish's 세트 go out now: drink learned and in, and its 데코 can be made (no 데코, no set; 2026-12-14 사용자).
-func set_ready(key: String) -> bool:
-	var d: String = dishes[key]["set"]
-	var deco: String = dishes[key]["deco"]
-	return sets_open() and d != "" and deco != "" and dishes[key]["set_on"] and dish_open(d) and in_season(d) and dish_ready(key) and dish_ready(d) and have_unit(deco) > 0
-
-
-# The 데코's appeal: a set has one 데코 (접시 and 인형 merged into one place, 2026-12-14 사용자).
-func set_appeal(key: String) -> int:
-	return deco_appeal(dishes[key]["deco"])
-
-
 static func deco_appeal(x: String) -> int:
 	return int(PRODUCTS[x]["deco"]) if x != "" else 0
 
 
-func set_dish_on(key: String, on: bool) -> void:
-	dishes[key]["on"] = on
+# ---------- 호프 메뉴판 (12-15 사용자): 판 = 메뉴. 5×5, zones fixed like a set tray: 요리 bottom-left 3×3 (the main
+# dish sits nearest), 밑반찬 above it 3×2, 음료 top-right 2×3, 데코 bottom-right 2×2. Every item takes one cell. ----------
+const MENU_GRID := Vector2i(5, 5)
+const MENU_SPLIT := [2, 3] # the row each side's lower zone starts at: left (반찬 | 요리), right (음료 | 데코)
 
 
-# Like crafting: 5 is cooked first; lower ones only get orders while every higher one is out of ingredients (or off).
-func set_set_on(key: String, on: bool) -> void: # [자동 조리] of a 세트: off = the dish and the drink sell on their own
-	dishes[key]["set_on"] = on
+static func menu_zone(i: int) -> String:
+	var x := i % MENU_GRID.x
+	var y := i / MENU_GRID.x
+	if x < 3:
+		return "side" if y < MENU_SPLIT[0] else "food"
+	return "drink" if y < MENU_SPLIT[1] else "deco"
+
+
+static func menu_kind(key: String) -> String:
+	if PRODUCTS.has(key):
+		return "deco" if PRODUCTS[key].has("deco") else ""
+	if not DISHES.has(key):
+		return ""
+	return "drink" if DISHES[key].get("drink", false) else "side" if DISHES[key].get("side", false) else "food"
+
+
+func on_menu(key: String) -> bool:
+	return key in menu_board
+
+
+# Puts a dish, drink, 반찬 or 데코 on cell i of its zone. One already on the board swaps places; a new 데코 is made
+# (from materials) as it goes up, and what it pushes off goes back (a 데코 to the warehouse).
+func menu_place(i: int, key: String) -> bool:
+	if i < 0 or i >= menu_board.size() or menu_kind(key) == "" or menu_kind(key) != menu_zone(i):
+		return false
+	if not (unlocked(key) if PRODUCTS.has(key) else dish_open(key)):
+		return false
+	var from := menu_board.find(key)
+	if from == i:
+		return true
+	if from < 0 and PRODUCTS.has(key):
+		if have_unit(key) <= 0:
+			return false
+		_spend_one(key)
+	if from >= 0:
+		menu_board[from] = menu_board[i]
+	else:
+		_menu_drop(menu_board[i])
+	menu_board[i] = key
+	_recount()
 	save_game()
+	return true
 
 
-func set_set_prio(key: String, p: int) -> void: # the 세트's own priority, on the same 1..5 scale as dishes and drinks
-	dishes[key]["set_prio"] = clampi(p, 1, 5)
-	save_game()
-
-
-# The priority a menu entry is ordered by: a dish whose 세트 can be served now goes by the set's.
-func order_prio(key: String) -> int:
-	var d: String = dishes[key]["set"]
-	return int(dishes[key]["set_prio"]) if set_ready(key) else int(dishes[key]["prio"])
-
-
-func set_dish_prio(key: String, p: int) -> void:
-	dishes[key]["prio"] = clampi(p, 1, 5)
-
-
-func set_dish_slot(key: String, i: int, x: String) -> void:
-	if i >= 0 and i < dishes[key]["slots"].size() and x in pantry():
-		dishes[key]["slots"][i] = x
+func menu_remove(i: int) -> void:
+	if i >= 0 and i < menu_board.size():
+		_menu_drop(menu_board[i])
+		menu_board[i] = ""
+		_recount()
 		save_game()
 
 
-func set_dish_deco(key: String, x: String) -> void: # the 데코 of this dish's 세트 (a 접시 or an 인형); "" takes it off
-	if x == "" or PRODUCTS.get(x, {}).has("deco"):
-		dishes[key]["deco"] = x
-		save_game()
+func _menu_drop(key: String) -> void:
+	if key != "" and PRODUCTS.has(key):
+		backroom[key] += 1 # a 데코 taken down is kept
 
 
-func set_dish_set(key: String, drink: String) -> void: # "" breaks the set up
-	if DISHES[key].get("drink", false) or (drink != "" and not DISHES.get(drink, {}).get("drink", false)):
+func _menu_auto(key: String) -> void: # a newly learned recipe takes the first free cell of its zone
+	if on_menu(key):
 		return
-	if drink != "" and dishes[key]["set"] == "" and set_count() >= set_slots():
-		return # every 세트 칸 is taken: break one up, or buy 세트 메뉴판
-	if drink != "" and dishes[key]["set"] == "": # a new set takes the first set picture no other set wears
-		dishes[key]["set_icon"] = _free_set_icon()
-	dishes[key]["set"] = drink
-	if drink == "":
-		dishes[key]["set_icon"] = -1
-		dishes[key]["deco"] = "" # the 데코 belongs to the set
-	save_game()
+	for i in menu_board.size():
+		if menu_board[i] == "" and menu_zone(i) == menu_kind(key):
+			menu_board[i] = key
+			return
 
 
-const SET_ICONS := 10 # art/ui/set_0..9.png, one per set, given automatically (2026-12-11)
+func menu_deco_appeal() -> int:
+	var a := 0
+	for k in menu_board:
+		if menu_kind(k) == "deco":
+			a += deco_appeal(k)
+	return a
 
 
-func _free_set_icon() -> int:
-	var used: Array = dishes.values().map(func(x): return int(x.get("set_icon", -1)))
-	for i in SET_ICONS:
-		if not i in used:
-			return i
-	return 0
-
-
-# 세트 칸: none until 세트 메뉴판 is researched (it opens 세트·접시·인형, 2026-12-12 사용자), then one per level.
-func set_slots() -> int:
-	return lv("pub_sets")
-
-
-func sets_open() -> bool:
-	return lv("pub_sets") > 0
-
-
-func set_count() -> int:
-	return dishes.keys().filter(func(k): return dishes[k]["set"] != "").size()
-
-
-static func set_rate(a: String, b: String) -> float:
-	return SET_MATCH if DISHES[a]["region"] == DISHES[b]["region"] else SET_BONUS
-
-
-# What the dish and its set drink sell for together (0 = no set).
-func set_price(key: String) -> int:
-	var d: String = dishes[key]["set"]
-	return int(round((dish_price_now(key) + dish_price_now(d) + APPEAL_GOLD * set_appeal(key)) * set_rate(key, d))) if d != "" else 0
+# What a zone can serve right now: on the board, learned, in season, the ingredients in.
+func _menu_ready(zone: String) -> Array:
+	return menu_board.filter(func(k): return k != "" and menu_kind(k) == zone and dish_open(k) and in_season(k) and dish_ready(k))
 
 
 # Takes one serving's ingredients and returns its price.
@@ -3853,11 +3901,7 @@ func _serve_order(o: Dictionary) -> void:
 	var d: Dictionary = dishes[o["key"]]
 	d["sold"] += 1
 	records["dish"] += 1
-	d["gold"] += g - int(o["drink_gold"])
-	if o["set"] != "":
-		d["set_sold"] += 1
-		dishes[o["set"]]["sold"] += 1
-		dishes[o["set"]]["gold"] += int(o["drink_gold"])
+	d["gold"] += g
 	wallet += g
 	stats["sales"] += g
 	_add_extra("요리 매출", g)
@@ -3882,45 +3926,33 @@ func _served(s: Dictionary) -> void:
 
 
 
-# A pub guest's one order on sitting down: a dish (as its 세트 when the set can go out) and, unless the set
-# brings one, a drink. Each is picked among the menu's top priority, appealing ones more often.
+# A pub guest's order from the 메뉴판 (12-15 사용자): one dish for sure, then each other dish on the board by its appeal
+# (♥ — the 데코 lifts it), then one drink and one 밑반찬. Appealing ones are picked more often.
 func _order_pub(c: Dictionary) -> void:
-	var food := _pick_menu(false)
-	if food != "" and _cook_order(c, food):
-		return # the set's drink came with it
-	var drink := _pick_menu(true)
-	if drink != "":
-		_cook_order(c, drink)
+	var foods := _menu_ready("food")
+	if not foods.is_empty():
+		var first := _menu_pick(foods)
+		_cook_order(c, first)
+		for k in foods:
+			var a := float(dish_appeal(k))
+			if k != first and dish_ready(k) and randf() < clampf(a / (a + 10.0), 0.1, 0.8):
+				_cook_order(c, k)
+	for zone in ["drink", "side"]:
+		var ks := _menu_ready(zone)
+		if not ks.is_empty():
+			_cook_order(c, _menu_pick(ks))
 
 
-func _pick_menu(drink_kind: bool) -> String:
+func _menu_pick(keys: Array) -> String:
 	var weights := {}
-	for key in DISHES:
-		if DISHES[key].get("drink", false) == drink_kind and dish_open(key) and dishes[key]["on"] and dish_ready(key) and in_season(key):
-			weights[key] = 2.0 + dish_appeal(key) + (set_appeal(key) if set_ready(key) else 0)
-	if weights.is_empty():
-		return ""
-	var top: int = weights.keys().map(func(x): return order_prio(x)).max()
-	for key in weights.keys():
-		if order_prio(key) < top:
-			weights.erase(key)
+	for k in keys:
+		weights[k] = 2.0 + dish_appeal(k)
 	return weighted_pick(weights, randf())
 
 
-# Puts one order on the stove; true when it went out as a 세트 (dish + drink).
-func _cook_order(c: Dictionary, k: String) -> bool:
+func _cook_order(c: Dictionary, k: String) -> void:
 	c["orders"] = int(c.get("orders", 0)) + 1
-	var o := {"key": k, "guest": c, "gold": _plate(k), "set": "", "drink_gold": 0}
-	var drink: String = dishes[k]["set"]
-	if set_ready(k):
-		var gain := set_appeal(k)
-		_spend_one(dishes[k]["deco"])
-		var both := int(round((o["gold"] + _plate(drink) + APPEAL_GOLD * gain) * set_rate(k, drink)))
-		o["drink_gold"] = both - int(o["gold"])
-		o["gold"] = both
-		o["set"] = drink
-	_serve_order(o)
-	return o["set"] != ""
+	_serve_order({"key": k, "guest": c, "gold": _plate(k)})
 
 
 # ---------- auto ordering ----------
@@ -4068,7 +4100,7 @@ func inn_room_count() -> int:
 
 # Can this piece be made now? (the attic is built and the guild's rank has reached it)
 func furniture_open(key: String) -> bool:
-	return lv("inn") > 0 and lv("workshop") > 0 and fac_level("inn") >= int(FURNITURE[key]["rank"]) # "rank" = 여관 등급 (2026-12-14)
+	return lv("inn") > 0 and lv("workshop") > 0 and rep_level() >= int(FURNITURE[key]["rank"]) # "rank" = 길드 등급 (12-15 사용자: 시설 등급 없앰)
 
 
 func room_beds(r: int) -> int:
@@ -4614,6 +4646,8 @@ func start_research(k: String) -> bool:
 		return false
 	honor -= research_cost(k)
 	research_lv[k] = rlv(k) + 1 # instant unlock, no wait timer (2026-12-13 사용자)
+	if RESEARCH[k].has("dish"):
+		_menu_auto(RESEARCH[k]["dish"]) # a new recipe goes straight onto a free cell of the 메뉴판
 	_bump("upg:pub")
 	_pop("ui_up", "Lv%d" % rlv(k), Vector2(PUB_X + 30.0, F2_FEET - 40), 3.0)
 	save_game()
@@ -4640,7 +4674,6 @@ const AUTO_OPEN := ["workshop", "inn"] # 다락방도 길드 D급이면 저절�
 
 func _auto_open() -> void:
 	if Engine.get_process_frames() % 20 == 0:
-		_sync_fac()
 		if lv("auto_shelf") > 0:
 			_auto_shelf()
 		if lv("auto_fit") > 0:
@@ -4654,43 +4687,15 @@ func _auto_open() -> void:
 			save_game()
 
 
-# A facility that reaches a better grade keeps it: its upgrades and room open (2026-12-14 사용자).
-var _fac_seen := false
-func _sync_fac() -> void:
-	for f in FACILITIES:
-		if not fac_open(f):
-			continue
-		var g := fac_grade(f)
-		if g > fac_level(f):
-			fac_best[f] = g
-			if _fac_seen and f in RANK_FACS + ["inn"]: # only the grades still used (호프 = 승급, 여관 = 가구)
-				_pop("ui_rank_" + GUILD_RANKS[g], "", _fac_pop_at(f), 2.5)
-			_sync_rank_gifts()
-			save_game()
-	_fac_seen = true
-
-
-func _fac_pop_at(f: String) -> Vector2:
-	match f:
-		"board": return BOARD.position + Vector2(BOARD.size.x / 2.0, 0)
-		"pub": return Vector2(PUB_X + 40.0, F2_FEET - 40.0)
-		"forge": return Vector2(WORKSHOP_X + 40.0, WORKSHOP_FEET - 40.0)
-		"inn": return Vector2(480.0, F3_FEET - 30.0)
-	return Vector2(470.0, F1_TOP + 30.0)
-
-
 # 자동 진열 (매대 B, 2026-12-14): a good in the warehouse that is on no display goes on the first free cell.
 func _auto_shelf() -> void:
 	for id in slot_ids().filter(func(i): return slot_kind(i) != "forge"):
-		var g: Vector2i = GRID[slot_kind(id)]
 		for k in slot_choices(id):
 			if on_display(k) or have_unit(k) <= 0 or not in_season(k):
 				continue
-			var done := false
-			for y in g.y:
-				for x in g.x:
-					if not done and place_block(id, k, Vector2i(x, y)):
-						done = true
+			var at := find_spot(displays[id]["blocks"], GRID[slot_kind(id)], k)
+			if not at.is_empty():
+				place_block(id, k, at[0], at[1])
 
 
 # 자동 맞춤 (대장간 C, 2026-12-14): an empty or sold-out part of a 마네킹 takes the best part in stock a member can wear.
@@ -4763,10 +4768,8 @@ func _quest_go() -> void:
 	if tab == "":
 		return
 	_chip_pressed(tab)
-	if tab == "연구": # the 호프 group, on the entry the quest names
-		for i in panel.UPG_GROUPS.size():
-			if panel.UPG_GROUPS[i][1] == "pub":
-				panel._upg_show(i)
+	if tab == "연구": # [길드] for 호프 개장, [레시피] for the recipes
+		panel._upg_show(0 if quest == 5 else 1)
 		panel.upg_pick = "u:pub:1" if quest == 5 else "r:r_beer" if quest == 6 else "r:r_pudding"
 	elif tab == "창고":
 		panel.store_cat = "mat"
@@ -4832,69 +4835,9 @@ func audit_progress() -> Dictionary:
 		return out
 	var need: Dictionary = AUDIT_NEED[rep_level() + 1]
 	for k in need:
-		if k == "fac": # one entry per open facility: "fac_shop" …
-			for f in RANK_FACS.filter(fac_open):
-				out["fac_" + f] = minf(float(fac_level(f)) / float(need[k]), 1.0)
-			continue
 		var have: float = (float(region_grade(k)) if region_open(k) else 0.0) if REGIONS.has(k) else float(audit.get(k, 0))
 		out[k] = minf(have / float(need[k]), 1.0)
 	return out
-
-
-func fac_open(f: String) -> bool:
-	match f:
-		"forge": return lv("workshop") > 0
-		"pub": return sets_open()
-		"inn": return lv("inn") > 0
-	return true
-
-
-# [points of each placed thing (1..3), cells filled, cells in all]
-func fac_parts(f: String) -> Array:
-	var pts := []
-	var used := 0
-	var cells := 0
-	match f:
-		"shop", "forge":
-			for id in slot_ids().filter(func(i): return (slot_kind(i) == "forge") == (f == "forge")):
-				cells += GRID[slot_kind(id)].x * GRID[slot_kind(id)].y
-				for b in displays[id]["blocks"]:
-					used += block_cells(b).size()
-					pts.append(float(product_rarity(b["key"]) + 1) if f == "shop" else 1.0 + 0.5 * (int(PRODUCTS[b["key"]]["gear_tier"]) - 1))
-		"board": # by region: 초원 1 · 숲 1.5 · 광산 2 · 설산 2.5 · 용 3 (deep +0.5), so the board follows the regions
-			var could := 0 # half of what every request it has would take, not of the whole board (a region has only a few)
-			for q in jobs + job_offers:
-				could += job_size(q).x * job_size(q).y
-			cells = mini(board_pages() * BOARD_PAGE, could)
-			for j in jobs.filter(func(q): return q.has("slot")):
-				used += job_size(j).x * job_size(j).y
-				pts.append(minf(1.0 + 0.5 * job_min_rank(j), 3.0))
-		"pub": # 세트 칸: a set's plate + doll appeal (meadow plate 2 … dragon plate + doll 46)
-			cells = set_slots()
-			for k in dishes.keys().filter(func(d): return dishes[d]["set"] != ""):
-				used += 1
-				pts.append(clampf(1.0 + set_appeal(k) / 15.0, 1.0, 3.0))
-		"inn":
-			for r in inn_room_count():
-				cells += INN_GRID.x * INN_GRID.y
-				for b in inn_rooms[r]["blocks"]:
-					used += furn_cells(b).size()
-					pts.append(float(FURNITURE[b["key"]]["grade"]) + 1.0)
-	return [pts, used, cells]
-
-
-func fac_score(f: String) -> float: # the average, 0 under half filled
-	var p := fac_parts(f)
-	if p[0].is_empty() or p[2] == 0 or float(p[1]) < FAC_FILL * p[2]:
-		return 0.0
-	return p[0].reduce(func(a, e): return a + e, 0.0) / p[0].size()
-
-
-func fac_grade(f: String) -> int: # 0 F · 1 E … 5 A
-	var sc := fac_score(f)
-	return FAC_STEPS.filter(func(t): return sc >= t - 0.001).size()
-
-
 
 
 func _check_payment() -> void:
@@ -5750,17 +5693,18 @@ func _draw() -> void:
 			draw_texture(props["shelf"], r.position, STORAGE_COLORS[slot_kind(ids[i])].lerp(Color.WHITE, 0.4))
 		else:
 			draw_texture(pic, r.position)
-		var cw: float = 20.0 / GRID[slot_kind(ids[i])].x # the image's inside runs x 4..24
+		var g: Vector2i = GRID[slot_kind(ids[i])]
+		var cw: float = 20.0 / g.x # the image's inside runs x 4..24
 		for b in d["blocks"]:
 			var a := 1.0 if have_unit(b["key"]) > 0 else 0.3
-			for c in block_cells(b):
-				var pos := r.position + Vector2(4.0 + c.x * cw + (cw - 6.0) / 2.0, ROW_FLOORS[c.y] - 8.0)
+			for c in [Vector2i(b["x"], b["y"])] if g.x > 4 else block_cells(b): # 6×6 매대: one icon per block (cells are too small)
+				var pos := r.position + Vector2(4.0 + c.x * cw + (cw - 6.0) / 2.0, ROW_FLOORS[c.y * 4 / g.y] - 8.0)
 				if props.has("item_" + b["key"]):
 					draw_texture_rect(props["item_" + b["key"]], Rect2(pos, Vector2(6, 8)), false, Color(1, 1, 1, a))
 				else:
 					draw_rect(Rect2(pos, Vector2(6, 8)), Color(PRODUCTS[b["key"]]["color"], a))
 			if b["discount"] > 0: # red sale tag on the block's first cell
-				draw_rect(Rect2(r.position + Vector2(4.0 + b["x"] * cw, ROW_FLOORS[b["y"]] - 11.0), Vector2(3, 3)),
+				draw_rect(Rect2(r.position + Vector2(4.0 + b["x"] * cw, ROW_FLOORS[b["y"] * 4 / g.y] - 11.0), Vector2(3, 3)),
 					Color(0.9, 0.15, 0.15))
 		draw_set_transform(Vector2.ZERO)
 
@@ -5892,8 +5836,8 @@ func save_game() -> void:
 		f.store_string(JSON.stringify({"wallet": wallet, "levels": levels, "backroom": back,
 			"orders": orders, "stats": stats, "game_time": game_time, "missions_paid": missions_paid,
 			"next_due_day": next_due_day, "research": research_lv, "researching": researching, "honor": honor, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "learned_recipes": learned_recipes, "recipe_frags": recipe_frags,
-			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "fac_v": 1, "fac_best": fac_best, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
-			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
+			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "fac_v": 1, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
+			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
 			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread}))
 
 
@@ -5909,11 +5853,9 @@ func load_game() -> void:
 	var levels: Dictionary = data.get("levels", {})
 	for key in upgrades:
 		upgrades[key]["level"] = clampi(int(levels.get(key, 0)), 0, upgrades[key]["max"])
-	if not data.has("sets_v"): # saves from before 세트 needed research: the free first 세트 칸 becomes level 1
-		upgrades["pub_sets"]["level"] = mini(upgrades["pub_sets"]["level"] + 1, upgrades["pub_sets"]["max"]) if upgrades["pub"]["level"] > 0 else 0
-	if not data.has("shelf_v"): # older saves started with 2 shelves: 매대 확장 counts that one
-		upgrades["showcase"]["level"] = mini(lv("showcase") + 1, upgrades["showcase"]["max"])
 	var scribe_refund := (SCRIBE_REFUND if int(levels.get("scribe", 0)) > 0 else 0) + (120 if int(levels.get("crystal", 0)) > 0 else 0) + (600 if int(levels.get("guard", 0)) > 0 else 0) # 길드 서기 is gone: its honor comes back
+	for i in clampi(int(levels.get("pub_sets", 0)), 0, 4): # 세트 메뉴판 is gone (메뉴판, 12-15): what its levels cost comes back
+		scribe_refund += int(cost({"base": 600.0, "mult": 2.5, "level": i}))
 	# older saves have other products / no clock: keep the starting values for them
 	var saved_stock: Dictionary = data.get("stock", {})
 	var saved_back: Dictionary = data.get("backroom", {})
@@ -5966,11 +5908,6 @@ func load_game() -> void:
 		for k in CUT4_UPGRADES:
 			for l in range(1 if k == "cleaner" else 0, clampi(int(levels.get(k, 0)), 0, 99)):
 				gift_refund += int(floor(CUT4_UPGRADES[k][0] * PRICE_SCALE * pow(CUT4_UPGRADES[k][1], l)))
-	var fb = data.get("fac_best", {})
-	if fb is Dictionary:
-		for f in fb:
-			if f in FACILITIES:
-				fac_best[f] = int(fb[f])
 	honor = int(data.get("honor", 0)) + scribe_refund + gift_refund
 	var stt: Dictionary = data.get("sold_total", {})
 	for k in stt:
@@ -6034,7 +5971,7 @@ func load_game() -> void:
 				"state": st if st in ["job", "rest"] else "idle", "rest_t": float(m.get("rest_t", 0.0)), "post": str(m.get("post", "")),
 				"trait": str(m["trait"]) if MERC_TRAITS.has(m.get("trait", "")) else MERC_TRAITS.keys().pick_random(),
 				"joined": int(m.get("joined", 1)), "wins": int(m.get("wins", 0)), "fails": int(m.get("fails", 0)), "refused": int(m.get("refused", 0)),
-				"kills": int(m.get("kills", 0)), "spent": int(m.get("spent", 0)),
+				"kills": int(m.get("kills", 0)), "spent": int(m.get("spent", 0)), "auto_revive": bool(m.get("auto_revive", false)),
 				"gear": old_gear(m), "uses": _load_parts(m, "uses", "set_uses", SET_USES), "plus": _load_parts(m, "plus", "set_plus", 0),
 				"revealed": true}) # no 낯선 용병 any more (2026-12-13 사용자: 처음부터 모습을 보여 줌)
 	for m in mercs: # no growth but rank (2026-12-12 사용자): grown stats of old saves go back to the rank's own
@@ -6088,12 +6025,15 @@ func load_game() -> void:
 	for k in FURNITURE.keys() + FEST_PARTS.keys():
 		if int(saved_furn.get(k, 0)) > 0:
 			furniture[k] = int(saved_furn[k])
+	for old in ["fband_2", "fband_3"]: # 행사 띠 D-2·D-3 became the one 행사 띠 (2026-12-15)
+		if int(saved_furn.get(old, 0)) > 0:
+			furniture["fband_1"] = int(furniture.get("fband_1", 0)) + int(saved_furn[old])
 	var spost = data.get("posters", [])
 	for i in mini(spost.size() if spost is Array else 0, 4):
 		var q = spost[i]
 		if not q is Dictionary:
 			continue
-		var bk := str(q.get("band", ""))
+		var bk := "fband_1" if str(q.get("band", "")).begins_with("fband_") else ""
 		if FEST_PARTS.has(bk) and FEST_PARTS[bk]["part"] == "band":
 			posters[i]["band"] = bk
 		# a part that no longer fits (the old 8-cell layout's extra decorations, its single "main") goes back to the pile
@@ -6130,20 +6070,23 @@ func load_game() -> void:
 		var d = saved_dishes.get(k)
 		if d is Dictionary:
 			dishes[k]["level"] = clampi(int(d.get("level", 0)), 0, 3) # older saves: learned by paying, counts as learned
-			dishes[k]["on"] = bool(d.get("on", true))
 			# saved "slots" are ignored: ingredients can no longer be swapped (2026-12-11), every dish cooks its own recipe
-			var dx := str(d.get("doll", "")) if PRODUCTS.get(str(d.get("doll", "")), {}).has("deco") else str(d.get("deco", "")) # old saves' 인형 wins over their 접시
-			if PRODUCTS.get(dx, {}).has("deco") and str(d.get("set", "")) != "":
-				dishes[k]["deco"] = dx
-			if DISHES.get(str(d.get("set", "")), {}).get("drink", false) and not DISHES[k].get("drink", false) and set_count() < set_slots():
-				dishes[k]["set"] = str(d["set"])
-				var si := int(d.get("set_icon", -1))
-				dishes[k]["set_icon"] = si if si >= 0 and si < SET_ICONS else _free_set_icon()
-			dishes[k]["prio"] = clampi(int(d.get("prio", 3)), 1, 5)
-			dishes[k]["set_prio"] = clampi(int(d.get("set_prio", 3)), 1, 5)
-			dishes[k]["set_on"] = bool(d.get("set_on", true))
-			for n in ["sold", "gold", "set_sold"]:
+			for n in ["sold", "gold"]:
 				dishes[k][n] = int(d.get(n, 0))
+	var saved_menu = data.get("menu")
+	if saved_menu is Array and saved_menu.size() == menu_board.size():
+		for i in menu_board.size():
+			var mk := str(saved_menu[i])
+			menu_board[i] = mk if menu_kind(mk) == menu_zone(i) else ""
+	elif saved_menu is Array: # the 5×3 board (12-15): the same things, into their zones on the 5×5
+		for mk in saved_menu:
+			if menu_kind(str(mk)) != "":
+				_menu_auto(str(mk))
+	else: # before the 메뉴판 (세트 gone, 12-15): what was on the menu goes up by itself
+		for k in DISHES:
+			var d = saved_dishes.get(k)
+			if dish_open(k) and (not d is Dictionary or bool(d.get("on", true))):
+				_menu_auto(k)
 	if not data.has("records"): # older save: what it has counted so far
 		records["sold"] = sold_total.values().reduce(func(acc, v): return acc + int(v), 0)
 		records["dish"] = dishes.keys().filter(func(k): return not DISHES[k].get("drink", false)).reduce(func(acc, k): return acc + int(dishes[k]["sold"]), 0)
@@ -6159,21 +6102,32 @@ func load_game() -> void:
 			backroom[cr["product"]] += 1
 	var saved_displays = data.get("displays", {}) # older saves have none: _sync_displays fills them in
 	if saved_displays is Dictionary:
-		for id in saved_displays:
-			if not GRID.has(slot_kind(id)):
+		var old4: bool = not data.has("shelf56_v") # 4×4 매대 1~3장 (or the short-lived 8×8·6×6·5×5) → one 6×6 (2026-12-15; 5×6 saves fit as they are): shelfN sits at its quarter, then any free spot
+		for sid in saved_displays:
+			if not GRID.has(slot_kind(sid)):
 				continue
-			var d = saved_displays[id]
+			var id: String = "shelf0" if old4 and slot_kind(sid) == "shelf" else sid
+			var off := Vector2i(4 * (int(sid.right(1)) % 2), 4 * (int(sid.right(1)) / 2)) if id != sid else Vector2i()
+			var d = saved_displays[sid]
 			if not d is Dictionary: # older saves: one product name per display -> one block of it
 				d = {"blocks": [{"key": str(d), "x": 0, "y": 0}] if PRODUCTS.has(str(d)) else []}
-			displays[id] = {"blocks": []}
+			if not displays.has(id):
+				displays[id] = {"blocks": []}
 			for b in d.get("blocks", []):
 				var k: String = str(b.get("key", "")) if b is Dictionary else ""
-				var cell := Vector2i(int(b.get("x", 0)), int(b.get("y", 0))) if k != "" else Vector2i()
+				var cell := Vector2i(int(b.get("x", 0)), int(b.get("y", 0))) + off if k != "" else Vector2i()
+				var rot := posmod(int(b.get("r", 0)), 4) if k != "" else 0
+				if PRODUCTS.has(k) and PRODUCTS[k]["storage"] == slot_kind(id) and old4 and slot_kind(id) == "shelf" \
+						and not fits(displays[id]["blocks"], GRID["shelf"], k, cell, -1, rot):
+					var at := find_spot(displays[id]["blocks"], GRID["shelf"], k) # new shapes: wherever it fits
+					if not at.is_empty():
+						cell = at[0]
+						rot = at[1]
 				if PRODUCTS.has(k) and PRODUCTS[k]["storage"] == slot_kind(id) and \
-						fits(displays[id]["blocks"], GRID[slot_kind(id)], k, cell):
+						fits(displays[id]["blocks"], GRID[slot_kind(id)], k, cell, -1, rot):
 					var units := clampi(int(b.get("units", 0)), 0, block_cap(k))
 					backroom[k] += maxi(int(b.get("units", 0)) - units, 0) # more than a block holds now (진열대 upgrade gone): the rest to the warehouse
-					displays[id]["blocks"].append({"key": k, "x": cell.x, "y": cell.y, "units": units,
+					displays[id]["blocks"].append({"key": k, "x": cell.x, "y": cell.y, "r": rot, "units": units,
 						"discount": 0})
 				elif PRODUCTS.has(k): # a bad block: keep its goods
 					backroom[k] += int(b.get("units", 0))
@@ -6200,6 +6154,10 @@ func load_game() -> void:
 			if int(furniture.get(k, 0)) > 0 or posters.any(func(q): return q["band"] == k or k in q["ads"] or k in q["deco"]):
 				fest_known[k] = true
 	fest_known["fband_1"] = true
+	for old in ["fband_2", "fband_3"]: # learned for 명예 (E 100, C 400): given back once, the part is gone
+		if fest_known.has(old):
+			fest_known.erase(old)
+			honor += 100 if old == "fband_2" else 400
 	var shown := {} # one block per good: old saves hung the same part on several 마네킹; the later ones go back to the warehouse
 	for id in displays:
 		var keep := []
@@ -6212,8 +6170,6 @@ func load_game() -> void:
 		displays[id]["blocks"] = keep
 	_recount()
 	if not data.has("fac_v"): # 시설 등급이 업그레이드·공간을 엶 (2026-12-14): 예전 세이브는 지금 길드 등급에서, 가진 것은 그대로
-		for f in FACILITIES:
-			fac_best[f] = maxi(fac_level(f), rep_level())
 		upgrades["supplier"]["level"] = mini(maxi(lv("supplier"), rep_level()), upgrades["supplier"]["max"])
 		if lv("fridge") > 0:
 			upgrades["stamina_lab"]["level"] = 1

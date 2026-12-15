@@ -8,12 +8,12 @@ var order_rows := {}      # product -> inventory slot
 var order_sel := ""
 var trophy_rows := {}        # 창고 [트로피]: trophy id or "relic:<monster>" -> its card
 var order_pane := {}
-var upgrade_pane := {}    # the 연구 tab pane (a _std_tab): left detail, right list; all three pages
+var upgrade_pane := {}    # the 연구 tab pane (a _std_tab): left detail, right list
 var selected_upgrade := "fridge"
 var stat := {}            # 정보 tab: name -> the number's Label
 var audit_ui := {}        # 영수증 승급: "head" and one text per goal toward the next guild rank (all full = promoted at once)
 const RARITY_FILL := Color(0.0, 0.0, 0.0, 0.38) # inside a rarity frame: a bit darker than around it
-const AUDIT_ITEMS := [["fac_shop", "매대", "매대 등급"], ["fac_board", "게시판", "현상금 게시판 등급"], ["fac_forge", "대장간", "대장간 등급"], ["fac_pub", "호프", "호프 세트 등급"], ["fac_inn", "여관", "여관 등급"], ["gold", "최고 일매출", "최고 일매출 (승급 뒤 하루에 가장 많이 번 골드)"], ["meadow", "초원", "초원 지역 등급"], ["forest", "어둠의 숲", "어둠의 숲 지역 등급"], ["mine", "버려진 광산", "버려진 광산 지역 등급"], ["dragon", "용의 둥지", "용의 둥지 지역 등급"]] # [key, short name, tip]
+const AUDIT_ITEMS := [["gold", "최고 일매출", "최고 일매출 (승급 뒤 하루에 가장 많이 번 골드)"], ["meadow", "초원", "초원 지역 등급"], ["forest", "어둠의 숲", "어둠의 숲 지역 등급"], ["mine", "버려진 광산", "버려진 광산 지역 등급"], ["dragon", "용의 둥지", "용의 둥지 지역 등급"]] # [key, short name, tip]
 var top_cells: Array = [] # 영수증 많이 팔린 것: {cell, pic, n, frame}
 var guild_label: Label
 var guild_cards := []     # 영수증: the 승급 and 기록 cards, shown with today only
@@ -534,8 +534,6 @@ func _by_hand(k: String) -> Dictionary:
 
 func _part_short(k: String) -> String: # what a poster part adds, as short as a card needs
 	var fp: Dictionary = S.FEST_PARTS[k]
-	if fp["part"] == "band":
-		return "D-%d" % fp["days"]
 	if fp["part"] == "main" and S.MONSTERS.has(fp["target"]):
 		return "열림" # a hunt's ad opens it and nothing else
 	return "+%d%%" % int(round((S.FEST_AD if fp["part"] == "main" else S.FEST_DECO) * 100.0))
@@ -543,8 +541,6 @@ func _part_short(k: String) -> String: # what a poster part adds, as short as a 
 
 func _part_fx(k: String) -> String:
 	var fp: Dictionary = S.FEST_PARTS[k]
-	if fp["part"] == "band":
-		return "행사 D-%d" % fp["days"]
 	if fp["part"] == "main": # the season's own things open only while their ad is up
 		var t: String = fp["target"]
 		if S.MONSTERS.has(t):
@@ -1242,11 +1238,11 @@ func _refresh_map() -> void:
 	region_surv.text = "생존 %d%%" % int(round(main.survival(k) * 100))
 	var deep_open: bool = k in main.deep_regions
 	region_far.text = _far_word(S.REGION_FAR[k])
-	var times: Array = S.MONSTERS.keys().filter(func(m): return S.MONSTERS[m]["region"] == k and not _seasonal(m) and (deep_open or not S.MONSTERS[m].get("deep", false))) \
+	var times: Array = S.MONSTERS.keys().filter(func(m): return S.MONSTERS[m]["region"] == k and not _seasonal(m) and main.mon_seen(m)) \
 		.map(func(m): return int(round(S.job_time({"monster": m, "count": main.job_count_now(m)}))))
 	region_far.get_parent().tooltip_text = "거리: 의뢰에 %d~%d시간 걸려요" % [S.game_hours(times.min()), S.game_hours(times.max())] if not times.is_empty() else ""
 	region_desc.text = r["desc"]
-	var sig := "%s|%s" % [k, deep_open]
+	var sig := "%s|%s|%d" % [k, deep_open, g]
 	if region_icons_seen != sig: # pictures only; the names come up on a long press
 		region_icons_seen = sig
 		for box in [region_people, region_icons]:
@@ -1256,9 +1252,9 @@ func _refresh_map() -> void:
 		for m in S.MONSTERS: # what is hunted here; the deep ones stay dark until the deep area opens
 			if S.MONSTERS[m]["region"] != k or _seasonal(m):
 				continue
-			var seen: bool = deep_open or not S.MONSTERS[m].get("deep", false)
+			var seen: bool = main.mon_seen(m)
 			_frame_cell(region_people, _mon_tex(m), Color(0.7, 0.36, 0.3) if seen else Color(0.35, 0.3, 0.27),
-				S.MONSTERS[m]["name"] if seen else "%s급 정복 시 열림" % S.GRADES[S.DEEP_GRADE], 30.0, seen)
+				S.MONSTERS[m]["name"] if seen else "%s급 정복 시 열림" % S.GRADES[S.mon_grade(m)], 30.0, seen)
 		for item in _by_weight(r["loot"]):
 			_frame_cell(region_icons, _icon(item), brown, "전리품: %s" % S.MATERIALS[item]["name"], 30.0)
 	region_surv.get_parent().visible = open
@@ -1280,13 +1276,14 @@ const UPGRADE_TREE := {
 	"workshop": "", "forge": "workshop", "forge_size": "forge", "auto_fit": "workshop", "cold": "", "hot": "",
 	"pub": "", "pub_sets": "pub",
 	"inn": "pub", "inn_rooms": "inn",
-	"supplier": "", "auto_shelf": "", "showcase": "", "board_size": "",
+	"supplier": "", "auto_shelf": "", "board_size": "",
 }
 
 # The 연구 list's groups (2026-12-14 사용자): one per facility (main.UPGRADE_FAC, the room from main.GIFT_FAC,
 # the 호프's recipes), [길드] for what fits no facility, [행사] for the poster parts. Every row sits under the
 # guild rank that opens it ("길드 F", "길드 E" …; 연구 잠금은 길드 등급).
-const UPG_GROUPS := [["매대", "shop"], ["게시판", "board"], ["호프", "pub"], ["대장간", "forge"], ["행사", "fest"]] # [여관][길드] gone (2026-12-15 사용자): 다락방·공방 open by themselves, 여관 확장 is a rank gift
+# 2026-12-15 사용자: [길드] = 시설 업그레이드 전부, [레시피] = 요리 레시피 + 행사 부품.
+const UPG_GROUPS := [["길드", "guild"], ["레시피", "recipe"]]
 
 
 # 연구: the 의뢰 list on the right, one group at a time (the bar's buttons), the picked entry on the left.
@@ -1389,23 +1386,20 @@ func _upg_rows() -> Array:
 		if not by.has(g):
 			by[g] = []
 		by[g].append(row)
-	if f == "fest":
+	if f == "recipe":
+		for k in S.RESEARCH:
+			if k.begins_with("r_"):
+				add.call(int(S.RESEARCH[k].get("rank", 0)), _lab_row(k, 1))
 		for k in S.FEST_PARTS:
 			add.call(S.fest_rank(k), _fest_upg_row(k))
 	else:
 		for key in S.UPGRADE_FAC:
-			if S.UPGRADE_FAC[key][0] == f:
-				var steps: Array = S.UPGRADE_FAC[key][1]
-				for i in steps.size():
-					add.call(int(steps[i]), _lvl_row(key, i + 1))
+			var steps: Array = S.UPGRADE_FAC[key][1]
+			for i in steps.size():
+				add.call(int(steps[i]), _lvl_row(key, i + 1))
 		for key in S.GIFT_FAC:
-			if S.GIFT_FAC[key] == f:
-				for i in S.RANK_GIFTS[key].size():
-					add.call(int(S.RANK_GIFTS[key][i]), _gift_row(key, i + 1))
-		if f == "pub":
-			for k in S.RESEARCH:
-				if k.begins_with("r_"):
-					add.call(int(S.RESEARCH[k].get("rank", 0)), _lab_row(k, 1))
+			for i in S.RANK_GIFTS[key].size():
+				add.call(int(S.RANK_GIFTS[key][i]), _gift_row(key, i + 1))
 	var have: int = main.rep_level()
 	var rows := []
 	for g in S.GUILD_RANKS.size():
@@ -1943,16 +1937,6 @@ func _rank_card(parent: Control) -> Control:
 	audit_ui["head"] = v.get_child(v.get_child_count() - 2)
 	for it in AUDIT_ITEMS:
 		var tip := "%s: 지금 / 다음 등급 목표" % it[2]
-		if it[0].begins_with("fac_"):
-			audit_ui[it[0]] = _chip(grid, "gold", tip)
-			var pic: TextureRect = audit_ui[it[0]].get_parent().get_child(0)
-			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			pic.custom_minimum_size = Vector2(12, 12)
-			pic.texture = _fac_icon(it[0].substr(4))
-			audit_ui[it[0]].add_theme_font_size_override("font_size", 12)
-			audit_ui[it[0]].get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			continue
 		if it[0] == "gold": # the coin before it, as the other money lines
 			audit_ui[it[0]] = _chip(grid, "gold", tip)
 			audit_ui[it[0]].add_theme_font_size_override("font_size", 12)
@@ -2018,7 +2002,7 @@ func refresh() -> void:
 	_refresh_jobs()
 	_refresh_inn()
 	_refresh_fest_board()
-	_refresh_fac()
+	_refresh_menu()
 	_refresh_mercs()
 	_refresh_dishes()
 
@@ -2083,58 +2067,11 @@ func _refresh_audit(lv: int) -> void:
 	audit_ui["head"].text = "길드 %s급 MAX" % main.rank_name() if top else "승급 %s → %s" % [main.rank_name(), S.GUILD_RANKS[mini(lv + 1, S.GUILD_RANKS.size() - 1)]]
 	for it in AUDIT_ITEMS:
 		var u: Label = audit_ui[it[0]]
-		(u.get_parent() if it[0] == "gold" or it[0].begins_with("fac_") else u).visible = p.has(it[0])
+		(u.get_parent() if it[0] == "gold" else u).visible = p.has(it[0])
 		if not p.has(it[0]):
 			continue
 		u.text = "%s %s" % [it[1], main.audit_amount(it[0])]
 		u.add_theme_color_override("font_color", Color(0.6, 0.95, 0.6) if p[it[0]] >= 1.0 else Color(0.9, 0.9, 0.9))
-
-
-# ---------- 시설 등급: the badge on each placing board's head and on 요리 [세트] ----------
-
-var fac_badges := [] # [box, Callable giving the facility shown now ("" = none)]
-
-
-func _fac_icon(f: String) -> Texture2D:
-	match f:
-		"shop": return _ui("tab_display")
-		"board": return _ui("tab_post")
-	return _upg_icon({"forge": "forge", "pub": "sets", "inn": "inn"}[f])
-
-
-func _fac_badge(of: Callable) -> HBoxContainer:
-	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
-	box.mouse_filter = Control.MOUSE_FILTER_PASS
-	var n := Label.new() # filled cells, shown only while under half (that is why it is F)
-	n.add_theme_font_size_override("font_size", 10)
-	n.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
-	box.add_child(n)
-	var pic := TextureRect.new()
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(pic)
-	fac_badges.append([box, of])
-	return box
-
-
-func _refresh_fac() -> void:
-	for b in fac_badges:
-		var box: HBoxContainer = b[0]
-		var f: String = b[1].call()
-		box.visible = f != "" and main.fac_open(f)
-		if not box.visible:
-			continue
-		var p: Array = main.fac_parts(f)
-		var sum := 0.0
-		for v in p[0]:
-			sum += v
-		box.tooltip_text = "평균 %.1f · %d/%d칸" % [sum / maxi(1, p[0].size()), p[1], p[2]]
-		var n: Label = box.get_child(0)
-		n.visible = float(p[1]) < S.FAC_FILL * p[2]
-		n.text = "%d/%d" % [p[1], p[2]]
-		(box.get_child(1) as TextureRect).texture = _ui("rank_" + S.GUILD_RANKS[main.fac_level(f)])
 
 
 # ---------- 진열: backpack-style display grids ----------
@@ -2158,6 +2095,8 @@ var palette_key := ""        # product picked in the palette for click-placing
 var selected_block := -1     # block picked on the grid; its little buttons pop up beside it
 var block_armed := false     # the pick came from a tap (only then does tapping a cell move it; the first block is shown unarmed)
 var block_card := {}       # 진열 tab: the picked block's info card under the goods list
+var hold_r := 0            # 진열: turns (90°) of the good in hand, from the turn button (2026-12-15 매대 모양 맞추기)
+var turn_btn: Button
 var block_take: Button
 var hover := {}              # {key, cell, ok} ghost of what would be placed
 var style_label: Label       # set bonus, shown only while there is one
@@ -2173,6 +2112,40 @@ func _icon(key: String) -> Texture2D:
 		icons[key] = load(path) if ResourceLoader.exists(path) else null
 		_tag_item(icons[key], key)
 	return icons[key]
+
+
+# One box over a block's cells with a single outline round the whole shape, no lines between its cells (2026-12-15 사용자).
+func _draw_shape_box(c: Control, cells: Array, edge: Color, picked: bool) -> void:
+	var fill := Color(0.3, 0.23, 0.1, 0.95) if picked else Color(0.05, 0.035, 0.025, 0.95)
+	var ink := Color(1.0, 0.85, 0.3) if picked else edge
+	var w := 2.0 if picked else 1.0
+	var has := func(p: Vector2i) -> bool: return p in cells
+	for cell in cells:
+		var r := _cell_rect(cell)
+		var open := [not has.call(cell + Vector2i.UP), not has.call(cell + Vector2i.RIGHT), not has.call(cell + Vector2i.DOWN), not has.call(cell + Vector2i.LEFT)]
+		var ir := r.grow_individual(-1.0 if open[3] else 0.0, -1.0 if open[0] else 0.0, -1.0 if open[1] else 0.0, -1.0 if open[2] else 0.0)
+		c.draw_rect(ir, fill)
+		if open[0]:
+			c.draw_rect(Rect2(ir.position, Vector2(ir.size.x, w)), ink)
+		if open[2]:
+			c.draw_rect(Rect2(ir.position + Vector2(0, ir.size.y - w), Vector2(ir.size.x, w)), ink)
+		if open[3]:
+			c.draw_rect(Rect2(ir.position, Vector2(w, ir.size.y)), ink)
+		if open[1]:
+			c.draw_rect(Rect2(ir.position + Vector2(ir.size.x - w, 0), Vector2(w, ir.size.y)), ink)
+		for d in [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]: # inside corners of an L: close the outline
+			if has.call(cell + Vector2i(d.x, 0)) and has.call(cell + Vector2i(0, d.y)) and not has.call(cell + d):
+				var cx := ir.end.x - 1.0 - w if d.x > 0 else ir.position.x + 1.0
+				var cy := ir.end.y - 1.0 - w if d.y > 0 else ir.position.y + 1.0
+				c.draw_rect(Rect2(cx, cy, w, w), ink)
+
+
+# A shelf good's picture in its block shape (art/shelf/<key>.png, 10×10 px a cell), or null.
+func _shelf_art(key: String) -> Texture2D:
+	if not icons.has("shelf:" + key):
+		var path := "res://art/shelf/%s.png" % key
+		icons["shelf:" + key] = load(path) if ResourceLoader.exists(path) else null
+	return icons["shelf:" + key]
 
 
 # The frame colour of an item: its rarity; materials and dishes have none.
@@ -2256,6 +2229,7 @@ var shelf_page: Control
 var board_page_box: Control
 var inn_page: Control
 var fest_board: Control
+var menu_page: Control
 
 
 # One tab, three screens: the shelf (진열), the wanted board (게시) and the attic inn (여관), switched over the left picture.
@@ -2266,7 +2240,8 @@ func _shelf_and_board() -> Control:
 	board_page_box = _jobs_tab()
 	inn_page = _inn_tab()
 	fest_board = _fest_board_tab()
-	for page in [shelf_page, board_page_box, inn_page, fest_board]:
+	menu_page = _menu_tab()
+	for page in [shelf_page, board_page_box, inn_page, fest_board, menu_page]:
 		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		wrap.add_child(page)
 	display_tab = wrap
@@ -2289,11 +2264,14 @@ func _show_page(which: String) -> void:
 	board_page_box.visible = which == "게시"
 	inn_page.visible = which == "여관"
 	fest_board.visible = which == "행사"
+	menu_page.visible = which == "메뉴판"
 
 
 # "< 매대 >" over the left picture of 진열 / 게시 / 여관 / 행사: one head for all, the arrows step through them.
 func _left_pages() -> Array: # the left boards in arrow order
 	var pages := ["진열"] if main.quest_hides_jobs() else ["진열", "게시"]
+	if main.can_cook():
+		pages.append("메뉴판") # the pub's menu, once a recipe is learned
 	if main.inn_room_count() > 0:
 		pages.append("여관") # the attic, once built
 	if main.lv("workshop") > 0:
@@ -2307,10 +2285,10 @@ const FRAME_R := 4.0 # corner radius of a placing board, the one _flat boxes hav
 const FRAME_RIM := 4.0 # the shared edge above and below a board's own picture
 
 
-func _draw_board_cells(c: Control) -> void: # the 4×4 empty cells, alike on every placing board
-	for y in 4:
-		for x in 4:
-			var cr := Rect2(FRAME_IN + Vector2(x, y) * BCELL, BCELL).grow(-1)
+func _draw_board_cells(c: Control, g := Vector2i(4, 4)) -> void: # the empty cells (4×4 on every board but the 6×6 매대)
+	for y in g.y:
+		for x in g.x:
+			var cr := _grid_cell_rect(g, Vector2i(x, y)).grow(-1)
 			_draw_cell_line(c, cr)
 
 
@@ -2321,7 +2299,7 @@ func _draw_cell_line(c: Control, cr: Rect2) -> void: # one empty cell of a placi
 
 # The frame of a placing board and its 4×4 empty cells, one outline for all four: the 매대's (frame_shelf) rounded
 # edge and sides, the board's own picture (frame_<kind>: 토벌 roof, 여관 windows and door, 대장간 anvil) between them.
-func _draw_frame(c: Control, kind: String) -> void:
+func _draw_frame(c: Control, kind: String, g := Vector2i(4, 4)) -> void:
 	var full := Rect2(Vector2.ZERO, FRAME_SIZE)
 	var shelf := _ui("frame_" + kind if kind.begins_with("poster") else "frame_shelf") # a season poster is its own rim too
 	var pts := PackedVector2Array() # cut to round corners (the pictures themselves are square)
@@ -2339,7 +2317,22 @@ func _draw_frame(c: Control, kind: String) -> void:
 		var own := full.grow_individual(-side, -FRAME_RIM, -side, -FRAME_RIM)
 		c.draw_texture_rect_region(art, own, own)
 	c.draw_style_box(_flat(Color(0, 0, 0, 0), Color(0.2, 0.12, 0.06), 2, 0), full)
-	_draw_board_cells(c)
+	_draw_board_cells(c, g)
+	if g == S.GRID["shelf"]: # the plank between the upper and lower shelf
+		var top := _grid_cell_rect(g, Vector2i(0, S.SHELF_SPLIT - 1))
+		c.draw_rect(Rect2(Vector2(FRAME_IN.x + 2, top.end.y + 2), Vector2(BCELL.x * 4 - 4, SHELF_GAP - 4)), Color(0.45, 0.28, 0.14))
+		c.draw_rect(Rect2(Vector2(FRAME_IN.x + 2, top.end.y + 2), Vector2(BCELL.x * 4 - 4, 2)), Color(0.62, 0.42, 0.22))
+
+
+const SHELF_GAP := 12.0 # px between the 매대's upper and lower cells (the plank)
+
+
+# One cell of a board drawn in the 4×48 px frame inside: square whole-pixel cells, centred; the 매대 leaves SHELF_GAP at its plank.
+func _grid_cell_rect(g: Vector2i, c: Vector2i) -> Rect2:
+	var gap := SHELF_GAP if g == S.GRID["shelf"] else 0.0
+	var side := floorf((BCELL.x * 4.0 - gap) / maxi(g.x, g.y))
+	var org := FRAME_IN + ((BCELL * 4.0 - Vector2(g) * side - Vector2(0, gap)) / 2.0).floor()
+	return Rect2(org + Vector2(c) * side + Vector2(0, gap if gap > 0 and c.y >= S.SHELF_SPLIT else 0.0), Vector2(side, side))
 
 
 # The boards split into four 2×2 places (대장간 마네킹, 여관 손님 자리): a 1 px square line in the gap between the cells.
@@ -2409,18 +2402,12 @@ func _left_switch(pic: Control, here: String) -> void:
 	var title: Label = made[0]
 	var arrows: Array = made[1]
 	title.text = {"진열": "매대", "게시": "토벌"}.get(here, here) # shown name; `here` stays the page key
-	var badge := _fac_badge(func(): return {"여관": "inn"}.get(cur.call(), "")) # 매대·게시판·대장간 등급은 이제 아무 데도 안 씀 (12-14 사용자): 배지 없음
-	title.add_child(badge) # at the name's right end; the name stays centred
-	badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	badge.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var row: Control = title.get_parent()
 	var upkeep := func(): # an end arrow goes clear but keeps its room: the name never shifts
 		var pages := _left_pages()
 		var at: String = cur.call()
 		title.text = {"진열": "매대", "게시": "토벌"}.get(at, at)
 		_switch_ends(arrows, pages.find(at), pages.size())
-		_refresh_fac()
 	row.visibility_changed.connect(upkeep) # the attic is built on another tab, so showing again is soon enough
 	pic.set_meta("upkeep", upkeep)
 	upkeep.call()
@@ -2763,7 +2750,7 @@ func _draw_fest() -> void:
 		if k != "": # an empty slot is just the groove in frame_poster
 			_draw_piece_box(fest_area, r.grow(-2), PART_EDGE, zone == fest_sel)
 			var tex := _icon(k)
-			var wide := _ui("fband_wide_%d" % S.FEST_PARTS[k]["days"]) if zone == "band" else null # the ribbon says D-n itself
+			var wide := _ui("fband_wide") if zone == "band" else null # the ribbon across the top row
 			if wide:
 				tex = wide
 			if tex:
@@ -2777,7 +2764,7 @@ func _draw_fest() -> void:
 
 # Tap-tap, as on the other boards: a part picked from the list goes onto its zone; a tapped ad or decoration moves.
 func _fest_input(e: InputEvent) -> void:
-	if not (e is InputEventMouseButton and e.pressed) or main.fest_now() == fest_season:
+	if not (e is InputEventMouseButton and e.pressed):
 		return
 	var c := Vector2i(((e.position - FRAME_IN) / BCELL).floor())
 	if c.x < 0 or c.y < 0 or c.x >= 4 or c.y >= 4:
@@ -2825,21 +2812,169 @@ func _refresh_fest_board() -> void:
 		fest_season = S.season_of(main.day_of(main.game_time))
 	for i in 4:
 		fest_pane["bar"].get_child(i).set_pressed_no_signal(i == fest_season)
-	var locked: bool = main.fest_now() == fest_season
-	if locked or int(main.furniture.get(fest_key, 0)) <= 0:
+	if int(main.furniture.get(fest_key, 0)) <= 0:
 		fest_key = ""
-	if locked or (fest_sel != "" and _fest_at(fest_sel) == ""):
+	if fest_sel != "" and _fest_at(fest_sel) == "":
 		fest_sel = ""
 	for k in fest_cards:
 		var fp: Dictionary = S.FEST_PARTS[k]
 		var n: int = main.furniture.get(k, 0)
 		fest_cards[k].visible = (fp["part"] == "band" or fp["season"] == fest_season) and (n > 0 or main.fest_part_open(k))
-		fest_cards[k].disabled = n <= 0 or locked
-		fest_cards[k].modulate.a = 1.0 if n > 0 and not locked else 0.5
+		fest_cards[k].disabled = n <= 0
+		fest_cards[k].modulate.a = 1.0 if n > 0 else 0.5
 		fest_cards[k].set_pressed_no_signal(k == fest_key)
 		fest_cards[k].queue_redraw()
 	fest_pane["trash"].visible = fest_sel != ""
 	fest_area.queue_redraw()
+
+
+# ---------- 메뉴판 (12-15 사용자): the pub's menu as a board. 판 = 메뉴: only what is on it sells. Zones are fixed
+# like a set tray: 요리 top-left 3×2, 음료 top-right 2×2, 밑반찬 bottom-left 3, 데코 bottom-right 2. ----------
+
+const MENU_CELL := 36.0
+const MENU_GAP := 8.0 # between the zones
+const MENU_GROUPS := [["요리", "food"], ["음료", "drink"], ["반찬", "side"], ["데코", "deco"]]
+const MENU_GHOST := {"food": "pudding", "drink": "beer", "side": "jelly_snack", "deco": "deco_leaf"} # faint in an empty cell
+var menu_area: Control
+var menu_pane := {}
+var menu_cards := {}         # dish / 데코 key -> its card
+var menu_group := 0
+var menu_key := ""           # picked from the list
+var menu_sel := -1           # picked cell on the board
+
+
+func _menu_tab() -> Control:
+	var box := VBoxContainer.new()
+	box.name = "메뉴"
+	menu_area = Control.new()
+	menu_area.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	menu_area.draw.connect(_draw_menu)
+	menu_area.gui_input.connect(_menu_input)
+	var inv := _std_tab(box, menu_area)
+	_left_switch(menu_area, "메뉴판")
+	menu_pane = inv
+	for i in MENU_GROUPS.size():
+		var gb := _sub_button(MENU_GROUPS[i][0])
+		gb.pressed.connect(func():
+			menu_group = i
+			menu_key = ""
+			refresh())
+		inv["bar"].add_child(gb)
+	for key in S.DISHES.keys() + S.PRODUCTS.keys().filter(func(x): return S.PRODUCTS[x].has("deco")):
+		var k: String = key
+		menu_cards[k] = _card_button(inv["grid"], func(b): _draw_menu_card(b, k),
+			func():
+				menu_key = k
+				menu_sel = -1
+				refresh())
+		menu_cards[k].set_meta("tip", S.DISHES[k]["name"] if S.DISHES.has(k) else S.PRODUCTS[k]["name"])
+	inv["trash"].tooltip_text = "내리기"
+	inv["trash"].pressed.connect(func():
+		main.menu_remove(menu_sel)
+		menu_sel = -1
+		refresh())
+	return box
+
+
+func _menu_rect(i: int) -> Rect2:
+	var g: Vector2i = S.MENU_GRID
+	var x := i % g.x
+	var y := i / g.x
+	var size := Vector2(g) * MENU_CELL + Vector2(MENU_GAP, MENU_GAP)
+	var org := FRAME_IN + ((BCELL * 4.0 - size) / 2.0).floor()
+	var split: int = S.MENU_SPLIT[0 if x < 3 else 1] # each side has its own break between its two zones
+	return Rect2(org + Vector2(x * MENU_CELL + (MENU_GAP if x >= 3 else 0.0), y * MENU_CELL + (MENU_GAP if y >= split else 0.0)), Vector2(MENU_CELL, MENU_CELL))
+
+
+func _menu_at(pos: Vector2) -> int:
+	for i in main.menu_board.size():
+		if _menu_rect(i).has_point(pos):
+			return i
+	return -1
+
+
+func _draw_menu() -> void:
+	_draw_frame(menu_area, "shelf", Vector2i.ZERO) # the 매대 frame, no cells of its own
+	for i in main.menu_board.size():
+		var r := _menu_rect(i).grow(-1)
+		var k: String = main.menu_board[i]
+		var zone: String = S.menu_zone(i)
+		if k == "":
+			_draw_cell_line(menu_area, r)
+			var gh := _icon(MENU_GHOST[zone])
+			if gh:
+				menu_area.draw_texture_rect(gh, Rect2((r.get_center() - gh.get_size()).round(), gh.get_size() * 2.0), false, Color(1, 1, 1, 0.18))
+		else:
+			_draw_piece_box(menu_area, r, _item_edge(k) if S.PRODUCTS.has(k) else Color(0.75, 0.55, 0.3), i == menu_sel)
+			var tex := _icon(k)
+			var dim: bool = S.DISHES.has(k) and not (main.dish_ready(k) and main.in_season(k)) # out of ingredients or out of season
+			if tex:
+				var up := maxi(1, floori((MENU_CELL - 8.0) / maxf(tex.get_width(), tex.get_height())))
+				menu_area.draw_texture_rect(tex, Rect2((r.get_center() - tex.get_size() * up / 2.0).round(), tex.get_size() * up), false, Color(1, 1, 1, 0.4 if dim else 1.0))
+		var hold: String = menu_key if menu_key != "" else (main.menu_board[menu_sel] if menu_sel >= 0 else "")
+		if hold != "" and S.menu_kind(hold) != zone: # dim where it can't go
+			menu_area.draw_rect(r, Color(0, 0, 0, 0.45))
+
+
+# Tap-tap, as on the other boards: a pick from the list goes onto a cell of its zone; a tapped one moves (swapping).
+func _menu_input(e: InputEvent) -> void:
+	if not (e is InputEventMouseButton and e.pressed):
+		return
+	var i := _menu_at(e.position)
+	if i < 0:
+		return
+	var here: String = main.menu_board[i]
+	if e.button_index == MOUSE_BUTTON_RIGHT and here != "":
+		main.menu_remove(i)
+		menu_sel = -1
+	elif e.button_index != MOUSE_BUTTON_LEFT:
+		return
+	elif menu_key != "":
+		if main.menu_place(i, menu_key):
+			menu_key = ""
+	elif menu_sel >= 0 and menu_sel != i and S.menu_zone(menu_sel) == S.menu_zone(i):
+		main.menu_place(i, main.menu_board[menu_sel])
+		menu_sel = -1
+	elif here != "":
+		menu_sel = i
+	else:
+		menu_sel = -1
+	refresh()
+
+
+func _draw_menu_card(b: Button, k: String) -> void:
+	var deco: bool = S.PRODUCTS.has(k)
+	_card_icon(b, _icon(k), _item_edge(k) if deco else Color(0.75, 0.55, 0.3))
+	b.draw_string(get_theme_default_font(), Vector2(40, 16), S.PRODUCTS[k]["name"] if deco else S.DISHES[k]["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
+	if deco:
+		var n: int = main.have_unit(k)
+		_draw_segs(b, Vector2(40, 33), [["emote_love", "%d" % S.deco_appeal(k), APPEAL_COL], ["box", "%d" % n, Color.WHITE if n > 0 else EMPTY_COL]])
+	else:
+		_draw_segs(b, Vector2(40, 33), [["gold", "%d" % main.dish_price_now(k), GOLD_COL], ["emote_love", "%d" % main.dish_appeal(k), APPEAL_COL]])
+
+
+func _refresh_menu() -> void:
+	if not main.can_cook():
+		if menu_page.visible:
+			_show_page("진열")
+		return
+	var zone: String = MENU_GROUPS[menu_group][1]
+	for i in MENU_GROUPS.size():
+		menu_pane["bar"].get_child(i).set_pressed_no_signal(i == menu_group)
+	for k in menu_cards:
+		var open: bool = main.unlocked(k) if S.PRODUCTS.has(k) else main.dish_open(k)
+		menu_cards[k].visible = open and S.menu_kind(k) == zone
+		var up: bool = main.on_menu(k)
+		menu_cards[k].disabled = up or (S.PRODUCTS.has(k) and main.have_unit(k) <= 0) # on the board already / no 데코 to make
+		menu_cards[k].modulate.a = 0.5 if menu_cards[k].disabled else 1.0
+		menu_cards[k].set_pressed_no_signal(k == menu_key)
+		menu_cards[k].queue_redraw()
+	if menu_key != "" and (main.on_menu(menu_key) or S.menu_kind(menu_key) != zone):
+		menu_key = ""
+	if menu_sel >= main.menu_board.size() or (menu_sel >= 0 and main.menu_board[menu_sel] == ""):
+		menu_sel = -1
+	menu_pane["trash"].visible = menu_sel >= 0
+	menu_area.queue_redraw()
 
 
 # The picked block: picture, name, count, price, and its three buttons (same size, along the bottom).
@@ -2855,6 +2990,43 @@ func _block_card(d: Dictionary) -> void:
 	block_take.tooltip_text = "빼기 (창고로)"
 	block_take.pressed.connect(func(): main.remove_block(selected_slot, selected_block); selected_block = -1; refresh())
 	block_card = d
+	turn_btn = Button.new() # turns the good in hand 90° (a picked block turns where it stands if it still fits)
+	turn_btn.focus_mode = Control.FOCUS_NONE
+	turn_btn.tooltip_text = "돌리기"
+	for st in ["normal", "hover", "pressed"]:
+		var sb := _flat(Color(0.25, 0.45, 0.75) if st == "normal" else (Color(0.32, 0.55, 0.88) if st == "hover" else Color(0.18, 0.35, 0.6)), Color(0.08, 0.15, 0.3), 1, 0)
+		sb.set_corner_radius_all(12)
+		turn_btn.add_theme_stylebox_override(st, sb)
+	turn_btn.draw.connect(func():
+		var c := turn_btn.size / 2.0
+		turn_btn.draw_arc(c, 6.0, -PI * 0.9, PI * 0.6, 14, Color.WHITE, 2.0, true)
+		var tip := c + Vector2.from_angle(PI * 0.6) * 6.0
+		turn_btn.draw_colored_polygon(PackedVector2Array([tip + Vector2(-4, -1), tip + Vector2(2, -3), tip + Vector2(1, 3)]), Color.WHITE))
+	turn_btn.position = Vector2(FRAME_SIZE.x - FRAME_IN.x - 24, 2) # in the frame's top strip, over no cell
+	turn_btn.size = Vector2(24, 24)
+	turn_btn.visible = false
+	block_take.get_parent().add_child(turn_btn)
+	turn_btn.pressed.connect(_turn_held)
+
+
+func _turn_held() -> void:
+	hold_r = (hold_r + 1) % 4
+	if palette_key == "" and selected_block >= 0:
+		var b: Dictionary = main.displays[selected_slot]["blocks"][selected_block]
+		var at := Vector2i(b["x"], b["y"])
+		var g: Vector2i = S.GRID[S.slot_kind(selected_slot)]
+		var spots := [] # turned where it is, else on the nearest free spot (2 cells at most); else it lands turned on the next tap
+		for y in g.y:
+			for x in g.x:
+				if Vector2i(x, y).distance_to(at) <= 2.0:
+					spots.append(Vector2i(x, y))
+		spots.sort_custom(func(p, q): return p.distance_squared_to(at) < q.distance_squared_to(at))
+		for c in spots:
+			if main.move_block(selected_slot, selected_block, c, hold_r):
+				break
+	if not hover.is_empty():
+		_set_hover(hover["key"], hover["cell"])
+	refresh()
 
 
 # Called by main when a display in the shop is clicked.
@@ -2877,8 +3049,8 @@ func _slot_name(id: String) -> String:
 	return "%s %d" % [S.STORAGE_NAMES[S.slot_kind(id)], int(id.right(1)) + 1]
 
 
-func _cell_rect(c: Vector2i) -> Rect2: # one square slot of the shelf
-	return Rect2(FRAME_IN + Vector2(c) * BCELL, BCELL)
+func _cell_rect(c: Vector2i) -> Rect2: # one square slot of the shown board
+	return _grid_cell_rect(S.GRID.get(S.slot_kind(selected_slot), Vector2i(4, 4)), c)
 
 
 func _cell_at(pos: Vector2) -> Vector2i:
@@ -2896,14 +3068,6 @@ func _block_at(cell: Vector2i) -> int:
 		if cell in S.block_cells(blocks[i]):
 			return i
 	return -1
-
-
-func _block_rect(b: Dictionary) -> Rect2:
-	var r := Rect2()
-	for c in S.block_cells(b):
-		var cr := _cell_rect(c)
-		r = cr if r.size == Vector2.ZERO else r.merge(cr)
-	return r
 
 
 # Click to place (product picked below), click a block to get its buttons, right-click a block to take it off. No dragging.
@@ -2924,18 +3088,19 @@ func _grid_input(e: InputEvent) -> void:
 	elif palette_key != "": # a good from the list: onto this cell, replacing what is there
 		var from: Array = main.block_of(palette_key) # already shown somewhere: that block moves here
 		var at := _snap(palette_key, cell)
-		var done: bool = main.place_replace(selected_slot, palette_key, at, from[0], from[1]) if not from.is_empty() \
-			else main.place_replace(selected_slot, palette_key, at)
+		var done: bool = main.place_replace(selected_slot, palette_key, at, from[0], from[1], hold_r) if not from.is_empty() \
+			else main.place_replace(selected_slot, palette_key, at, "", -1, hold_r)
 		if done:
 			palette_key = ""
 			selected_block = -1
 	elif selected_block >= 0 and block_armed and i != selected_block: # the picked block moves to the tapped cell (replacing)
 		var key: String = main.displays[selected_slot]["blocks"][selected_block]["key"]
-		if main.place_replace(selected_slot, key, _snap(key, cell), selected_slot, selected_block) or i < 0:
+		if main.place_replace(selected_slot, key, _snap(key, cell), selected_slot, selected_block, hold_r) or i < 0:
 			selected_block = -1
 	elif i >= 0: # pick it
 		selected_block = i
 		block_armed = true
+		hold_r = int(main.displays[selected_slot]["blocks"][i].get("r", 0))
 	hover = {}
 	refresh()
 
@@ -2963,7 +3128,8 @@ func _draw_mannequins() -> void: # four 2×2 stands, each with the faint shapes 
 func _set_hover(key: String, cell: Vector2i) -> void:
 	cell = _snap(key, cell)
 	var g: Vector2i = S.GRID[S.slot_kind(selected_slot)] # replacing is allowed: only the edges can stop it
-	var inside: bool = S.block_cells({"key": key, "x": cell.x, "y": cell.y}).all(func(c): return c.x >= 0 and c.y >= 0 and c.x < g.x and c.y < g.y)
+	var cells: Array = S.block_cells({"key": key, "x": cell.x, "y": cell.y, "r": hold_r})
+	var inside: bool = cells.all(func(c): return c.x >= 0 and c.y >= 0 and c.x < g.x and c.y < g.y) and S.one_shelf(cells, g)
 	hover = {"key": key, "cell": cell, "ok": inside, "from": selected_block if palette_key == "" else -2}
 	grid_area.queue_redraw()
 
@@ -2983,7 +3149,7 @@ func _draw_grid() -> void:
 	var font := get_theme_default_font()
 	var pic := Rect2(FRAME_IN, BCELL * 4)
 	var fk: String = kind if kind in ["forge", "cold", "hot"] and _ui("frame_" + kind) != null else "shelf"
-	_draw_frame(grid_area, fk)
+	_draw_frame(grid_area, fk, g)
 	if kind == "forge" and _ui("frame_forge") == null: # the picture already shows the 마네킹
 		_draw_mannequins()
 
@@ -2992,13 +3158,17 @@ func _draw_grid() -> void:
 	for i in blocks.size(): # one framed box per block over all its cells; a picked one stays where it is until it lands (2026-12-14 사용자)
 		var b: Dictionary = blocks[i]
 		var col: Color = S.PRODUCTS[b["key"]]["color"]
-		var r := _block_rect(b).grow(-2)
 		var picked: bool = i == selected_block and block_armed and palette_key == "" # in hand: faded where it was
-
-		_draw_piece_box(grid_area, r, S.RARITY_COLORS[S.product_rarity(b["key"])], i == selected_block)
+		var cells: Array = S.block_cells(b)
+		_draw_shape_box(grid_area, cells, S.RARITY_COLORS[S.product_rarity(b["key"])], i == selected_block)
 		var a := (1.0 if main.have_unit(b["key"]) > 0 else 0.35) * (0.4 if picked else 1.0) # sold out: faded; picked up: faded too
-		var mid := r.grow(-3)
+		var mid := Rect2() # the icon over the whole block (a 2-cell weapon gets a 2-cell picture)
+		for c in cells:
+			mid = _cell_rect(c) if mid.size == Vector2.ZERO else mid.merge(_cell_rect(c))
+		mid = mid.grow(-3)
 		var itex := _icon(b["key"])
+		if _draw_block_art(cells, b["key"], int(b.get("r", 0)), a):
+			continue
 		if itex: # whole-number scale, centred
 			var ts: Vector2 = itex.get_size()
 			var sc := maxi(1, floori(minf(mid.size.y / ts.y, mid.size.x / ts.x)))
@@ -3017,10 +3187,27 @@ func _draw_grid() -> void:
 				if not (d == Vector2i.ZERO or (d == Vector2i(0, 1) and S.PRODUCTS[holding]["shape"].size() == 2)):
 					grid_area.draw_rect(_cell_rect(Vector2i(x, y)).grow(-1), Color(0, 0, 0, 0.55))
 	if not hover.is_empty(): # ghost: green = fits, red = doesn't
-		var ghost: Array = S.block_cells({"key": hover["key"], "x": hover["cell"].x, "y": hover["cell"].y}) \
+		var ghost: Array = S.block_cells({"key": hover["key"], "x": hover["cell"].x, "y": hover["cell"].y, "r": hold_r}) \
 			.filter(func(c): return c.x >= 0 and c.y >= 0 and c.x < g.x and c.y < g.y)
 		var gc := Color(0.3, 1.0, 0.4) if hover["ok"] else Color(1.0, 0.25, 0.2)
 		_draw_cells(ghost, Color(gc, 0.3), gc)
+		if ghost.size() == S.shape_of(hover["key"]).size(): # the picture turns with 회전 too (2026-12-15 사용자)
+			_draw_block_art(ghost, hover["key"], hold_r, 0.75)
+
+
+# One picture over a block's whole shape (art/shelf, 10 px a cell), turned by r; false if the good has none.
+func _draw_block_art(cells: Array, key: String, r: int, a: float) -> bool:
+	var art := _shelf_art(key)
+	if not art:
+		return false
+	var box := Rect2()
+	for c in cells:
+		box = _cell_rect(c) if box.size == Vector2.ZERO else box.merge(_cell_rect(c))
+	var sz: Vector2 = art.get_size() * _cell_rect(cells[0]).size.x / 10.0
+	grid_area.draw_set_transform(box.get_center(), r * PI / 2.0)
+	grid_area.draw_texture_rect(art, Rect2(-sz / 2.0, sz), false, Color(1, 1, 1, a))
+	grid_area.draw_set_transform(Vector2.ZERO)
+	return true
 
 
 # A paper price tag hanging from the plank under a block: art/ui/price_tag.png (nine-slice) or a drawn one.
@@ -3200,8 +3387,9 @@ func _shape_width(shape: Array) -> int: # in cells
 # The little squares in a card's top-right corner: the cells the thing takes on its board.
 func _draw_shape_mark(b: Control, shape: Array) -> void:
 	var cells := _shape_width(shape)
+	var p := 8 if shape.all(func(o): return o.y < 2) and cells < 3 else 6 # 3-row shapes: smaller squares to fit the card
 	for o in shape:
-		b.draw_rect(Rect2(Vector2(b.size.x - 7 - (cells - o.x) * 8, 7 + o.y * 8), Vector2(7, 7)), CELL_MARK)
+		b.draw_rect(Rect2(Vector2(b.size.x - 7 - (cells - o.x) * p, 7 + o.y * p), Vector2(p - 1, p - 1)), CELL_MARK)
 
 
 # The auto-order mark: art/ui/auto turning slowly (a drawn arc arrow until the picture exists).
@@ -3231,7 +3419,7 @@ func _rebuild_palette(choices: Array) -> void:
 		palette_box.add_child(l)
 	for key in choices:
 		var k: String = key
-		var b := _card_button(palette_box, func(c): _draw_card(c, k), func(): palette_key = k; selected_block = -1) # same card as 발주
+		var b := _card_button(palette_box, func(c): _draw_card(c, k), func(): palette_key = k; selected_block = -1; hold_r = 0) # same card as 발주
 		b.set_meta("key", k)
 		palette_rows[k] = b
 
@@ -3291,6 +3479,7 @@ func _refresh_display() -> void:
 	if selected_block >= blocks.size():
 		selected_block = -1
 	block_card["trash"].visible = selected_block >= 0 # nothing picked on its own: the trash shows only for a tapped block
+	turn_btn.visible = S.slot_kind(selected_slot) != "forge" and (palette_key != "" or (selected_block >= 0 and block_armed))
 	block_card["card"].visible = selected_block >= 0
 	if selected_block >= 0:
 		var b: Dictionary = blocks[selected_block]
@@ -3381,8 +3570,9 @@ func _mon_tex(m: String) -> Texture2D:
 		return _ui("trade_" + S.TRADES[m]["region"])
 	var k := "mon:" + m
 	if not icons.has(k):
-		var face := "res://art/monsters/face_%s.png" % m # the face only, on posters; the whole body until it is drawn
-		var path := face if ResourceLoader.exists(face) else "res://art/monsters/%s.png" % m
+		var a: String = S.mon_art(m) if S.MONSTERS.has(m) else m
+		var face := "res://art/monsters/face_%s.png" % a # the face only, on posters; the whole body until it is drawn
+		var path := face if ResourceLoader.exists(face) else "res://art/monsters/%s.png" % a
 		icons[k] = load(path) if ResourceLoader.exists(path) else null
 	return icons[k]
 
@@ -4118,8 +4308,11 @@ func _merc_tab() -> Control:
 	inv["body"].add_child(mbody)
 	inv["mbody"] = mbody
 	inv["stat"] = {}
-	for sd in STAT_LINES: # "icon name number" (green when gear changed it), as the lines below
-		inv["stat"][sd[0]] = _stat_cell(mbody, sd[1], sd[0], "")
+	var srow := HBoxContainer.new() # 체력·공격력 on one line, icon and number only (12-15 사용자); green when gear changed it
+	srow.add_theme_constant_override("separation", 12)
+	mbody.add_child(srow)
+	for sd in STAT_LINES:
+		inv["stat"][sd[0]] = _chip(srow, sd[0], sd[1])
 	var xbar := Control.new() # experience under the name: a green-gold bar, "2/4" (or MAX) inside
 	xbar.custom_minimum_size = Vector2(0, 11)
 	xbar.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -4178,6 +4371,11 @@ func _merc_tab() -> Control:
 	inv["refused"] = _chip(mbody, "emote_sad", "자신이 없거나 현상금이 마음에 안 들어 안 맡은 횟수")
 	inv["fails"] = _chip(mbody, "fail", "쓰러진 횟수 (부활해도 남아요)")
 	inv["spent"] = _chip(mbody, "gold")
+	inv["revive"] = _auto_toggle(mbody, "자동 부활", func(v): # on: a death is paid back at once (if the gold is there)
+		for m in main.mercs:
+			if m["id"] == merc_sel:
+				m["auto_revive"] = v)
+	inv["revive"].tooltip_text = "쓰러지면 골드를 내고 바로 부활해요 (골드가 모자라면 평소처럼 기다림)"
 	var lost := HBoxContainer.new() # 추모: the monster it fell to
 	lost.add_theme_constant_override("separation", 4)
 	var mp := _pic(null)
@@ -4191,22 +4389,6 @@ func _merc_tab() -> Control:
 	inv["lost"] = lost
 	inv["lost_pic"] = mp
 	inv["lost_day"] = ld
-	var back := HBoxContainer.new() # 추모: time to the free 부활 → the rank they return at
-	back.alignment = BoxContainer.ALIGNMENT_CENTER
-	back.add_theme_constant_override("separation", 4)
-	back.mouse_filter = Control.MOUSE_FILTER_PASS
-	back.tooltip_text = "이 시간이 지나면 저절로 부활해요. 돌아오는 등급은 오른쪽"
-	var clk := _pic(_ui("clock"))
-	clk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	back.add_child(clk)
-	var left := Label.new()
-	back.add_child(left)
-	var rank_back := _rank_badge(0)
-	back.add_child(rank_back)
-	inv["foot"].add_child(back)
-	inv["back"] = back
-	inv["back_left"] = left
-	inv["back_rank"] = rank_back
 	var act := _foot_button(inv["foot"], "") # 부활 + coin N: the word and the sum drawn inside
 	act.custom_minimum_size = Vector2(40, 26)
 	var ain := HBoxContainer.new()
@@ -4280,7 +4462,7 @@ func _refresh_mercs() -> void:
 	# rebuild the cards when the page or its list changes
 	var key := "%d|" % merc_page
 	if merc_page == 0:
-		key += ",".join(main.mercs.map(func(m): return "%d:%d:%s" % [m["id"], m["rank"], str(m.get("revealed", true))]))
+		key += ",".join(main.mercs.map(func(m): return "%d:%d:%s:%s" % [m["id"], m["rank"], str(m.get("revealed", true)), str(m.get("auto_revive", false))]))
 	else:
 		key += str(main.fallen.size()) + "|" + str(fallen_seen)
 	if key != merc_seen:
@@ -4293,8 +4475,12 @@ func _refresh_mercs() -> void:
 			for m in main.mercs:
 				var mid: int = m["id"]
 				var mm: Dictionary = m
-				merc_rows[mid] = _card_button(grid, func(b): _draw_person_card(b, _portrait(mm["sprite"]), mm["rank"], mm.get("revealed", true),
-					main.merc_label(mm) if mm.get("revealed", true) else "???", [["", _merc_state(mm)[0], _merc_state(mm)[1]]]), func(): merc_sel = mid)
+				merc_rows[mid] = _card_button(grid, func(b):
+					_draw_person_card(b, _portrait(mm["sprite"]), mm["rank"], mm.get("revealed", true),
+						main.merc_label(mm) if mm.get("revealed", true) else "???", [["", _merc_state(mm)[0], _merc_state(mm)[1]]])
+					if mm.get("auto_revive", false): # 자동 부활 mark, bottom right (2026-12-15 사용자)
+						var tex := _ui("auto")
+						b.draw_texture(tex, b.size - tex.get_size() - Vector2(4, 4), Color(0.7, 1.0, 0.7)), func(): merc_sel = mid)
 		else:
 			for i in main.fallen.size():
 				var f: Dictionary = main.fallen[i]
@@ -4331,8 +4517,9 @@ func _refresh_mercs() -> void:
 		p["state"].text = st[0]
 		p["state"].add_theme_color_override("font_color", st[1])
 		p["lost"].visible = false
-		p["back"].visible = false
 		act.visible = false
+		p["revive"].visible = true
+		p["revive"].set_pressed_no_signal(m.get("auto_revive", false))
 	else:
 		var f: Dictionary = main.fallen[sel]
 		var known: bool = f.get("revealed", true)
@@ -4345,16 +4532,14 @@ func _refresh_mercs() -> void:
 		p["name"].text = f["name"]
 		p["pic"].modulate = Color(0.55, 0.55, 0.6, 0.7) if known else Color(0, 0, 0, 0.85)
 		_set_badge(p["badge"], int(f["rank"]))
+		p["revive"].visible = false # not on the 부활 page
 		p["state"].text = "전사"
 		p["state"].add_theme_color_override("font_color", Color(0.75, 0.7, 0.7))
 		p["lost"].visible = true
 		p["lost_pic"].texture = _mon_tex(f["monster"])
 		p["lost_day"].text = "%d일차" % int(f["day"])
-		act.visible = f.has("merc")
-		p["back"].visible = f.has("merc")
+		act.visible = f.has("merc") # the time to the free 부활 is on the card (2026-12-15 사용자: 줄 없앰)
 		if f.has("merc"):
-			p["back_left"].text = "%d시간" % S.game_hours(f.get("t", 0.0))
-			_set_badge(p["back_rank"], S.join_rank(f["sprite"]))
 			var c: int = S.revive_cost(f)
 			off = main.spare() < c
 			p["act_cost"].text = "%d" % c
@@ -4417,14 +4602,12 @@ var dish_box: VBoxContainer
 var dish_rows := {}          # dish -> inventory slot
 var dish_none: Label
 var dish_sel := ""           # dish shown on the left ("" = none touched)
-var dish_group := 0          # 요리 tab shows: 0 dishes, 1 drinks, 2 접시, 3 인형, 4 sets
-var deco_rows := {}          # 데코 product -> its card
-var deco_sel := ""           # 데코 shown on the left
-var dish_set_rows := []      # the 세트 칸 cards (a pool of S-max; main.set_slots() of them show)
-var set_sel := 0             # 세트 칸 shown on the left
-var dish_hand := ""          # 세트: the dish, drink, 접시 or 인형 taken from its pane; a tap on a 세트 card puts it there
-var dish_set_tmp := ["", "", ""] # the first empty 칸 while it is no set yet: [dish, drink, 데코]
+var dish_group := 0          # 요리 tab shows: 0 dishes, 1 drinks, 2 밑반찬 (what sells is set on the 메뉴판, 12-15)
 var dish_pane := {}
+
+
+func _dish_kind(k: String) -> int: # 0 요리 · 1 술 · 2 밑반찬
+	return 1 if S.DISHES[k].get("drink", false) else 2 if S.DISHES[k].get("side", false) else 0
 
 
 func _dish_tab() -> Control:
@@ -4438,28 +4621,22 @@ func _dish_tab() -> Control:
 	box.add_child(dish_box)
 	var inv := _std_tab(dish_box)
 	dish_pane = inv
-	var groups: HFlowContainer = inv["bar"] # 요리 | 술: same workings, two shelves of the menu
+	var groups: HFlowContainer = inv["bar"]
 	inv["groups"] = groups
-	for i in 5:
-		var gb := _sub_button(["요리", "술", "데코", "", "세트"][i]) # 3: the old 인형 group, never shown (merged into 데코)
+	for i in 3:
+		var gb := _sub_button(["요리", "술", "반찬"][i])
 		gb.pressed.connect(func():
 			dish_group = i
-			dish_sel = ""
-			dish_hand = "")
+			dish_sel = "")
 		groups.add_child(gb)
 	for key in S.DISHES:
 		var k: String = key
 		dish_rows[k] = _card_button(inv["grid"], func(b): _draw_dish_card(b, k), func(): dish_sel = k)
 		dish_rows[k].set_meta("tip", S.DISHES[k]["name"])
-	for key in S.PRODUCTS:
-		var k: String = key
-		if S.PRODUCTS[k].has("deco"):
-			deco_rows[k] = _card_button(inv["grid"], func(b): _draw_deco_card(b, k), func(): deco_sel = k)
-			deco_rows[k].set_meta("key", k)
 	inv["appeal"] = _chip(inv["sub"], "emote_love", "매력도")
 	inv["appeal"].add_theme_color_override("font_color", APPEAL_COL)
 	var body: VBoxContainer = inv["body"]
-	var ings := HFlowContainer.new() # main ingredient (fixed) | the slots | the garnish; built per dish in _refresh_dishes
+	var ings := HFlowContainer.new() # main ingredient (fixed) | the slots
 	ings.add_theme_constant_override("h_separation", 6) # as the 제작 pane's material cells
 	ings.add_theme_constant_override("v_separation", 3)
 	body.add_child(ings)
@@ -4472,38 +4649,7 @@ func _dish_tab() -> Control:
 	inv["rest"] = rest
 	inv["sold"] = _chip(rest, "box", "팔린 수")
 	inv["gold"] = _chip(rest, "gold", "번 돈")
-	_auto_foot(inv, "자동 요리", func(v):
-		if dish_group == 4:
-			main.set_set_on(_set_list()[set_sel], v)
-		elif dish_group in [2, 3]:
-			main.craft_settings[deco_sel]["auto"] = v
-		else:
-			main.set_dish_on(dish_sel, v), func(n):
-		if dish_group == 4:
-			main.set_set_prio(_set_list()[set_sel], n)
-		elif dish_group in [2, 3]:
-			main.set_craft_prio(deco_sel, n)
-		else:
-			main.set_dish_prio(dish_sel, n))
-	var pub_badge := _fac_badge(func(): return "pub" if dish_group == 4 else "")
-	pub_badge.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
-	groups.add_child(pub_badge)
-	inv["to_set"] = _foot_button(inv["foot"], "세트") # under [자동 …]: take this one to the 세트 cards
-	inv["to_set"].pressed.connect(func(): _to_set(deco_sel if dish_group in [2, 3] else dish_sel))
-	inv["unset"] = _foot_button(inv["foot"], "세트 해제") # a 세트: under its [자동 조리]
-	inv["unset"].pressed.connect(func(): _set_clear(set_sel))
-	var plus := Label.new() # the 세트 pane's face while no 접시 is in
-	plus.text = "+"
-	plus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	plus.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	plus.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
-	plus.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inv["pic_frame"].add_child(plus)
-	inv["plus"] = plus
-	for i in 4: # as many as 세트 메뉴판 can ever open: [요리][술][접시][인형], put there from the other groups
-		var card := _card_button(inv["grid"], _draw_set_card, func(): _set_card_tap(i))
-		dish_set_rows.append(card)
+	inv["foot"].visible = false # no [자동]·1..5: the 메뉴판 decides what sells
 	return box
 
 
@@ -4563,143 +4709,31 @@ func _draw_ing(b: Button) -> void:
 		b.draw_string(font, Vector2(0, 48), text, HORIZONTAL_ALIGNMENT_CENTER, 36, 10, ink)
 
 
-# art/ui/set_<n>.png, the picture this 세트 was given; null (the 접시 stands in) until it is drawn.
-func _set_pic(dish: String) -> Texture2D:
-	var n: int = main.dishes[dish].get("set_icon", -1) if dish != "" else -1
-	return _ui("set_%d" % n) if n >= 0 else null
-
-
-# The 세트 칸, in order: a set's dish, or "" for an empty one (main.set_slots() of them).
-func _set_list() -> Array:
-	var out: Array = dish_rows.keys().filter(func(x): return not S.DISHES[x].get("drink", false) and main.dishes[x]["set"] != "")
-	while out.size() < main.set_slots():
-		out.append("")
-	return out.slice(0, dish_set_rows.size())
-
-
-# [세트] on a dish, drink, 접시 or 인형: take it in hand; the right side turns into the 세트 cards, the left shows the picked
-# set's four places: a tap on those (or on a card) puts it in.
-func _to_set(k: String) -> void:
-	dish_hand = k
-	dish_group = 4
-
-
-# A tap on 세트 card i: what is in hand goes there; with empty hands the card is picked.
-func _set_card_tap(i: int) -> void:
-	if dish_hand == "":
-		set_sel = i
-	else:
-		_set_put(i, dish_hand)
-
-
-func _set_kind(h: String) -> int: # which of the three places: [요리][술][데코]
-	return 2 if S.PRODUCTS.has(h) else 1 if S.DISHES[h].get("drink", false) else 0
-
-
-func _set_clear(i: int) -> void:
-	var cur: String = _set_list()[i]
-	if cur != "":
-		main.set_dish_set(cur, "")
-	else:
-		dish_set_tmp = ["", "", ""]
-
-
-# Dish, drink, 접시 or 인형 h into 세트 칸 i (over what is there). An empty 칸 becomes a set once dish and drink are both in.
-func _set_put(i: int, h: String) -> void:
-	var list := _set_list()
-	if i >= list.size():
-		return
-	var cur: String = list[i]
-	if cur == "":
-		i = list.find("")
-	var kind := _set_kind(h)
-	set_sel = i
-	if kind == 0 and h in list: # a dish already in a set stays where it is: show where
-		set_sel = list.find(h)
-		return
-	var dish := cur
-	if cur != "":
-		if kind == 2:
-			main.set_dish_deco(cur, h)
-		elif kind == 1:
-			main.set_dish_set(cur, h)
-		else: # another dish with the same drink and 데코
-			var dk: String = main.dishes[cur]["set"]
-			var deco: String = main.dishes[cur]["deco"]
-			main.set_dish_set(cur, "")
-			main.set_dish_set(h, dk)
-			main.set_dish_deco(h, deco)
-			dish = h
-	else:
-		dish_set_tmp[kind] = h
-		if dish_set_tmp[0] != "" and dish_set_tmp[1] != "":
-			dish = dish_set_tmp[0]
-			main.set_dish_set(dish, dish_set_tmp[1])
-			main.set_dish_deco(dish, dish_set_tmp[2])
-			dish_set_tmp = ["", "", ""]
-	set_sel = maxi(_set_list().find(dish), 0) if dish != "" else i # its place may shift: the sets come first
-	dish_hand = ""
-
-
 func _refresh_dishes() -> void:
 	var pub: bool = main.lv("pub") > 0
 	dish_none.visible = not pub
 	dish_box.visible = pub
 	if not pub:
 		return
-	var has := [false, false] # [요리, 술]: a group with nothing learned stays out
+	var has := [false, false, false] # a group with nothing learned stays out
 	for dk in dish_rows:
 		if main.dish_open(dk):
-			has[1 if S.DISHES[dk].get("drink", false) else 0] = true
-	var decos: Array = deco_rows.keys().filter(func(x): return main.unlocked(x))
-	var sets: bool = main.sets_open() # 데코·세트 come with the 세트 메뉴판 research (2026-12-12 사용자)
-	var shown := [has[0] or not has[1], has[1], sets and not decos.is_empty(), false, sets and has[0] and has[1]]
+			has[_dish_kind(dk)] = true
+	var shown := [has[0] or not (has[1] or has[2]), has[1], has[2]]
 	if not shown[dish_group]:
-		dish_group = 0
-	if dish_group < 2 and not has[dish_group] and has[1 - dish_group]:
-		dish_group = 1 - dish_group
+		dish_group = shown.find(true)
 	for i in shown.size():
 		dish_pane["groups"].get_child(i).visible = shown[i]
 		dish_pane["groups"].get_child(i).set_pressed_no_signal(i == dish_group)
 	var p := dish_pane
-	var sets_on := dish_group == 4
-	p["plus"].visible = false
-	p["rest"].visible = not sets_on
-	if not sets_on: # a 세트 shows its own in _refresh_sets: hiding a button, even for an instant, drops the press on it
-		p["ings"].visible = true
-		p["foot"].visible = true
-		p["auto"].visible = not dish_group in [2, 3] # 데코 is made as a set goes out: 1..5 only
-		p["prow"].visible = true
-		_set_auto_dead(p, false)
-		p["unset"].visible = false
-	p["to_set"].visible = not sets_on and shown[4]
-	p["auto"].tooltip_text = "자동 제작" if dish_group in [2, 3] else "자동 요리"
-	p["auto"].set_meta("label", p["auto"].tooltip_text)
-	p["auto"].queue_redraw()
-	p["appeal"].get_parent().visible = not sets_on
-	if not dish_group in [2, 3]:
-		for k in deco_rows:
-			deco_rows[k].visible = false
-	if dish_group >= 2:
-		for k in dish_rows:
-			dish_rows[k].visible = false
-	if sets_on:
-		_refresh_sets()
-		return
-	for sb in dish_set_rows:
-		sb.visible = false
-	if dish_group in [2, 3]:
-		_refresh_decos(decos)
-		return
-	var drinks := dish_group == 1
-	if not dish_rows.has(dish_sel) or S.DISHES[dish_sel].get("drink", false) != drinks or not main.dish_open(dish_sel):
+	if not dish_rows.has(dish_sel) or _dish_kind(dish_sel) != dish_group or not main.dish_open(dish_sel):
 		dish_sel = ""
 		for dk in dish_rows: # the group's first learned one
-			if S.DISHES[dk].get("drink", false) == drinks and main.dish_open(dk):
+			if _dish_kind(dk) == dish_group and main.dish_open(dk):
 				dish_sel = dk
 				break
 	for k in dish_rows:
-		dish_rows[k].visible = S.DISHES[k].get("drink", false) == drinks and main.dish_open(k) # not learned yet: not shown
+		dish_rows[k].visible = _dish_kind(k) == dish_group and main.dish_open(k) # not learned yet: not shown
 		dish_rows[k].set_pressed_no_signal(k == dish_sel)
 		dish_rows[k].queue_redraw()
 	dish_pane["info"].get_child(0).visible = dish_sel != "" # nothing learned in this group yet: an empty pane
@@ -4731,193 +4765,19 @@ func _refresh_dishes() -> void:
 		c.set_meta("red", x != "" and have < need)
 		c.set_meta("tip", "%s +%d" % [_thing_name(x), S.ingredient_appeal(x)] if i > 0 else _thing_name(x))
 		c.queue_redraw()
-	p["sold"].get_parent().tooltip_text = "팔린 수"
-	p["gold"].get_parent().visible = true
 	p["sold"].text = "누적 %d개" % int(st.get("sold", 0))
 	p["gold"].text = "번 돈 %dG" % int(st.get("gold", 0))
-	p["auto"].set_pressed_no_signal(st["on"])
-	_prio_paint(p, int(st.get("prio", 3)))
 
 
-# [접시] / [인형]: the cards, and on the left the picked one as a dish is shown: what it takes, how many are in, auto and [세트].
-func _refresh_decos(open: Array) -> void:
-	var p := dish_pane
-	if not deco_sel in open:
-		deco_sel = open[0]
-	for k in deco_rows:
-		deco_rows[k].visible = k in open
-		deco_rows[k].set_pressed_no_signal(k == deco_sel)
-		deco_rows[k].queue_redraw()
-	p["info"].get_child(0).visible = true
-	_pane_head(p, _icon(deco_sel), S.PRODUCTS[deco_sel]["name"], "", false, _item_edge(deco_sel))
-	p["price"].get_parent().visible = false
-	p["appeal"].text = "%d" % S.deco_appeal(deco_sel)
-	var mats: Dictionary = S.RECIPES[deco_sel]
-	if p["ings_for"] != deco_sel:
-		p["ings_for"] = deco_sel
-		for ch in p["ings"].get_children():
-			ch.queue_free()
-		p["cells"] = mats.keys().map(func(_m): return _ing_button(p["ings"], Callable()))
-	var i := 0
-	for m in mats:
-		var c: Button = p["cells"][i]
-		i += 1
-		var have: int = main.materials.get(m, 0)
-		c.set_meta("key", m)
-		c.set_meta("text", "%d/%d" % [have, mats[m]])
-		c.set_meta("red", have < mats[m])
-		c.set_meta("tip", S.MATERIALS[m]["name"])
-		c.queue_redraw()
-	p["rest"].visible = false # made as a set goes out: no count
-	_prio_paint(p, int(main.craft_settings[deco_sel]["prio"]))
-
-
-func _draw_deco_card(b: Button, k: String) -> void:
-	_card_icon(b, _icon(k), _item_edge(k), true)
-	b.draw_string(get_theme_default_font(), Vector2(40, 16), S.PRODUCTS[k]["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 64, 12, Color.WHITE)
-	_draw_segs(b, Vector2(40, 33), [["emote_love", "%d" % S.deco_appeal(k), APPEAL_COL]])
-	_draw_prio(b, int(main.craft_settings[k]["prio"]), true, false)
-
-
-# The 세트 group: the cards on the right. The left shows what is in hand (picture and name), or the picked set:
-# its 접시 and name, its four places, and its own [자동 조리] and 1..5.
-func _refresh_sets() -> void:
-	var p := dish_pane
-	var list := _set_list()
-	set_sel = clampi(set_sel, 0, list.size() - 1)
-	var free: int = list.find("")
-	if free < 0:
-		dish_set_tmp = ["", "", ""]
-	var shown := ["", "", ""] # the picked card's places
-	var used: Array = main.dishes.values().map(func(x): return int(x.get("set_icon", -1)))
-	var free_icons: Array = range(S.SET_ICONS).filter(func(n): return not n in used) # what the empty 칸 will get, in turn
-	var next_icon := 0
-	var ghost: Texture2D = null # the picked empty 칸's picture to come
-	for i in dish_set_rows.size():
-		var b: Button = dish_set_rows[i]
-		b.visible = i < list.size()
-		if not b.visible:
-			continue
-		var cur: String = list[i]
-		var parts: Array = [cur, main.dishes[cur]["set"], main.dishes[cur]["deco"]] if cur != "" else dish_set_tmp if i == free else ["", "", ""]
-		b.set_meta("set", cur)
-		b.set_meta("n", i + 1)
-		var picked := i == set_sel
-		b.set_pressed_no_signal(picked)
-		var pic := _set_pic(cur)
-		if cur == "" and not free_icons.is_empty():
-			var n: int = free_icons[mini(next_icon, free_icons.size() - 1)]
-			next_icon += 1
-			pic = _ui("set_%d" % n)
-			if picked:
-				ghost = pic
-		elif not pic and parts[2] != "":
-			pic = _icon(parts[2])
-		b.set_meta("pic", pic)
-		b.set_meta("edge", _item_edge(parts[2]) if parts[2] != "" else Color(0.55, 0.42, 0.28))
-		b.queue_redraw()
-		if i == set_sel:
-			shown = parts.duplicate()
-	var cur: String = list[set_sel]
-	var made_one: bool = dish_hand == "" and cur != "" # only a made 세트 has its [자동 조리] and 1..5
-	var any: bool = dish_hand == "" and shown != ["", "", ""] # something in the picked 칸: it can be emptied
-	p["foot"].visible = true
-	p["unset"].visible = true # faint when there is nothing to take out, so the two above never move
-	p["unset"].modulate.a = 1.0 if any else 0.4
-	p["unset"].disabled = not any
-	p["prow"].visible = true # [자동 조리] and 1..5 always stand here; dim and dead until a 세트 is made
-	p["auto"].visible = true
-	_set_auto_dead(p, not made_one)
-	if not made_one:
-		p["auto"].set_pressed_no_signal(false)
-		_prio_paint(p, 0)
-	p["info"].get_child(0).visible = true
-	p["price"].get_parent().visible = false
-	if dish_hand != "": # what is in hand on top; its place among the four is marked
-		_pane_head(p, _icon(dish_hand), _thing_name(dish_hand) if S.PRODUCTS.has(dish_hand) else str(S.DISHES[dish_hand]["name"]), "", false, _item_edge(dish_hand))
-		p["plus"].visible = false
-	else:
-		var face := ghost if cur == "" else _set_pic(cur)
-		if not face and shown[2] != "":
-			face = _icon(shown[2])
-		_pane_head(p, face, "세트 %d" % (set_sel + 1), "", false, _item_edge(shown[2]))
-		if cur == "" and face:
-			p["pic"].modulate = Color(1, 1, 1, 0.35)
-		p["pic_frame"].visible = true
-		p["plus"].visible = face == null
-	p["ings"].visible = true
-	if p["ings_for"] != "set":
-		p["ings_for"] = "set"
-		for ch in p["ings"].get_children():
-			ch.queue_free()
-		p["cells"] = range(3).map(func(_h): return _ing_button(p["ings"], func():
-			if dish_hand != "":
-				_set_put(set_sel, dish_hand), "plain"))
-	for h in 3:
-		var x: String = shown[h]
-		var c: Button = p["cells"][h]
-		c.set_meta("aim", dish_hand != "" and h == _set_kind(dish_hand))
-		_set_cell(c, x, h == 2 and cur != "" and x != "" and main.have_unit(x) <= 0)
-		c.set_meta("tip", "" if x == "" else _thing_name(x) if S.PRODUCTS.has(x) else str(S.DISHES[x]["name"]))
-	if cur == "" or dish_hand != "":
-		return
-	p["auto"].set_pressed_no_signal(main.dishes[cur]["set_on"]) # on or off by hand, in stock or not: the card's ⟳ says whether it runs
-	_prio_paint(p, int(main.dishes[cur]["set_prio"]))
-
-
-func _set_auto_dead(p: Dictionary, dead: bool) -> void:
-	for b in p["prio"] + [p["auto"]]:
-		b.disabled = dead
-	p["prow"].modulate = Color(1, 1, 1, 0.4) if dead else Color.WHITE
-
-
-func _set_cell(c: Button, key: String, warn: bool) -> void:
-	c.set_meta("key", key)
-	c.set_meta("warn", warn)
-	c.queue_redraw()
-
-
-# A 세트 card, the shape of a goods card: its picture (faint while the 칸 is empty), number, price and sales, ⟳ while it runs.
-func _draw_set_card(b: Button) -> void:
-	var cur: String = b.get_meta("set", "")
-	var made: bool = cur != "" and main.dishes.has(cur) and main.dishes[cur]["set"] != ""
-	var pic: Texture2D = b.get_meta("pic") if b.has_meta("pic") else null
-	var edge: Color = b.get_meta("edge", Color(0.55, 0.42, 0.28))
-	if made:
-		_card_icon(b, pic, edge)
-	else:
-		b.draw_style_box(_edge_box(edge), Rect2(3, 3, 34, b.size.y - 6))
-		if pic:
-			var ts: Vector2 = pic.get_size() * maxi(1, floori(34.0 / maxf(pic.get_width(), pic.get_height())))
-			b.draw_texture_rect(pic, Rect2(Vector2((40.0 - ts.x) / 2.0, (42.0 - ts.y) / 2.0).round(), ts), false, Color(1, 1, 1, 0.35))
-	b.draw_string(get_theme_default_font(), Vector2(40, 16), "세트 %d" % int(b.get_meta("n", 1)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE if made else Color(0.7, 0.7, 0.7))
-	if made:
-		_draw_segs(b, Vector2(40, 33), [["gold", "%d" % main.set_price(cur), GOLD_COL], ["emote_love", "%d" % main.set_appeal(cur), APPEAL_COL]], b.size.x - 18.0)
-		var on: bool = main.dishes[cur]["set_on"] # priority and ⟳ in the same corners as on the 요리 and 술 cards
-		var ready: bool = main.set_ready(cur)
-		_draw_prio(b, int(main.dishes[cur]["set_prio"]), on and ready)
-		if on and not ready:
-			_draw_spin(b, Vector2(b.size.x - 11.0, b.size.y - 11.0), true)
-
-
-# A 요리 card: icon, name, price and appeal; the auto marks like a 제작 card (off while it can't be cooked); its set drink small.
+# A 요리 card: icon, name, price and appeal; faint while it is off the 메뉴판 or its ingredients are out.
 func _draw_dish_card(b: Button, k: String) -> void:
 	var open: bool = main.dish_open(k)
 	_card_icon(b, _icon(k), Color(0.75, 0.55, 0.3), open)
 	if not open:
 		return
-	var d: Dictionary = S.DISHES[k]
-	var st: Dictionary = main.dishes[k]
-	var ready: bool = main.dish_ready(k)
-	b.draw_string(get_theme_default_font(), Vector2(40, 16), d["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE if ready else Color(0.7, 0.7, 0.7))
-	_draw_segs(b, Vector2(40, 33), [["gold", "%d" % main.dish_price_now(k), GOLD_COL], ["emote_love", "%d" % main.dish_appeal(k), APPEAL_COL]],
-		b.size.x - (38.0 if st["set"] != "" else 20.0)) # the set drink, or the ⟳, sits at the right
-	_draw_prio(b, int(st.get("prio", 3)), st["on"] and ready)
-	if st["on"] and not ready:
-		_draw_spin(b, Vector2(b.size.x - 11.0, b.size.y - 11.0), true)
-	if st["set"] != "" and _icon(st["set"]):
-		b.draw_style_box(_edge_box(_item_edge(st["set"])), Rect2(Vector2(b.size.x - 36, 22), Vector2(16, 16)))
-		b.draw_texture_rect(_icon(st["set"]), Rect2(Vector2(b.size.x - 34, 24), Vector2(12, 12)), false)
+	var lit: bool = main.on_menu(k) and main.dish_ready(k)
+	b.draw_string(get_theme_default_font(), Vector2(40, 16), S.DISHES[k]["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE if lit else Color(0.7, 0.7, 0.7))
+	_draw_segs(b, Vector2(40, 33), [["gold", "%d" % main.dish_price_now(k), GOLD_COL], ["emote_love", "%d" % main.dish_appeal(k), APPEAL_COL]], b.size.x - 20.0)
 
 
 func _got_name(x: String) -> String: # a good, a material or a piece of furniture

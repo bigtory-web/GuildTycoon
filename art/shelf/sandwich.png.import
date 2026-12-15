@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b27peptthyi1o"
-path="res://.godot/imported/fband_wide_1.png-c0bc126dbc2b7c66f6372102853ab380.ctex"
+uid="uid://klp7cxpexljb"
+path="res://.godot/imported/sandwich.png-be5cb5c5205ddf121c9401b4ded52f73.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/fband_wide_1.png"
-dest_files=["res://.godot/imported/fband_wide_1.png-c0bc126dbc2b7c66f6372102853ab380.ctex"]
+source_file="res://art/shelf/sandwich.png"
+dest_files=["res://.godot/imported/sandwich.png-be5cb5c5205ddf121c9401b4ded52f73.ctex"]
 
 [params]
 
