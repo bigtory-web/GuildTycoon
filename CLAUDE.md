@@ -29,7 +29,7 @@ Godot 4.7.2 데스크톱 컴패니언 방치형 게임. 화면 아래쪽 띠에 
 
 ## 파일과 담당
 - `main.gd` (~6000줄): 게임 로직, 그리기, 세이브 전부. **메인 세션 담당.**
-- `panel.gd` (~6000줄): 상세 창 UI(탭: 진열·창고·제작·의뢰·길드원·요리·연구·영수증·남은 작업, 아직 안 열린 탭은 숨김). **UI 세션 담당.** 끝의 "연출" 섹션(fx_*)은 연출 세션 담당. `main.popups` 항목의 "fx" 키는 이미 처리한 팝업 표시(popups는 세이브 안 됨), 효과음 끄기는 `user://fx.cfg`.
+- `panel.gd` (~6000줄): 상세 창 UI(탭: 진열·제작·의뢰·관리·연구·영수증·남은 작업, 아직 안 열린 탭은 숨김). **UI 세션 담당.** 끝의 "연출" 섹션(fx_*)은 연출 세션 담당. `main.popups` 항목의 "fx" 키는 이미 처리한 팝업 표시(popups는 세이브 안 됨), 효과음 끄기는 `user://fx.cfg`.
 - `art/`: 그림 전부. `art/building/` 타일·배경은 왼쪽 위 광원.
 - `실행.bat`: PC 실행. `build/web` + `build/serve.js`: 웹 빌드(포트 8060, 미리보기 이름 "web", http://localhost:8060/?v=N).
 - `tools/`(`.gdignore`로 Godot는 무시), `docs/`(`.gdignore`).
@@ -55,7 +55,7 @@ Godot 4.7.2 데스크톱 컴패니언 방치형 게임. 화면 아래쪽 띠에 
 - **코드 편집**: 여러 군데를 한 번에 고칠 때는 `node tools/rep.js <edits.txt>`. 형식은 `@@ 파일` 다음에 `<<<` 옛 글 `===` 새 글 `>>>` 블록을 이어 쓴다(이스케이프 없음). 옛 글은 정확히 한 번 나와야 하고, 하나라도 안 맞으면 아무 파일도 안 바뀐다.
 - **확인**(실제 프로젝트 폴더에서 `--headless --path .`를 돌리면 사용자 세이브를 건드리므로 늘 사본에서):
   - 오류만: `& .\tools\run.ps1 -Harness tools\check.gd`(60프레임 + 상세 창 한 번, `CHECK_OK`).
-  - **퀘스트 흐름**: `& .\tools\run.ps1 -Harness tools\quest.gd -TimeoutSec 240` → `QUEST_OK`. 새 게임 1~3일차의 잠금(손님·의뢰·연구·요리 탭·2층)과 퀘스트 10개를 따라간다. 초반 흐름·탭 숨김·세이브 시작값을 건드렸으면 돌린다.
+  - **퀘스트 흐름**: `& .\tools\run.ps1 -Harness tools\quest.gd -TimeoutSec 240` → `QUEST_OK`. 새 게임 1~3일차의 잠금(손님·의뢰·연구 탭·2층)과 퀘스트 10개를 따라간다. 초반 흐름·탭 숨김·세이브 시작값을 건드렸으면 돌린다.
   - 직접 시나리오: 스크래치패드에 하네스 `.gd`를 써서 `tools\run.ps1 -Harness <파일>`(main.gd 끝에 붙음, `get_tree().quit()`로 끝냄). 스크린샷은 `-Window` + `get_viewport().get_texture().get_image().save_png(...)`.
   - 탭 스크린샷: `tools/shot.ps1 -Tabs "연구,의뢰" -Start 400`.
 - 주의: ps1 파일 안에 한글을 쓰지 않는다(ANSI로 읽힌다). Bash heredoc 안의 JS에서 `\`+백틱, `\`+줄바꿈은 깨진다. 오류가 없으면 Select-String 때문에 종료 코드 1·3이 나오는데 실패가 아니다.

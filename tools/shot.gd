@@ -62,10 +62,9 @@ func _physics_process(_d: float) -> void:
 		for r in ["r_beer", "r_pudding", "r_mead", "r_jelly_snack"]:
 			research_lv[r] = 1
 			_menu_auto(RESEARCH[r]["dish"])
-		menu_place(18, OS.get_environment("CS_MENU"))
+		menu_place(10, OS.get_environment("CS_MENU"))
 		panel.show_left("메뉴판")
-	if _s_f == _s_start - 4 and OS.get_environment("CS_GROUP") != "": # 요리 tab group: 0 요리, 1 술, 2 반찬
-		panel.dish_group = int(OS.get_environment("CS_GROUP"))
+
 	if _s_f == _s_start - 5 and OS.get_environment("CS_PLUS") != "": # the meadow two steps past S, 40 % into the next
 		region_progress["meadow"] = {"grade": 4, "pct": 100.0}
 	if _s_f == _s_start - 1 and OS.get_environment("CS_JOB") != "": # the posted hunts as "taken" or "returning"
@@ -112,14 +111,14 @@ func _physics_process(_d: float) -> void:
 		panel.turn_btn.visible = true
 		panel._set_hover(panel.palette_key, Vector2i(4, 2))
 	if _s_f == _s_start - 2 and OS.get_environment("CS_SEL") != "": # 창고 [트로피] with this entry picked, scrolled to it
-		panel.store_cat = "trophy"
+		panel._store_go("관리", "trophy")
 		panel.order_sel = OS.get_environment("CS_SEL")
 		panel.refresh()
 	if _s_f == _s_start - 1 and OS.get_environment("CS_SEL").begins_with("relic:"):
 		panel.order_pane["grid"].get_parent().scroll_vertical = 9999
 	if _s_f == _s_start - 4 and OS.get_environment("CS_SIZES") != "": # one poster of each size on the board (1x1, 2x2, 2x3); "wait" = the big one in the list instead
 		jobs.clear()
-		var at := {"slime": 0, "golem": 2, "dragon": BOARD_COLS}
+		var at := {"slime": 0, "golem": 3, "dragon": BOARD_COLS * 2}
 		if OS.get_environment("CS_SIZES") == "wait":
 			at.erase("dragon")
 			job_offers = [{"id": 950, "monster": "dragon", "count": 3, "reward": 100, "auto": true}]
@@ -216,13 +215,13 @@ func _physics_process(_d: float) -> void:
 		furniture = {"bed_straw": 3, "bed_wood": 2, "deco_plant": 4, "deco_candle": 4}
 		var put := []
 		if mode == "full":
-			for m in 4:
-				var o := Vector2i(m % 2 * 2, m / 2 * 2)
-				var wall := 0 if o.x == 0 else 3 # the bed against the outer wall, the two floor pieces inside
-				var inner := 1 if o.x == 0 else 2
+			for m in 6:
+				var o := Vector2i(m % 2 * 3, m / 2 * 2)
+				var wall := 0 if o.x == 0 else 5 # the bed against the outer wall, the floor pieces inside
+				var inner := 1 if o.x == 0 else 4
 				put.append_array([["bed_straw" if m % 2 else "bed_wood", wall, o.y], ["deco_plant", inner, o.y], ["deco_candle", inner, o.y + 1]])
 		elif mode != "empty":
-			put = [["bed_straw", 0, 0], ["bed_wood", 3, 0], ["deco_plant", 1, 0]]
+			put = [["bed_straw", 0, 0], ["bed_wood", 5, 0], ["deco_plant", 1, 0]]
 		for p in put:
 			if p[0] != "":
 				inn_place(0, p[0], Vector2i(p[1], p[2]))
@@ -241,7 +240,7 @@ func _physics_process(_d: float) -> void:
 					var t2 := InputEventMouseButton.new()
 					t2.button_index = MOUSE_BUTTON_LEFT
 					t2.pressed = true
-					t2.position = panel.FRAME_IN + (c + Vector2(0.5, 0.5)) * panel.BCELL
+					t2.position = panel.FRAME_IN + (c + Vector2(0.5, 0.5)) * panel._icell()
 					panel._inn_input(t2)
 				panel.inn_key = "deco_table"
 				tap_at.call(Vector2(2, 0)) # its right half: lands on (1,0)
@@ -335,7 +334,7 @@ func _physics_process(_d: float) -> void:
 			for t in panel.tabs.get_tab_count():
 				if panel.tabs.get_tab_title(t) == want[0]:
 					panel.tabs.current_tab = t
-			if want[0] in ["여관", "대장간"]:
+			if want[0] in ["여관", "대장간", "메뉴판"]:
 				panel.tabs.current_tab = panel.tabs.get_tab_idx_from_control(panel.display_tab)
 				panel._show_page(want[0])
 			if OS.get_environment("CS_SLOT") != "": # this display board on 진열 (e.g. cold0, hot0)
@@ -345,8 +344,9 @@ func _physics_process(_d: float) -> void:
 			if want.size() > 2 and want[2] != "": # the same key picks the list item on 제작 / 창고
 				panel.craft_sel = want[2]
 				panel.order_sel = want[2]
-				if want[0] == "창고": # open the sub-tab that holds the key
-					panel.store_cat = "mat" if MATERIALS.has(want[2]) else "pub" if PRODUCTS[want[2]]["storage"] == "pub" else "shelf"
+				if want[0] in ["관리", "제작"] and (MATERIALS.has(want[2]) or PRODUCTS.has(want[2]) and not PRODUCTS[want[2]].get("craft", false)): # the 창고 group that holds the key
+					var sc: String = "mat" if MATERIALS.has(want[2]) else "pub" if PRODUCTS[want[2]]["storage"] == "pub" else "goods" # bought shelf goods: 제작 [상품]
+					panel._store_go("제작" if sc == "goods" else panel.STORE_HOST[sc], sc)
 		if step == 12 and _s_tabs[i].split(":").size() > 3 and panel.tabs.get_current_tab_control() is ScrollContainer:
 			panel.tabs.get_current_tab_control().scroll_vertical = int(_s_tabs[i].split(":")[3])
 		if step == 24 and OS.get_environment("CS_MEASURE") != "":

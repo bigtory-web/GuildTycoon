@@ -35,7 +35,7 @@ func _physics_process(_d: float) -> void:
 		if quest >= 0:
 			_qcheck(("의뢰" in t) == (quest >= 2), "의뢰 tab from quest 2")
 			_qcheck(("연구" in t) == (quest >= 5), "연구 tab from quest 5")
-			_qcheck(("요리" in t) == (quest >= 7), "요리 tab after 맥주 (quest 7)")
+
 			_qcheck(has_f2() == (quest >= 5), "2층 from E급 (quest 5)")
 			if QUEST_TAB[quest] != "":
 				_quest_go()
@@ -48,12 +48,9 @@ func _physics_process(_d: float) -> void:
 					place_block(slot_ids()[0], k, Vector2i(c % 4, c / 4))
 	match quest:
 		2:
-			if not job_offers.is_empty():
-				set_job_auto(job_offers[0]["id"], true)
-		3:
-			if not waiting_jobs().is_empty():
-				for s in 16:
-					if place_job(waiting_jobs()[0]["id"], s):
+			if not job_offers.is_empty() and not mercs.is_empty():
+				for m in mercs:
+					if assign_party(job_offers[0]["id"], m["id"]):
 						break
 		5:
 			buy("pub")

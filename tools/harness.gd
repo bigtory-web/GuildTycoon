@@ -154,27 +154,41 @@ func _bot() -> void:
 	var reserve := next_payment() * (1.0 if days_until_due() <= 3 else 0.0) + bounty_owed() # the whole wage kept back in its last three days
 	if _h_style == "saver":
 		reserve = next_payment() + 100.0 + bounty_owed()
-	# --- jobs ---
-	for o in job_offers.duplicate(): # hunts stay on the map: the bot turns [자동 게시] on for the winnable ones and places them
+	# --- jobs (party assignment) ---
+	var reqs := (job_offers + jobs).filter(func(q): return not is_trade(q) or trade_ready(q))
+	reqs.sort_custom(func(a, b):
+		var as_s: bool = region_grade(job_region(a)) >= GRADES.size() - 1
+		var bs_s: bool = region_grade(job_region(b)) >= GRADES.size() - 1
+		if as_s != bs_s:
+			return not as_s
+		return int(a["reward"]) > int(b["reward"]))
+	for o in reqs:
 		if _h_best_success(o) < _h_min_succ:
-			if o.get("auto", false):
-				set_job_auto(o["id"], false)
+			for mid in job_party(o):
+				unassign_party(o["id"], mid)
 			continue
 		var sup := ""
 		for s in POTION_TIERS:
-			if backroom[s] >= supply_count(o):
+			if have_unit(s) >= supply_count(o):
 				sup = s
-		if int(backroom.get(hazard_item(o), 0)) >= supply_count(o): # the region's elixir beats a plain potion
+		if hazard_item(o) != "" and have_unit(hazard_item(o)) >= supply_count(o):
 			sup = hazard_item(o)
-		if _h_style == "saver" and wallet < reserve and not o.get("auto", false): # no new bounties while the wage is not safe
+		if _h_style == "saver" and wallet < reserve and job_party(o).is_empty():
 			continue
 		edit_job(o["id"], bounty_presets(o["reward"])[H_BOUNTY.get(_h_style, 1)], sup, true, "stamina3")
-		set_job_auto(o["id"], true)
-		if not place_job(o["id"], free_board_slot(job_size(o))): # the board is full: a poster of a region already at S makes room
-			var old := jobs.filter(func(q): return q["state"] == "posted" and region_grade(job_region(q)) >= GRADES.size() - 1)
-			if region_grade(job_region(o)) < GRADES.size() - 1 and not old.is_empty():
-				cancel_job(old[0]["id"], false)
-				place_job(o["id"], free_board_slot(job_size(o)))
+		var cap := party_cap(o)
+		var cur := job_party(o)
+		if cur.size() < cap:
+			var cands := mercs.filter(func(m):
+				if m["rank"] < job_min_rank(o) or m["id"] in cur:
+					return false
+				var mj = merc_job(m["id"])
+				return mj == null or (region_grade(job_region(o)) < GRADES.size() - 1 and region_grade(job_region(mj)) >= GRADES.size() - 1))
+			cands.sort_custom(func(a, b): return merc_power(a) > merc_power(b))
+			for m in cands:
+				if job_party(o).size() >= cap:
+					break
+				assign_party(o["id"], m["id"])
 	# --- revive: a real player brings back the fallen before anything else (cheapest first) ---
 	if fallen.size() > 0 and mercs.size() < 3:
 		var best := -1
@@ -218,7 +232,7 @@ func _bot() -> void:
 			break
 	# --- dishes, crafting ---
 	if lv("workshop") > 0:
-		for k in craft_keys():
+		for k in craft_keys().filter(func(x): return made_on_sale(x)): # goods made as they sell (not furniture, not bought goods)
 			if unlocked(k):
 				var gear: bool = PRODUCTS[k].has("gear")
 				var wanted: bool = not gear or mercs.any(func(m): return gear_fits(k, m["rank"], part_tier(m, PRODUCTS[k].get("gear", ""))))
@@ -266,15 +280,18 @@ func _bot() -> void:
 
 
 func _h_place(id: String, k: String, g: Vector2i) -> bool:
-	for y in g.y:
-		for x in g.x:
-			if place_block(id, k, Vector2i(x, y)):
-				return true
-	return false
+	if slot_kind(id) == "forge": # fixed 마네킹 cells: try each
+		for y in g.y:
+			for x in g.x:
+				if place_block(id, k, Vector2i(x, y)):
+					return true
+		return false
+	var at := find_spot(displays[id]["blocks"], g, k) # one search, not place_block per cell (each re-checks slot_choices)
+	return not at.is_empty() and place_block(id, k, at[0], at[1])
 
 
 # Attic inn: 4 beds standing over the back two rows (top-down, 2026-12-11), 4 decorations in front; a better piece replaces a worse one, made when the smith is free.
-const H_INN_SPOTS := [[Vector2i(0, 0), true], [Vector2i(1, 0), true], [Vector2i(2, 0), true], [Vector2i(3, 0), true],
+const H_INN_SPOTS := [[Vector2i(0, 0), true], [Vector2i(1, 0), true], [Vector2i(2, 0), true], [Vector2i(5, 0), true],
 	[Vector2i(0, 2), false], [Vector2i(1, 2), false], [Vector2i(2, 2), false], [Vector2i(3, 2), false]]
 
 
