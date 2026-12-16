@@ -427,9 +427,9 @@ const DISHES := {
 const MEMBER_CAP := [3, 5, 8, 12, 16, 16] # guild members allowed per guild rank; extra applicants wait
 # a member's circumstances: 사정 기능은 없앰 (2026-12-12 사용자) — kept only as data, no effect, not shown
 const MERC_TRAITS := {
-	"debt": {"name": "빚이 있음", "desc": "현상금이 짜면 안 받음 · 성공하면 경험 +1"},
+	"debt": {"name": "빚이 있음", "desc": "성공하면 경험 +1"},
 	"timid": {"name": "겁이 많음", "desc": "성공률 50% 미만은 거절 · 실패해도 휴식 절반"},
-	"loyal": {"name": "길드에 은혜", "desc": "현상금이 짜도 잘 받아 줌 · 휴식 절반"},
+	"loyal": {"name": "길드에 은혜", "desc": "휴식 절반"},
 	"brag": {"name": "허세", "desc": "공격 +20% · 성공률 -10%"},
 	"shopper": {"name": "쇼핑광", "desc": "가게에서 물건을 2개 더 삼"},
 }
@@ -603,9 +603,10 @@ const MON_TRAIT := {
 const TRAIT_NEED := {"meadow": 20, "forest": 30, "mine": 45, "snow": 60, "dragon": 90} # what a party member's three 보석 have to add up to
 const TRAIT_LOSS := {"meadow": 0.06, "forest": 0.14, "mine": 0.18, "snow": 0.22, "dragon": 0.26} # 생존률 lost with none of it
 # A serious injury (critical) kills this often, by the potion sent along; 약제학 research makes potions save more.
-# bounty jobs: reward = power x count x REWARD_PER_POWER is the job's worth; the guild pays BOUNTY_RATE of it up front.
+# bounty jobs: reward = power x count x REWARD_PER_POWER is the job's worth, what its 명예 is counted from. A trip costs no gold
+# (2026-12-16 사용자: 현상금 없앰, 제작에 골드가 들어서).
 # 교역 (2026-12-12 사용자): each region's trading partners. A trade poster hangs on the hunt board like a hunt (자동 게시,
-# 현상금 on accept, rank by region, stamina potions), but nobody dies: the member takes the "give" goods out of the
+# rank by region, stamina potions), but nobody dies: the member takes the "give" goods out of the
 # warehouse and brings the "get" goods back. No 명예, no region progress, no loot.
 const TRADES := {
 	"tr_meadow_bed": {"name": "초원 마을", "region": "meadow", "give": {"herb": 8, "bread": 6}, "get": {"bed_straw": 1}},
@@ -630,7 +631,7 @@ static func mdef(key: String) -> Dictionary:
 	return TRADES[key] if TRADES.has(key) else MONSTERS[key]
 
 
-static func trade_worth(key: String) -> int: # what the goods sent are worth: the base for the trade's bounty
+static func trade_worth(key: String) -> int: # what the goods sent are worth: the base for the trade's 명예
 	var n := 0
 	for k in TRADES[key]["give"]:
 		n += int(PRODUCTS[k]["price"]) * int(TRADES[key]["give"][k])
@@ -809,10 +810,10 @@ const MERC_NAMES := ["레온", "미라", "카일", "세라", "도윤", "에린",
 # emergency quests: a sudden horde in a region, pinned "!!" on the map
 const LOOT_SPAN := [1.0, 1.25] # a hunt's loot rolls between these × its bundles
 const JOB_LEN := 3 # 의뢰 2~3분 (2026-12-12 사용자): about 3× the old trip, so one job counts as 3 (reward, loot, region, exp, audit)
-const REWARD_PER_POWER := 1.0 # the job's worth: bounties are a share of it
+const REWARD_PER_POWER := 1.0 # the job's worth: 명예 is a share of it
 const HONOR_RATE := 0.33 # 명예 from a job or exam: a third of its worth (2026-12-12 사용자: 보수적으로)
 const REGION_FEE := {"meadow": 0.3} # a region's job worth (so its bounties) × this; 명예 stays as before (2026-12-13 사용자: 초원 의뢰비 크게 낮춤)
-const BOUNTY_RATE := 0.375 # 현상금, one for all (2026-12-16 사용자: 적음·중간·많음 없앰), paid up front as a share of the reward
+const CRAFT_RATE := 0.2 # making anything costs this share of its price in gold, on top of its materials (2026-12-16 사용자)
 const REVIVE_COST := [50, 150, 350, 750, 1500, 2500, 2500] # 골드, by the member's joining rank: back at once (else free after REVIVE_WAIT)
 const REVIVE_WAIT := DAY_LENGTH # a fallen member comes back by itself a day later, so an idle guild never runs dry
 const FORGE_STEP := 3         # reinforcement levels (+n) each forge level allows per piece
@@ -1294,7 +1295,7 @@ func gem_can_make(gem: String) -> bool: # level 1 is cut from 원석, the next f
 	if not gem_ok(gem) or lv("workshop") == 0:
 		return false
 	var below := _gem_below(gem)
-	return int(materials["gem"]) >= GEM_CUT if below == "" else gem_free(below) >= GEM_CUT
+	return wallet >= gold_cost(gem) and (int(materials["gem"]) >= GEM_CUT if below == "" else gem_free(below) >= GEM_CUT)
 
 
 static func _gem_below(gem: String) -> String:
@@ -1310,6 +1311,7 @@ func gem_make(gem: String) -> bool:
 		materials["gem"] -= GEM_CUT
 	else:
 		gems[below] -= GEM_CUT
+	wallet -= craft_cost(gem)
 	gems[gem] = int(gems.get(gem, 0)) + 1
 	records["craft"] += 1
 	staff_act["staff_smith"] = STAFF_ACT
@@ -1577,7 +1579,7 @@ func _spend_one(k: String) -> void:
 				return
 	if made_on_sale(k) and makeable(k) > 0:
 		_make_one(k)
-	elif bought(k) and spare() >= buy_cost(k): # bought from the supplier the moment it is used
+	elif bought(k) and wallet >= buy_cost(k): # bought from the supplier the moment it is used
 		wallet -= buy_cost(k)
 
 
@@ -1594,30 +1596,57 @@ static func buy_cost(k: String) -> int:
 	return p if PRODUCTS[k]["storage"] == "pub" else maxi(1, p - maxi(1, int(round(p * 0.1))))
 
 
+# The gold making one takes: CRAFT_RATE of its price. 가구·행사 부품·보석 have no price: of what goes into them.
+static func craft_cost(k: String) -> int:
+	var worth := 0
+	if PRODUCTS.has(k):
+		worth = PRODUCTS[k]["price"]
+	elif gem_ok(k):
+		worth = int(MATERIALS["gem"]["price"] * pow(GEM_CUT, int(k.get_slice("_", 1))))
+	else:
+		var u: Dictionary = FEST_PARTS[k] if FEST_PARTS.has(k) else FURNITURE[k]
+		for m in u["mats"]:
+			worth += int(MATERIALS[m]["price"]) * int(u["mats"][m])
+		for b in u.get("base", {}):
+			worth += int(PRODUCTS[b]["price"]) * int(u["base"][b])
+	return maxi(1, int(round(worth * CRAFT_RATE)))
+
+
+# All the gold one costs the guild: a bought good's price, or the making plus the goods bought for it. What 제작 shows.
+static func gold_cost(k: String) -> int:
+	if bought(k):
+		return buy_cost(k)
+	var g := craft_cost(k)
+	var base: Dictionary = UPGRADED.get(k, FURNITURE.get(k, FEST_PARTS.get(k, {}))).get("base", {})
+	for b in base:
+		g += int(base[b]) * gold_cost(b)
+	return g
+
+
 # Every made good (상품·물약·장비·접시·인형) is made the moment it is used (2026-12-14 사용자): never ahead, no
 # warehouse stock, no craft time; it is there while its materials last. Furniture and poster parts are made at once by hand.
 static func made_on_sale(k: String) -> bool:
 	return PRODUCTS.has(k) and PRODUCTS[k].get("craft", false) and not PRODUCTS[k].has("gear")
 
 
-# The gold covers everything in `needs` that has to be bought, all together (have_unit only looks at one good at a time).
+# The gold covers everything in `needs` that has to be bought or made, all together (have_unit only looks at one good at a time).
 func _can_pay(needs: Dictionary, held := 0) -> bool:
 	var g := 0
 	for k in needs:
-		if bought(k):
-			g += maxi(0, int(needs[k]) - int(backroom.get(k, 0)) - int(stock.get(k, 0))) * buy_cost(k)
-	return g <= spare() - held
+		if PRODUCTS.has(k):
+			g += maxi(0, int(needs[k]) - int(backroom.get(k, 0)) - int(stock.get(k, 0))) * gold_cost(k)
+	return g <= wallet - held
 
 
 static func sale_mats(k: String) -> Dictionary:
 	return UPGRADED[k]["mats"] if UPGRADED.has(k) else RECIPES[k]
 
 
-# How many of a 상품 its materials (and, for an upgraded one, its base goods) make now.
+# How many of a 상품 its materials, the gold (and, for an upgraded one, its base goods) make now.
 func makeable(k: String) -> int:
 	if UPGRADED.has(k) and not k in learned_recipes:
 		return 0
-	var n := 1 << 30
+	var n := maxi(int(wallet / gold_cost(k)), 0) # shortcut: base goods already in stock count as bought too, only matters when nearly broke
 	var mats := sale_mats(k)
 	var left := _free_mats(k)
 	for m in mats:
@@ -1647,6 +1676,7 @@ func _make_one(k: String) -> void:
 	var mats := sale_mats(k)
 	for m in mats:
 		materials[m] -= int(mats[m])
+	wallet -= craft_cost(k)
 	if UPGRADED.has(k):
 		for b in UPGRADED[k]["base"]:
 			for i in int(UPGRADED[k]["base"][b]):
@@ -1742,7 +1772,7 @@ func _ready() -> void:
 	assert(route(Vector2(10, STAND_Y), Vector2(50, STAND_Y)) == [Vector2(50, STAND_Y)])
 	assert(is_equal_approx(job_progress("meadow", 0, region_job_size("meadow")), 100.0 / 3.0 * JOB_LEN * REGION_PACE["meadow"]))
 	assert(is_equal_approx(job_progress("dragon", 0, region_job_size("dragon")), 200.0 / 3.0 * JOB_LEN))
-	assert(party_cap({"monster": "slime"}) == 2 and party_cap({"monster": "boar"}) == 3 and party_cap({"monster": "slime_king"}) == 4 and party_cap({"monster": "tr_meadow_bed"}) == 1)
+
 	assert(is_equal_approx(party_difficulty({"monster": "slime", "count": 100}), 20.0))
 	assert(is_equal_approx(party_success([{"hp": 167, "atk": 10}, {"hp": 167, "atk": 10}], {"monster": "slime", "count": 100, "guard": true}), 2.0 / 3.0))
 	assert(party_success([{"hp": 167, "atk": 10}], {"monster": "slime", "count": 100, "guard": true}) < party_success([{"hp": 167, "atk": 10}, {"hp": 167, "atk": 10}], {"monster": "slime", "count": 100, "guard": true}))
@@ -1824,7 +1854,8 @@ func _ready() -> void:
 
 	assert(join_rank("slinger") == 0 and join_rank("ranger") == 2 and join_rank("nobody") == 0 and revive_cost({"sprite": "ranger"}) == REVIVE_COST[2])
 	assert(MEMBER_CAP.size() == REP_NEED.size())
-	assert(bounty_of({"reward": 800}) == 300)
+	assert(craft_cost("herb_pouch") == 4 and gold_cost("salve") == 4 and craft_cost("hit_1") == 6 and craft_cost("hit_3") == 54 and craft_cost("bed_straw") == 3)
+	assert(PRODUCTS.keys().filter(func(k): return made_on_sale(k)).all(func(k): return gold_cost(k) <= discounted(PRODUCTS[k]["price"], DISCOUNTS[-1]))) # never sold under cost
 	assert(GUILD_RANKS.size() == REP_NEED.size() and DAY_GOALS.size() == REP_NEED.size() and UPGRADE_REP.values().all(func(l): return l < REP_NEED.size()))
 	for k in UPGRADE_REP:
 		assert(upgrades.has(k))
@@ -2362,7 +2393,7 @@ func buy(key: String) -> void:
 
 func order(key: String) -> void:
 	var c: int = PRODUCTS[key]["box_cost"]
-	if game_over or not unlocked(key) or spare() < c:
+	if game_over or not unlocked(key) or wallet < c:
 		return
 	wallet -= c
 	backroom[key] += PRODUCTS[key]["box_qty"] # no delivery wait: the box lands by the porter, who shelves it
@@ -2700,9 +2731,6 @@ func in_season(key: String) -> bool:
 	return not MONSTERS.get(key, {}).has("season") or key in fest_targets()
 
 
-static func bounty_of(j: Dictionary) -> int:
-	return int(round(int(j["reward"]) * BOUNTY_RATE))
-
 
 # Seconds a job takes in the dungeon.
 # What a potion adds to 생존률 (약제학 is gone, 2026-12-12 사용자: better potions do that).
@@ -2738,12 +2766,7 @@ func find_request(id: int) -> Variant:
 	return j if j != null else _find(job_offers, id)
 
 
-# Party slot cap by request type (2026-12-15 사용자: 토벌별 길드원 직접 배치): trade 1, normal 2, mid 3, boss 4.
-static func party_cap(j: Dictionary) -> int:
-	if is_trade(j):
-		return 1
-	var m: Dictionary = mdef(j["monster"])
-	return 4 if m.get("deep", false) else 3 if m.get("mid", false) else 2
+const PARTY_MAX := 3 # members on one request, whatever it is (2026-12-16 사용자)
 
 
 # Alive member IDs currently assigned to a request's party.
@@ -2781,7 +2804,7 @@ func assign_party(job_id: int, merc_id: int) -> bool:
 	if game_over or j == null or m == null or m["rank"] < job_min_rank(j):
 		return false
 	var cur := job_party(j)
-	if merc_id in cur or cur.size() >= party_cap(j):
+	if merc_id in cur or cur.size() >= PARTY_MAX:
 		return false
 	if cur.is_empty(): # a new party waits for [출동] (or its first member would leave alone)
 		j["go"] = false
@@ -2880,22 +2903,18 @@ func _dispatch_party(o: Dictionary) -> void:
 		var old_c := int(o["count"])
 		o["reward"] = maxi(1, int(round(float(o["reward"]) * n / old_c)))
 		o["count"] = n
-	var bounty := bounty_of(o)
-	var wage := next_payment() if days_until_due() <= 2 else 0
-	if wallet - bounty_owed() - wage < bounty:
-		return
-	if is_trade(o) and not trade_ready(o, bounty + wage):
+	if is_trade(o) and not trade_ready(o, next_payment() if days_until_due() <= 2 else 0): # its goods never eat the 주급
 		return
 	for mid in p_ids: # into the hunt's set, if it was changed or worn out
 		_merc_buy_gear(merc_by_id(mid))
 	job_offers.erase(o)
 	var j: Dictionary = o.duplicate(true)
 	j.erase("new")
-	j.merge({"bounty": bounty, "state": "taken", "crew": p_ids.duplicate(), "party": p_ids.duplicate(),
+	j.merge({"state": "taken", "crew": p_ids.duplicate(), "party": p_ids.duplicate(),
 		"merc": p_ids[0], "sprite": merc_by_id(p_ids[0])["sprite"], "min_rank": job_min_rank(o),
 		"supply": "", "supply_n": 0, "stamina": "", "guard": false}, true)
 	var bx := BOARD.get_center().x
-	_pay_bounty(j, bx)
+	staff_act["staff_board"] = STAFF_ACT # the board keeper stamps it
 	if is_trade(j):
 		_send_trade_goods(j, bx) # before the potion: both may be made from the same materials
 	_resupply(j)
@@ -2948,7 +2967,7 @@ static func hazard_item(j: Dictionary) -> String:
 
 # Units of a product the guild can hand over: warehouse plus shelves.
 func have_unit(key: String) -> int:
-	var more := makeable(key) if made_on_sale(key) else mini(int(spare() / buy_cost(key)), 99) if bought(key) else 0 # made or bought as it goes
+	var more := makeable(key) if made_on_sale(key) else mini(int(wallet / buy_cost(key)), 99) if bought(key) else 0 # made or bought as it goes
 	return int(backroom.get(key, 0)) + int(stock.get(key, 0)) + more
 
 
@@ -3160,8 +3179,9 @@ static func party_power(ms: Array) -> float:
 	return total
 
 
-static func party_difficulty(j: Dictionary) -> float:
-	return job_difficulty(j) * party_cap(j)
+static func party_difficulty(j: Dictionary) -> float: # a 일반 monster is still sized for two: the third makes it easier
+	var m: Dictionary = mdef(j["monster"])
+	return job_difficulty(j) * (3 if m.get("deep", false) or m.get("mid", false) else 2)
 
 
 # The HAZARD key this hunt's monster brings ("" for a trade).
@@ -3252,30 +3272,6 @@ func job_honor(j: Dictionary) -> int:
 	var fee: float = 1.0 if TRADES.has(j["monster"]) else REGION_FEE.get(job_region(j), 1.0) # 명예 as if the bounty were not cut
 	return int(j["reward"] / fee * HONOR_RATE * (1.0 + RELIC_BONUS * relic_n("fee")))
 
-
-# Bounties of members out on jobs, owed when they come back.
-# Gold free to spend: the bounties of members out on jobs are already promised (so posters never drive the purse negative).
-func spare() -> float:
-	return wallet - bounty_owed()
-
-
-func bounty_owed() -> int: # jobs out from an old save, taken before the bounty was paid up front
-	var n := 0
-	for j in jobs:
-		if j["state"] == "taken" and not j.get("paid", false):
-			n += int(j["bounty"])
-	return n
-
-
-# The bounty is paid when a member takes the job, like a fee: kept even if they fail or die (2026-12-12 사용자).
-func _pay_bounty(j: Dictionary, x: float) -> void:
-	if j.get("paid", false):
-		return
-	j["paid"] = true
-	staff_act["staff_board"] = STAFF_ACT # the board keeper stamps it
-	wallet -= int(j["bounty"])
-	_add_extra("의뢰비", -int(j["bounty"]))
-	_pop("ui_gold", "-%d" % j["bounty"], Vector2(x, 490), 2.0)
 
 
 # Successes needed to reach the next rank.
@@ -3385,7 +3381,7 @@ func revive(i: int, free := false) -> bool:
 		return false
 	var c := revive_cost(fallen[i])
 	if not free:
-		if spare() < c:
+		if wallet < c:
 			return false
 		wallet -= c
 		_add_extra("부활", -c)
@@ -3407,7 +3403,7 @@ func revive(i: int, free := false) -> bool:
 	m.erase("back_to")
 	if q != null and r >= job_min_rank(q):
 		var ids := job_party(q)
-		if ids.size() < party_cap(q):
+		if ids.size() < PARTY_MAX:
 			ids.append(int(m["id"]))
 			q["party"] = ids
 	_celebrate(merc_label(m), "", "ui_member")
@@ -3534,6 +3530,7 @@ func _merc_buy_gear(m: Dictionary) -> void:
 	for st in _dress(m, job_set(q) if q != null and not is_trade(q) else -1, materials):
 		var price: int = int(st["price"])
 		wallet += price
+		wallet -= craft_cost(st["key"]) # out of what the member just paid
 		stats["sales"] += price
 		m["spent"] = int(m.get("spent", 0)) + price
 		records["craft"] = int(records.get("craft", 0)) + 1
@@ -3548,7 +3545,7 @@ const TODO := [
 	["사용자 고민 중", "여관 세트처럼 돈을 올려 주는 보너스, 침대·장식 소모품 여부"],
 	["확정, 아직 안 만듦", "다국어: 글자를 아이콘·숫자로 줄여 둔 상태, 번역은 시작 전"],
 	["밸런스", "목표 속도(초원 A급 7일, 숲 A급 14일)가 맞는지: 직접 플레이로 확인"],
-	["밸런스", "현상금 선불(37.5%)·첫 주급 50G 뒤 초반 돈이 빠듯한지"],
+	["밸런스", "제작 비용(판매가 20%)이 맞는지, 현상금을 없앤 뒤 골드가 너무 쌓이지 않는지"],
 	["밸런스", "지도 제작 연구를 없애 의뢰 시간이 30% 길어진 영향"],
 	["밸런스", "낮춘 생존률(초원 60 ~ 용 20%)에서 사망·부활(하루 또는 골드)이 맞는지"],
 	["밸런스", "주급이 적극 플레이에서는 부담이 거의 없음: 올릴지"],
@@ -3562,7 +3559,7 @@ const TODO := [
 	["확인 안 함", "제작 [상품]: 공방 있는 세이브에서 사 오는 상품 정보 칸"],
 	["확인 안 함", "요리사 NPC가 화덕 옆에서 요리할 때만 요리 동작인지"],
 	["확인 안 함", "거리 호버팁 n시간, 연구 중 n시간 글자"],
-	["확인 안 함", "의뢰 카드 현상금 호버팁"],
+
 	["확인 안 함", "여관 칸 누르기·고른 상태, 부활 실제 플레이"],
 
 	["확인 안 함", "캐릭터 0.72배가 2층 의자·계단·바텐더 자리와 맞는지"],
@@ -3726,7 +3723,7 @@ func _finish_party_job(j: Dictionary) -> void:
 		_pop("ui_star", "+%d" % thon, Vector2(bx, 505), 2.5)
 	else:
 		var hon := job_honor(j)
-		_pay_bounty(j, bx) # only legacy saves before upfront bounty still owe here
+
 		honor += hon
 		_add_progress(job_region(j), j)
 		today["jobs"] = int(today.get("jobs", 0)) + 1
@@ -4303,7 +4300,7 @@ func _auto_order(delta: float) -> void:
 	auto_order_t = 1.0
 	for k in PRODUCTS:
 		var s: Dictionary = order_settings[k]
-		if s["auto"] and not PRODUCTS[k].get("craft", false) and stock[k] + backroom[k] + on_the_way(k) == 0 				and spare() >= PRODUCTS[k]["box_cost"]:
+		if s["auto"] and not PRODUCTS[k].get("craft", false) and stock[k] + backroom[k] + on_the_way(k) == 0 				and wallet >= PRODUCTS[k]["box_cost"]:
 			order(k)
 
 
@@ -4344,7 +4341,7 @@ static func loot_split(pool: Dictionary, n: int) -> Dictionary:
 	return out
 
 
-# A hunt's haul is free: part of its reward, the bounty already paid for it (2026-12-14 사용자). Loot merchants are gone (12-14).
+# A hunt's haul is free: part of its reward (2026-12-14 사용자). Loot merchants are gone (12-14).
 func _offer_loot(c: Dictionary, n := 0, pool := {}, extra := "") -> void:
 	var r: Dictionary = REGIONS[c["region"]]
 	var bundle := loot_split(r["loot"] if pool.is_empty() else pool, n if n > 0 else randi_range(1, 3))
@@ -4581,6 +4578,7 @@ func craft_one(key: String) -> bool:
 		return false
 	var u: Dictionary = FEST_PARTS[key] if FEST_PARTS.has(key) else FURNITURE[key]
 	try_consume(materials, u["mats"])
+	wallet -= craft_cost(key)
 	for k in u.get("base", {}):
 		for i in int(u["base"][k]):
 			_spend_one(k)
@@ -4603,7 +4601,7 @@ func piece_makeable(key: String) -> bool:
 	var u: Dictionary = FEST_PARTS[key] if FEST_PARTS.has(key) else FURNITURE[key]
 	var base: Dictionary = u.get("base", {})
 	var left := _free_mats(key)
-	return base.keys().all(func(k): return have_unit(k) >= int(base[k])) and u["mats"].keys().all(func(m): return int(left.get(m, 0)) >= int(u["mats"][m]))
+	return wallet >= gold_cost(key) and base.keys().all(func(k): return have_unit(k) >= int(base[k])) and u["mats"].keys().all(func(m): return int(left.get(m, 0)) >= int(u["mats"][m]))
 
 
 # A piece can go on its board: one in the pile (taken off a board) or one made right then.
@@ -6325,7 +6323,7 @@ func load_game() -> void:
 				"atk": int(m.get("atk", 8)), "exp": int(m.get("exp", 0)),
 				"state": st if st in ["job", "rest"] else "idle", "rest_t": float(m.get("rest_t", 0.0)), "post": str(m.get("post", "")),
 				"trait": str(m["trait"]) if MERC_TRAITS.has(m.get("trait", "")) else MERC_TRAITS.keys().pick_random(),
-				"joined": int(m.get("joined", 1)), "wins": int(m.get("wins", 0)), "fails": int(m.get("fails", 0)), "refused": int(m.get("refused", 0)),
+				"joined": int(m.get("joined", 1)), "wins": int(m.get("wins", 0)), "fails": int(m.get("fails", 0)),
 				"kills": int(m.get("kills", 0)), "spent": int(m.get("spent", 0)), "auto_revive": bool(m.get("auto_revive", false)),
 				"gear_slots": gslots, "uses": mu, "plus": mp, "bag": _load_bag(m.get("bag")), "gems": _load_gems(m.get("gems")),
 				"revealed": true}) # no 낯선 용병 any more (2026-12-13 사용자: 처음부터 모습을 보여 줌)
@@ -6376,7 +6374,7 @@ func load_game() -> void:
 		_rank_stats(m)
 	_assign_roster()
 	var old_auto: Dictionary = data.get("auto_jobs", {}) # 길드 서기 days: those hunts start with [자동 게시] on
-	var extra_keys := ["urgent", "expire", "special", "supply", "supply_n", "supply_pref", "guard", "guard_pref", "stamina", "stamina_pref", "runs", "t0", "new", "paid", "party", "crew", "set", "go"]
+	var extra_keys := ["urgent", "expire", "special", "supply", "supply_n", "supply_pref", "guard", "guard_pref", "stamina", "stamina_pref", "runs", "t0", "new", "party", "crew", "set", "go"]
 	var best_set := 0 # hunts saved before sets were picked per hunt: the strongest one
 	var set_score := func(bp): return GEAR_PARTS.reduce(func(t, p): return t + gear_score(gear_stats(bp[p])), 0)
 	for i in forge_blueprints.size():
@@ -6394,7 +6392,7 @@ func load_game() -> void:
 		if j is Dictionary and (MONSTERS.has(j.get("monster")) or TRADES.has(j.get("monster"))) and j.get("state") in ["posted", "taken", "returning"] \
 				and not (j.get("urgent", false) and j.get("state") == "posted"):
 			var nj := {"id": int(j.get("id", 0)), "monster": j["monster"], "count": int(j.get("count", 1)),
-				"reward": int(j.get("reward", 0)), "bounty": int(j.get("bounty", 0)),
+				"reward": int(j.get("reward", 0)),
 				"state": "taken" if j["state"] == "returning" else j["state"],
 				"t": 0.0 if j["state"] == "returning" else float(j.get("t", 0.0)), "sprite": str(j.get("sprite", "")),
 				"merc": int(j.get("merc", -1)), "min_rank": job_min_rank(j), "party": []}
@@ -6418,7 +6416,7 @@ func load_game() -> void:
 		for mid in (q.get("party", []) if q.get("party", []) is Array else []):
 			var id := int(mid)
 			var mm = merc_by_id(id)
-			if mm != null and not seen_party.has(id) and mm["rank"] >= job_min_rank(q) and clean.size() < party_cap(q):
+			if mm != null and not seen_party.has(id) and mm["rank"] >= job_min_rank(q) and clean.size() < PARTY_MAX:
 				seen_party[id] = true
 				clean.append(id)
 		q["party"] = clean
@@ -6432,8 +6430,6 @@ func load_game() -> void:
 		var fee: float = 1.0 if data.has("fee_v") or TRADES.has(j["monster"]) else REGION_FEE.get(job_region(j), 1.0)
 		if fee < 1.0: # saved before 초원 got cheaper: same step, the new price
 			j["reward"] = maxi(1, int(round(int(j["reward"]) * fee)))
-			if j.has("bounty"):
-				j["bounty"] = int(round(int(j["bounty"]) * fee))
 	var saved_furn: Dictionary = data.get("furniture", {})
 	for k in FURNITURE.keys() + FEST_PARTS.keys():
 		if int(saved_furn.get(k, 0)) > 0:

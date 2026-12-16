@@ -254,6 +254,7 @@ func _order_tab() -> Control:
 	inv["tbody"] = tbody
 	inv["tfx"] = _chip(tbody, "star")
 	inv["tprog"] = _chip(tbody, "bounty", "진행도")
+	inv["price"].get_parent().get_child(0).texture = _ui("cost") # what I pay
 	var mbody := VBoxContainer.new() # a material's info
 	mbody.add_theme_constant_override("separation", 3)
 	inv["body"].add_child(mbody)
@@ -348,8 +349,8 @@ func _refresh_order() -> void:
 	p["shelf"].get_parent().get_child(0).texture = _ui("box" if pub else "shelf")
 	p["shelf"].get_parent().tooltip_text = "창고에 있는 수 (호프에서 바로 써요)" if pub else "가진 수 (매대+창고)"
 	_pane_head(p, _icon(k), S.PRODUCTS[k]["name"], "", not ok, S.RARITY_COLORS[S.product_rarity(k)])
-	p["price"].text = "%d" % S.buy_cost(k)
-	p["price"].get_parent().tooltip_text = "구매가: 하나에 (판매가는 진열 탭)"
+	p["price"].text = "%d" % S.gold_cost(k)
+	p["price"].get_parent().tooltip_text = "구매가"
 	p["price"].get_parent().visible = ok
 	p["shelf"].get_parent().visible = false # auto-order keeps the shelves: the count says little here
 	p["sold_day"].get_parent().visible = ok
@@ -430,6 +431,7 @@ func _craft_tab() -> Control:
 	box.add_child(craft_status)
 	var inv := _std_tab(box)
 	craft_pane = inv
+	inv["price"].get_parent().get_child(0).texture = _ui("cost") # what I pay
 	for gem in _gem_keys(): # [보석]: one card a kind and level
 		var gk: String = gem
 		craft_rows["gem:" + gk] = _card_button(inv["grid"], func(b): _draw_gem_craft_card(b, gk), func(): craft_sel = "gem:" + gk)
@@ -576,7 +578,7 @@ func _draw_craft_card(b: Button, k: String) -> void:
 	if furn:
 		var fu := _by_hand(k)
 		b.draw_string(get_theme_default_font(), Vector2(40, 16), fu["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
-		_draw_segs(b, Vector2(40, 33), [["gold", "+%d" % fu["appeal"], GOLD_COL] if S.FURNITURE.has(k) else ["up", _part_short(k), GOLD_COL]])
+		_draw_segs(b, Vector2(40, 33), [["gold", "+%d" % fu["appeal"], GOLD_COL] if S.FURNITURE.has(k) else ["up", _part_short(k), GOLD_COL], _cost_seg(k)], b.size.x - 4)
 		_draw_prio(b, int(main.craft_settings[k]["prio"]), true, false)
 		return
 	var nm: String = S.PRODUCTS[k]["name"]
@@ -584,25 +586,29 @@ func _draw_craft_card(b: Button, k: String) -> void:
 		var st: Dictionary = S.gear_stats(k)
 		b.draw_string(get_theme_default_font(), Vector2(40, 16), nm, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 58, 12, Color.WHITE)
 		b.draw_texture_rect(_hazard_tex(st["guard"]), Rect2(b.size.x - 16, 4, 12, 12), false)
-		_draw_segs(b, Vector2(40, 33), [["atk", "+%d" % st["atk"], Color(1.0, 0.72, 0.45)] if st["atk"] > 0 else ["hp", "+%d" % st["hp"], Color(0.6, 0.95, 0.6)], ["gold", "%d" % st["price"], GOLD_COL]])
+		_draw_segs(b, Vector2(40, 33), [["atk", "+%d" % st["atk"], Color(1.0, 0.72, 0.45)] if st["atk"] > 0 else ["hp", "+%d" % st["hp"], Color(0.6, 0.95, 0.6)], _cost_seg(k)], b.size.x - 4)
 		return
 	b.draw_string(get_theme_default_font(), Vector2(40, 16), nm, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
-	_draw_segs(b, Vector2(40, 33), [["gold", "%d" % main.base_price(k), GOLD_COL]]) # made as it is used: its price and priority
+	_draw_segs(b, Vector2(40, 33), [_cost_seg(k)]) # made as it is used: its cost and priority
 	_draw_prio(b, int(main.craft_settings[k]["prio"]), true, false) # a bought good too: no materials to share, same look
+
+
+func _cost_seg(k: String) -> Array: # 제작: what one costs me (the sale price is on 진열)
+	return ["cost", "%d" % S.gold_cost(k), GOLD_COL]
 
 
 func _draw_gem_craft_card(b: Button, gem: String) -> void:
 	_card_icon(b, _gem_tex(gem), _gem_edge(gem))
 	b.draw_string(get_theme_default_font(), Vector2(40, 16), S.gem_name(gem).replace(" 보석", ""), HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
 	var n: int = main.gems.get(gem, 0)
-	_draw_segs(b, Vector2(40, 33), [["box", "%d" % n, Color.WHITE if n > 0 else EMPTY_COL]])
+	_draw_segs(b, Vector2(40, 33), [["box", "%d" % n, Color.WHITE if n > 0 else EMPTY_COL], _cost_seg(gem)], b.size.x - 4)
 
 
 # The pane for a 보석: what it takes (원석, or three loose ones of the level below), what it does, [깎기] or [합치기].
 func _refresh_craft_gem(p: Dictionary, gem: String) -> void:
 	_pane_head(p, _gem_tex(gem), S.gem_name(gem), "", false, _gem_edge(gem))
 	p["where"].visible = false
-	p["price"].get_parent().visible = false
+	_craft_price(p, gem, true)
 	p["fx"].get_parent().get_parent().visible = true
 	var kind := gem.get_slice("_", 0)
 	var trait_key = S.TRAIT_GEM.find_key(kind)
@@ -625,6 +631,12 @@ func _refresh_craft_gem(p: Dictionary, gem: String) -> void:
 	var off: bool = not main.gem_can_make(gem)
 	if b.disabled != off:
 		b.disabled = off
+
+
+func _craft_price(p: Dictionary, k: String, known: bool) -> void: # the head's chip: what one costs me
+	p["price"].get_parent().visible = known
+	p["price"].text = "%dG" % S.gold_cost(k)
+	p["price"].get_parent().tooltip_text = "구매가" if _bought(k) else "제작 비용"
 
 
 func _bought(k: String) -> bool: # a 거래처 good: no recipe, bought as it sells
@@ -782,14 +794,13 @@ func _refresh_craft() -> void:
 	var known: bool = main.unlocked(k)
 	var premium: bool = S.UPGRADED.has(k)
 	_pane_head(p, _icon(k), S.PRODUCTS[k]["name"], "", not known, S.RARITY_COLORS[S.product_rarity(k)])
-	p["price"].get_parent().visible = known
-	p["price"].text = "%dG" % main.base_price(k)
+	_craft_price(p, k, known)
 	if _bought(k): # bought as it sells: what it costs, nothing to make
 		p["fx"].get_parent().get_parent().visible = false
 		p["needs_row"].visible = false
 		p["foot"].visible = known
-		p["where"].visible = true
-		p["where"].text = "거래처에서 하나에 %dG에 사 와요" % S.buy_cost(k) if known else "길드 %s급이 되거나 거래처를 넓히면 열려요" % S.GUILD_RANKS[S.PRODUCTS[k].get("tier", 0)]
+		p["where"].visible = not known
+		p["where"].text = "" if known else "길드 %s급이 되거나 거래처를 넓히면 열려요" % S.GUILD_RANKS[S.PRODUCTS[k].get("tier", 0)]
 		_prio_paint(p, int(main.craft_settings[k]["prio"]))
 		return
 	var fx := _potion_fx(k) if known else []
@@ -833,7 +844,7 @@ func _refresh_craft_furn(p: Dictionary, k: String) -> void:
 	var known: bool = _craft_known(k)
 	_pane_head(p, _furn_tex(k) if furn else _icon(k), fu["name"], "", not known, S.RARITY_COLORS[_craft_rarity(k)])
 	p["where"].visible = false
-	p["price"].get_parent().visible = false
+	_craft_price(p, k, known)
 	p["fx"].get_parent().get_parent().visible = known
 	p["fx"].get_parent().get_child(0).texture = _ui("gold" if furn else "up")
 	p["fx"].text = "숙박비 +%dG" % fu["appeal"] if furn else _part_fx(k)
@@ -1403,7 +1414,7 @@ func _build_party_picker() -> void:
 		return
 	var min_r: int = main.job_min_rank(req)
 	var cur_ids: Array = main.job_party(req)
-	var cap: int = S.party_cap(req)
+	var cap: int = S.PARTY_MAX
 	_pick_top("%s급+  %d/%d" % [S.MERC_RANKS[min_r], cur_ids.size(), cap])
 	var ms: Array = main.mercs.duplicate()
 	ms.sort_custom(func(a, b):
@@ -1449,7 +1460,7 @@ func _build_party_picker() -> void:
 					main.unassign_party(offer_sel, mid)
 				elif main.assign_party(offer_sel, mid):
 					var updated = main.find_request(offer_sel)
-					if updated == null or main.job_party(updated).size() >= S.party_cap(updated):
+					if updated == null or main.job_party(updated).size() >= S.PARTY_MAX:
 						map_pick = ""
 				refresh())
 		b.disabled = off
@@ -1507,7 +1518,7 @@ func _offer_rows(list: Array, _k: String) -> void:
 		st.custom_minimum_size = Vector2(MAP_BAR_W + MAP_GRADE_W + 8, 0)
 		st.alignment = BoxContainer.ALIGNMENT_END
 		var pcnt: int = main.job_party(o).size()
-		var pcap: int = S.party_cap(o)
+		var pcap: int = S.PARTY_MAX
 		if pcnt > 0:
 			st.add_child(_ignore(_pic(_ui("party"))))
 			var pl := Label.new()
@@ -2252,7 +2263,7 @@ func _receipt_box(r: Dictionary, title: String) -> Control:
 	var end := int(r["end_wallet"])
 	var sum := _text_grid(v, "정산")
 	_text_cell(sum, "수입 %d" % int(r.get("income", 0)), IN_COL)
-	_text_cell(sum, "지출 %d" % int(r.get("spend", 0)), OUT_COL, "발주·매입·고용·현상금·주급")
+	_text_cell(sum, "지출 %d" % int(r.get("spend", 0)), OUT_COL, "발주·제작·고용·주급")
 	_text_cell(sum, "명예 %d" % int(r.get("honor", 0)), GOLD_COL)
 	_text_cell(sum, "소지금 %d" % end, Color.WHITE, "시작 %d → %s %d" % [start, "마감" if r.has("closed") else "지금", end])
 	_text_cell(sum, "증감 %+d" % (end - start))
@@ -3903,7 +3914,7 @@ func _draw_price_tag(font: Font, top_mid: Vector2, text: String, sale: bool, max
 func _draw_stats(c: CanvasItem, at: Vector2, key: String, price_only := false) -> void: # price_only: 발주 (auto-order keeps the shelves)
 	var font := get_theme_default_font()
 	var blk_at: Array = main.block_of(key)
-	for seg in [["gold", "%d" % S.buy_cost(key) if price_only else "%d" % main.base_price(key), GOLD_COL]]: # price only: no count (12-15 사용자), sold out = the red ring
+	for seg in [["cost" if price_only else "gold", "%d" % S.gold_cost(key) if price_only else "%d" % main.base_price(key), GOLD_COL]]: # price only: no count (12-15 사용자), sold out = the red ring
 		var ic := _ui(seg[0])
 		if ic:
 			c.draw_texture(ic, at + Vector2(0, -10))
@@ -3928,6 +3939,7 @@ func _card_icon(b: Button, tex: Texture2D, edge: Color, known := true) -> void:
 			Color.WHITE if known else Color(0, 0, 0, 0.75))
 	if not known:
 		b.draw_string(get_theme_default_font(), Vector2(40, 26), "???", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.6, 0.6, 0.6))
+
 
 
 # icon + text pieces along a card's second line
@@ -4393,7 +4405,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	plbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	prow.add_child(plbl)
 	var p_ids: Array = main.job_party(o)
-	var cap: int = S.party_cap(o)
+	var cap: int = S.PARTY_MAX
 	var subs := []
 	for i in cap:
 		var scol := VBoxContainer.new()
@@ -4446,16 +4458,8 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var fill := Control.new() # info on top, the touch rows at the bottom
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(fill)
-	var lower := HBoxContainer.new() # one row: 현상금 at the left end, the potions at the right end
+	var lower := HBoxContainer.new() # one row: [출동] at the left end, the potions at the right end
 	lower.add_theme_constant_override("separation", 2)
-	var cost := HBoxContainer.new() # what one trip costs: shown, nothing to pick (2026-12-16 사용자)
-	cost.add_theme_constant_override("separation", 3)
-	cost.mouse_filter = Control.MOUSE_FILTER_PASS
-	cost.add_child(_pic(_ui("gold")))
-	var cnum := Label.new()
-	cnum.add_theme_font_size_override("font_size", 12)
-	cost.add_child(cnum)
-	lower.add_child(cost)
 	var go := Button.new() # the party waits for this, then repeats by itself
 	go.focus_mode = Control.FOCUS_NONE
 	go.custom_minimum_size = Vector2(52, 28)
@@ -4464,9 +4468,6 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		var now = main.find_request(id)
 		main.set_go(id, now != null and not now.get("go", false))
 		refresh())
-	var goair := Control.new()
-	goair.custom_minimum_size = Vector2(6, 0)
-	lower.add_child(goair)
 	lower.add_child(go)
 	var room := Control.new()
 	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4500,10 +4501,10 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 				_open_pick(kind))
 		pots.append({"cell": cell, "num": num, "first": first, "picks": offer_supply if kind == "red" else offer_stamina, "potion": kind == "red", "kind": kind})
-	potrow.size_flags_vertical = Control.SIZE_SHRINK_END # cells and the number line level with the 현상금 ones
+	potrow.size_flags_vertical = Control.SIZE_SHRINK_END
 	lower.add_child(potrow)
 	box.add_child(lower)
-	side = {"id": id, "o": o, "trait": trait_box, "guard": guard, "subs": subs, "sets": sets, "pwr": pwr, "honor": honor, "pots": pots, "n": S.supply_count(o), "cost": cost, "cnum": cnum, "go": go, "surv": surv, "span": span, "haul": haul, "give": give, "gets": gets}
+	side = {"id": id, "o": o, "trait": trait_box, "guard": guard, "subs": subs, "sets": sets, "pwr": pwr, "honor": honor, "pots": pots, "n": S.supply_count(o), "go": go, "surv": surv, "span": span, "haul": haul, "give": give, "gets": gets}
 
 
 const NONE_LEFT := Color(0.45, 0.45, 0.45, 0.45) # a potion cell with none in the warehouse
@@ -4602,14 +4603,10 @@ func _refresh_jobs() -> void:
 		var id: int = side["id"]
 		var live_o = main.find_request(id)
 		var o: Dictionary = live_o if live_o != null else side["o"]
-		var bounty: int = S.bounty_of(o)
-		side["cnum"].text = "-%d" % bounty
-		side["cnum"].add_theme_color_override("font_color", Color.WHITE if main.wallet >= bounty else Color(1.0, 0.45, 0.4)) # red: the party waits for gold
 		var going_on: bool = o.get("go", false)
 		side["go"].disabled = main.job_party(o).is_empty()
 		side["go"].text = "멈춤" if going_on and not side["go"].disabled else "출동"
 		side["go"].tooltip_text = "길드원을 먼저 넣어요" if side["go"].disabled else "돌아오면 쉬어요" if going_on else "떠나고, 돌아오면 알아서 반복해요"
-		side["cost"].tooltip_text = "현상금 %dG\n출동할 때마다 나가요" % bounty
 		var preview := o.duplicate() # as it would be with the picked potion and set
 		preview.erase("state") # the next trip's party, not the crew out now
 		var ms: Array = main.dressed_party(preview)
@@ -4618,7 +4615,7 @@ func _refresh_jobs() -> void:
 		if side["sets"] != null:
 			side["sets"].text = "세트 %d" % (main.job_set(o) + 1)
 		if S.is_trade(o):
-			side["pwr"].text = "%d/%d" % [ms.size(), S.party_cap(o)]
+			side["pwr"].text = "%d/%d" % [ms.size(), S.PARTY_MAX]
 			side["pwr"].add_theme_color_override("font_color", Color(0.6, 0.95, 0.6) if not ms.is_empty() else Color(0.7, 0.7, 0.7))
 		else:
 			var cur_p: int = int(round(S.party_power(ms)))
@@ -4792,7 +4789,6 @@ func _merc_tab() -> Control:
 	gbox.add_child(kit)
 	_part_line(mbody)
 	inv["wins"] = _chip(mbody, "ok") # one record a line, as the 요리 pane's sales
-	inv["refused"] = _chip(mbody, "emote_sad", "자신이 없거나 현상금이 마음에 안 들어 안 맡은 횟수")
 	inv["fails"] = _chip(mbody, "fail", "쓰러진 횟수 (부활해도 남아요)")
 	inv["spent"] = _chip(mbody, "gold")
 	inv["revive"] = _auto_toggle(mbody, "자동 부활", func(v): # on: a death is paid back at once (if the gold is there)
@@ -4975,7 +4971,7 @@ func _refresh_mercs() -> void:
 		act.visible = f.has("merc") # the time to the free 부활 is on the card (2026-12-15 사용자: 줄 없앰)
 		if f.has("merc"):
 			var c: int = S.revive_cost(f)
-			off = main.spare() < c
+			off = main.wallet < c
 			p["act_cost"].text = "%d" % c
 			p["act_cost"].add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if off else GOLD_COL)
 			act.tooltip_text = "골드가 모자라요" if off else ""
@@ -5030,7 +5026,6 @@ func _fill_merc(m: Dictionary, known: bool) -> void:
 		else:
 			cell["slot"].tooltip_text = "%s 칸 (비어 있음)\n3부위 세트 %d/3 · 체력 +%d · 공격 +%d" % [PART_NAMES[part], set_n, S.GEAR_SET_HP, S.GEAR_SET_ATK]
 	p["wins"].text = "의뢰 성공 %d" % m.get("wins", 0)
-	p["refused"].text = "의뢰 거절 %d" % m.get("refused", 0)
 	p["fails"].text = "의뢰 실패 %d" % m.get("fails", 0)
 	p["spent"].text = "쓴 돈 %dG" % m.get("spent", 0)
 

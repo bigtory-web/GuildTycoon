@@ -44,7 +44,7 @@ func _rules() -> void:
 	poster_remove(0, "ads", 1)
 	await get_tree().process_frame
 	_rc(_roffer("flower_sprite").is_empty(), "no ad, no hunt")
-	# a trade leaves only when the gold covers every good and the bounty together
+	# a trade leaves only when the gold covers every good together
 	for k in PRODUCTS:
 		backroom[k] = 0
 	for id in displays:
@@ -53,7 +53,7 @@ func _rules() -> void:
 	_recount()
 	var tj := {"id": 9001, "monster": "tr_meadow_bed", "count": 1, "reward": trade_worth("tr_meadow_bed"), "party": [mercs[0]["id"]]}
 	job_offers.append(tj)
-	var full := bounty_of(tj) + 8 * buy_cost("herb") + 6 * buy_cost("bread")
+	var full := 8 * buy_cost("herb") + 6 * buy_cost("bread")
 	wallet = full - 1.0
 	_dispatch_party(tj)
 	_rc(tj in job_offers and wallet == full - 1.0, "a trade it can't pay for stays")
@@ -64,6 +64,29 @@ func _rules() -> void:
 	mercs[0]["state"] = "idle"
 	wallet = 3.0
 	_rc(not dish_ready("pudding"), "a dish needs gold for all it buys")
+	wallet = 100000.0
+	# making costs gold: 20% of the price, goods it is made from bought too; a hunt costs none (2026-12-16)
+	for k in MATERIALS:
+		materials[k] = 50
+	wallet = craft_cost("jelly_candy") - 1.0
+	_rc(makeable("jelly_candy") == 0, "no gold, nothing made")
+	wallet = 10.0
+	_spend_one("jelly_candy")
+	_rc(wallet == 9.0 and materials["jelly"] == 48, "a 젤리 사탕 costs 1G and its jelly")
+	var rec: Array = learned_recipes.duplicate()
+	learned_recipes.append("salve")
+	wallet = 4.0
+	_rc(makeable("salve") == 1, "연고: 2G to make, 2G of 약초")
+	_spend_one("salve")
+	_rc(wallet == 0.0, "연고 costs 4G in all")
+	learned_recipes.assign(rec)
+	_rc(not gem_can_make("hit_1"), "보석 needs gold too")
+	var free_j := {"id": 9002, "monster": "slime", "count": 2, "reward": 100, "party": [mercs[0]["id"]]}
+	job_offers.append(free_j)
+	_dispatch_party(free_j)
+	_rc(not free_j in job_offers and wallet >= 0.0, "a hunt leaves with an empty purse")
+	jobs.clear()
+	mercs[0]["state"] = "idle"
 	wallet = 100000.0
 	# 강화 counts when comparing gear
 	var m: Dictionary = mercs[1]
@@ -90,8 +113,10 @@ func _rules() -> void:
 	_merc_dies_member(v, sl)
 	assign_party(sl["id"], mercs[3]["id"])
 	assign_party(sl["id"], mercs[4]["id"])
+	assign_party(sl["id"], mercs[6]["id"])
+	_rc(not assign_party(sl["id"], mercs[7]["id"]), "no fourth member")
 	revive(fallen.size() - 1, true)
-	_rc(job_party(sl).size() == party_cap(sl) and not v["id"] in job_party(sl), "a filled place stays filled")
+	_rc(job_party(sl).size() == PARTY_MAX and not v["id"] in job_party(sl), "a filled place stays filled")
 	# a party waits for [출동], then repeats; a new party waits again (2026-12-16)
 	var gj := {"id": 9050, "monster": "slime", "count": 4, "reward": 10, "party": []}
 	job_offers.append(gj)

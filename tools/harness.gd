@@ -150,9 +150,9 @@ func _h_best_success(j: Dictionary) -> float:
 
 func _bot() -> void:
 	quest_saw["mat"] = true # bots do not open panel tabs; avoid stalling at quest 8
-	var reserve := next_payment() * (1.0 if days_until_due() <= 3 else 0.0) + bounty_owed() # the whole wage kept back in its last three days
+	var reserve := next_payment() * (1.0 if days_until_due() <= 3 else 0.0) # the whole wage kept back in its last three days
 	if _h_style == "saver":
-		reserve = next_payment() + 100.0 + bounty_owed()
+		reserve = next_payment() + 100.0
 	# --- jobs (party assignment) ---
 	var reqs := (job_offers + jobs).filter(func(q): return not is_trade(q) or trade_ready(q))
 	reqs.sort_custom(func(a, b):
@@ -175,7 +175,7 @@ func _bot() -> void:
 		if _h_style == "saver" and wallet < reserve and job_party(o).is_empty():
 			continue
 		edit_job(o["id"], sup, true, "stamina3")
-		var cap := party_cap(o)
+		var cap := PARTY_MAX
 		var cur := job_party(o)
 		if cur.size() < cap:
 			var cands := mercs.filter(func(m):
