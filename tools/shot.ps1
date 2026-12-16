@@ -12,7 +12,7 @@ robocopy $src $dst /E /XD build keycounter .claude tools /XF keycounter.exe CLAU
 $main = [IO.File]::ReadAllText("$src\main.gd") + [IO.File]::ReadAllText("$src\tools\shot.gd")
 [IO.File]::WriteAllText("$dst\main.gd", $main, (New-Object Text.UTF8Encoding $false))
 if ($fresh) { & $godot --headless --path $dst --import 2>$null | Out-Null }
-Remove-Item "$env:APPDATA\Godot\app_userdata\CS Shot\save.json" -ErrorAction SilentlyContinue
+Remove-Item "$env:APPDATA\Godot\app_userdata\CS Shot\save*.json" -ErrorAction SilentlyContinue
 $env:CS_TABS = $Tabs; $env:CS_OUT = $scratch.Replace("\", "/"); $env:CS_HOUR = $Hour; $env:CS_START = $Start
 $p = Start-Process $godot -ArgumentList "--path", "`"$dst`"" -RedirectStandardOutput "$scratch\shot_out.txt" -RedirectStandardError "$scratch\shot_err.txt" -PassThru -WindowStyle Hidden
 if (-not $p.WaitForExit(60000)) { $p.Kill(); "TIMEOUT" }

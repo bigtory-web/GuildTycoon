@@ -23,16 +23,16 @@ var mat_pane := {}
 var craft_rows := {}      # product -> inventory slot
 var craft_cat := "potion" # 제작 sub-tab: a kind from _craft_kind
 # by kind (2026-12-14 사용자): the grade still shows as the cards' edge colour. 접시·인형 are made from the 요리 tab.
-const CRAFT_CATS := [["potion", "물약"], ["gear", "장비"], ["goods", "상품"], ["furn", "가구"], ["fest", "행사"]]
-const PART_NAMES := {"head": "머리", "body": "몸", "weapon": "무기"}
+const CRAFT_CATS := [["potion", "물약"], ["goods", "상품"], ["furn", "가구"], ["fest", "행사"]]
+const PART_NAMES := {"weapon": "무기", "head": "투구", "body": "갑옷"}
 const CELL_MARK := Color(0.85, 0.75, 0.55) # the little squares on a card: shelf cells it takes
 const ITEM_DESC := { # the hover / long-press tip of an item
 	"herb": "상처에 바르는 흔한 풀", "bread": "오래 가는 딱딱한 빵", "scroll": "위험할 때 길드로 돌아오는 주문", "torch": "어두운 길을 밝혀요",
 	"rope": "절벽과 갱도에서 필수", "antidote": "독을 풀어 줘요", "map": "던전의 길이 그려져 있어요", "tent": "먼 길에서 밤을 지내요",
 	"potion": "의뢰에 함께 보내요", "potion2": "의뢰에 함께 보내요", "potion3": "의뢰에 함께 보내요",
 	"stamina": "의뢰에 함께 보내요", "stamina2": "의뢰에 함께 보내요", "stamina3": "의뢰에 함께 보내요",
-	"elixir_meadow": "의뢰에 함께 보내요", "elixir_forest": "의뢰에 함께 보내요", "elixir_mine": "의뢰에 함께 보내요",
-	"elixir_snow": "의뢰에 함께 보내요", "elixir_dragon": "의뢰에 함께 보내요",
+	"elixir_meadow": "독 의뢰에 보내면 대비 +1칸", "elixir_forest": "출혈 의뢰에 보내면 대비 +1칸", "elixir_mine": "어둠 의뢰에 보내면 대비 +1칸",
+	"elixir_snow": "냉기 의뢰에 보내면 대비 +1칸", "elixir_dragon": "화염 의뢰에 보내면 대비 +1칸",
 	"herb_pouch": "약초를 담는 질긴 가죽 주머니", "jelly_jerky": "젤리를 발라 말린 고기", "jelly_polish": "장비를 반짝이게 닦아요",
 	"shroom_pie": "버섯과 고기를 넣은 파이", "jelly_balm": "얼지 않는 젤리 연고", "ice_necklace": "원석과 얼음으로 엮은 목걸이",
 	"scale_charm": "용 비늘에 약초를 꿴 부적", "frost_scale": "서리가 내려앉은 비늘 장식",
@@ -408,7 +408,7 @@ func _refresh_mat_info(k: String) -> void:
 func _mat_uses(m: String) -> Array:
 	var out := []
 	for k in S.RECIPES:
-		if S.RECIPES[k].has(m):
+		if S.RECIPES[k].has(m) and not S.PRODUCTS.get(k, {}).has("gear"):
 			out.append([k, S.PRODUCTS[k]["name"]])
 	for k in S.UPGRADED:
 		if S.UPGRADED[k]["mats"].has(m):
@@ -416,6 +416,8 @@ func _mat_uses(m: String) -> Array:
 	for k in S.DISHES:
 		if S.DISHES[k]["needs"].has(m):
 			out.append([k, S.DISHES[k]["name"]])
+	if S.FORGE_MATS.has(m):
+		out.append(["wpn_" + S.FORGE_MATS[m]["region"], "대장간 재료"])
 	if m == "ore":
 		out.append(["", "대장간 강화"])
 	return out
@@ -642,14 +644,31 @@ func _craft_needs(k: String) -> Dictionary:
 	else:
 		var u: Dictionary = _by_hand(k) if not _by_hand(k).is_empty() else S.UPGRADED[k]
 		for b in u.get("base", {}):
-			out[b] = [main.have_unit(b) if S.made_on_sale(k) else main.backroom.get(b, 0), u["base"][b], S.PRODUCTS[b]["name"] + " (보유)"]
+			out[b] = [main.have_unit(b), u["base"][b], S.PRODUCTS[b]["name"] + " (보유)"]
 		for m in u["mats"]:
 			out[m] = [main.materials.get(m, 0), u["mats"][m], S.MATERIALS[m]["name"]]
 	return out
 
 
+const HAZARD_ART := {"meadow": "poison", "forest": "bleed", "mine": "dark", "snow": "cold", "dragon": "fire"}
+
+
+func _hazard_tex(h: String) -> Texture2D:
+	return _ui("hazard_" + HAZARD_ART[h]) if HAZARD_ART.has(h) else null
+
+
+func _draw_guard(c: CanvasItem, at: Vector2, h: String, n: int) -> void: # the danger's icon, then 3 대비 칸 with n filled
+	c.draw_texture_rect(_hazard_tex(h), Rect2(at, Vector2(12, 12)), false)
+	for i in S.GUARD_MAX:
+		var p := at + Vector2(18 + i * 9, 6)
+		if i < n:
+			c.draw_circle(p, 3.5, Color(1.0, 0.85, 0.3))
+		else:
+			c.draw_arc(p, 3.0, 0.0, TAU, 16, Color(1.0, 0.92, 0.75, 0.5), 1.0)
+
+
 # A potion's one effect, the same everywhere: [icon, "생존률 +20%"] ([] = not a potion).
-# 체력 물약 = 생존률 added (약제학 included), 스테미너 = job time saved, 엘릭서 = 생존률 against its region's hazard.
+# 체력 물약 = 생존률 added (약제학 included), 스테미너 = job time saved, 엘릭서 = one 대비 칸 against its danger.
 func _potion_fx(k: String) -> Array:
 	if k in S.POTION_TIERS:
 		return [_ui("hp"), "생존률 +%d%%" % int(round(S.potion_survive(k) * 100))]
@@ -657,7 +676,7 @@ func _potion_fx(k: String) -> Array:
 		return [_ui("clock"), "의뢰 시간 -%d%%" % int(round(S.STAMINA[k] * 100))]
 	for r in S.HAZARD:
 		if S.HAZARD[r] == k:
-			return [_region_tex(r), "생존률 상승 (지역 위험 대비)"]
+			return [_hazard_tex(r), "%s 대비 +1칸" % S.HAZARD_NAMES[r]]
 	return []
 
 
@@ -1219,42 +1238,47 @@ func _build_party_picker() -> void:
 		if a_pri != b_pri:
 			return a_pri < b_pri
 		return S.merc_power(a) > S.merc_power(b))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	map_list.add_child(grid)
 	for m in ms:
-		var mid: int = m["id"]
+		var mm: Dictionary = m
+		var mid: int = mm["id"]
 		var in_this: bool = mid in cur_ids
-		var ok_rank: bool = m["rank"] >= min_r
+		var ok_rank: bool = mm["rank"] >= min_r
 		var other = main.merc_job(mid)
 		var other_title: String = "" if (other == null or other["id"] == offer_sel) else S.job_title(other)
-		var off: bool = in_this or not ok_rank or cur_ids.size() >= cap
-		var mh := _list_row(0, "job", in_this, func():
-			if main.assign_party(offer_sel, mid):
-				var updated = main.find_request(offer_sel)
-				if updated == null or main.job_party(updated).size() >= S.party_cap(updated):
-					map_pick_party = false
-				refresh(), off)
-		var face := _frame_cell(mh, _portrait(m["sprite"]), S.RARITY_COLORS[TIER_EDGE[clampi(int(m["rank"]), 0, TIER_EDGE.size() - 1)]], "", 22.0)
-		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_ignore(face)
-		var nm := Label.new()
-		nm.text = main.merc_label(m)
-		nm.clip_text = true
-		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mh.add_child(_ignore(nm))
-		mh.add_child(_ignore(_rank_badge(int(m["rank"]))))
-		var pwr := _chip(mh, "power", "전투력", 24)
-		pwr.text = "%d" % int(round(S.merc_power(m)))
-		pwr.get_parent().mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if other_title != "":
-			var tag := _dim("이동")
-			tag.add_theme_font_size_override("font_size", 10)
-			tag.add_theme_color_override("font_color", Color(1.0, 0.75, 0.35))
-			mh.add_child(_ignore(tag))
-		elif in_this:
-			mh.add_child(_ignore(_pic(_ui("ok"))))
-		var eff: Vector2i = S.merc_eff(m)
-		mh.get_parent().tooltip_text = "%s (%s급) · 전투력 %d · 체력 %d · 공격 %d%s" % [
-			main.merc_label(m), S.MERC_RANKS[m["rank"]], int(round(S.merc_power(m))), eff.x, eff.y,
-			"\n배치 중: %s (누르면 이동)" % other_title if other_title != "" else "\n%s급 이상 필요" % S.MERC_RANKS[min_r] if not ok_rank else ""]
+		var off: bool = not ok_rank or (not in_this and cur_ids.size() >= cap)
+		var segs: Array = [["power", "%d" % int(round(S.merc_power(mm))), GOLD_COL]]
+		if in_this:
+			segs.append(["ok", "배치", Color(0.6, 0.95, 0.6)])
+		elif other_title != "":
+			segs.append(["", "이동", Color(1.0, 0.75, 0.35)])
+		elif not ok_rank:
+			segs.append(["", "%s급+" % S.MERC_RANKS[min_r], Color(1.0, 0.5, 0.45)])
+		else:
+			var st := _merc_state(mm)
+			segs.append(["", st[0], st[1]])
+		var b := _card_button(grid, func(c):
+			_draw_person_card(c, _portrait(mm["sprite"]), mm["rank"], mm.get("revealed", true), main.merc_label(mm), segs, not ok_rank),
+			func():
+				if in_this:
+					main.unassign_party(offer_sel, mid)
+				elif main.assign_party(offer_sel, mid):
+					var updated = main.find_request(offer_sel)
+					if updated == null or main.job_party(updated).size() >= S.party_cap(updated):
+						map_pick_party = false
+				refresh())
+		b.disabled = off
+		b.set_pressed_no_signal(in_this)
+		b.modulate.a = 0.5 if off else 1.0
+		var eff: Vector2i = S.merc_eff(mm)
+		b.tooltip_text = "%s (%s급) · 전투력 %d · 체력 %d · 공격 %d%s" % [
+			main.merc_label(mm), S.MERC_RANKS[mm["rank"]], int(round(S.merc_power(mm))), eff.x, eff.y,
+			"\n누르면 배치 해제" if in_this else "\n배치 중: %s (누르면 이동)" % other_title if other_title != "" else "\n%s급 이상 필요" % S.MERC_RANKS[min_r] if not ok_rank else ""]
 
 
 const JOB_STATES := {"posted": "게시 중", "taken": "출동 중", "returning": "복귀"}
@@ -1299,6 +1323,12 @@ func _offer_rows(list: Array, _k: String) -> void:
 		cl.clip_text = true
 		cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		oh.add_child(_ignore(cl))
+		if not S.is_trade(o):
+			var hz := _pic(_hazard_tex(S.job_hazard(o)))
+			hz.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			hz.custom_minimum_size = Vector2(12, 12)
+			hz.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			oh.add_child(_ignore(hz))
 		var st := HBoxContainer.new()
 		st.custom_minimum_size = Vector2(MAP_BAR_W + MAP_GRADE_W + 8, 0)
 		st.alignment = BoxContainer.ALIGNMENT_END
@@ -1460,7 +1490,7 @@ func _upgrade_tab() -> Control:
 			main.start_research(lab_sel)
 		elif upg_cur == 2:
 			main.learn_fest(upg_fest)
-		else:
+		elif _upg_step() == int(_upg(selected_upgrade)["level"]) + 1: # main.buy takes the next level only
 			main.buy(selected_upgrade))
 	upgrade_pane = inv
 	inv["grid"].columns = 1
@@ -1472,6 +1502,10 @@ func _upgrade_tab() -> Control:
 			grid_scroll_top())
 		inv["bar"].add_child(gb)
 	return box
+
+
+func _upg_step() -> int: # the level the picked u:<key>:<n> row stands for
+	return int(upg_pick.get_slice(":", 2))
 
 
 func _upg_show(i: int) -> void: # a group, with its first entry that can be bought picked (else its first)
@@ -1729,26 +1763,32 @@ func _refresh_upgrades() -> void:
 
 	var u := _upg(selected_upgrade)
 	var pn := upgrade_pane
-	var maxed: bool = u["level"] >= u["max"]
+	var step := _upg_step()
+	var maxed: bool = u["level"] >= step # this row's level is bought
+	var later: bool = step > int(u["level"]) + 1
 	var p: String = UPGRADE_TREE[selected_upgrade]
 	var open: bool = _upg_open(selected_upgrade)
 	var rank: String = S.GUILD_RANKS[S.UPGRADE_REP.get(selected_upgrade, 0)]
 	_pane_head(pn, _upg_icon(selected_upgrade), u["label"], "Lv %d/%d" % [u["level"], u["max"]], false)
 	pn["desc"].text = u["desc"]
-	var c: int = u["cost"] if u.has("cost") else S.cost(u)
+	var at_step := u.duplicate()
+	at_step["level"] = step - 1
+	var c: int = u["cost"] if u.has("cost") else S.cost(at_step)
 	pn["price"].get_parent().visible = false # the price is on the buy button
 	pn["price"].text = "%dG" % c
 	var have: int = main.honor # every guild upgrade (displays' style too) is paid in 명예
 	var reg: String = S.UPGRADE_REGION.get(selected_upgrade, "")
 	var reg_lock: bool = reg != "" and not main.region_open(reg)
 	var reqs := [] # [[picture, hover name]] still missing: the region, the guild rank, the upgrade before it
+	if later:
+		reqs.append([_upg_icon(selected_upgrade), "%s %d 먼저" % [u["label"], step - 1]])
 	if not maxed and reg_lock:
 		reqs.append([_region_tex(reg), "%s 열림" % S.REGIONS[reg]["name"]])
-	elif not maxed and not open:
-		var fneed: int = main.upgrade_fac_need(selected_upgrade)
+	elif not maxed and (later or not open):
+		var fneed: int = int(S.UPGRADE_FAC[selected_upgrade][1][step - 1]) if S.UPGRADE_FAC.has(selected_upgrade) else -1
 		if fneed >= 0 and main.rep_level() < fneed:
 			reqs.append([_ui("rank_" + S.GUILD_RANKS[fneed]), "길드 %s급" % S.GUILD_RANKS[fneed]])
-		else:
+		elif not open and not later:
 			reqs.append([_ui("rank_" + rank), "길드 %s급" % rank])
 	if not maxed and not _upgrade_parent_ok(selected_upgrade):
 		reqs.append([_upg_icon(p), main.upgrades[p]["label"]])
@@ -2149,6 +2189,7 @@ func refresh() -> void:
 	_refresh_inn()
 	_refresh_fest_board()
 	_refresh_menu()
+	_refresh_forge()
 	_refresh_mercs()
 
 
@@ -2375,6 +2416,7 @@ var shelf_page: Control
 var inn_page: Control
 var fest_board: Control
 var menu_page: Control
+var forge_page: Control
 
 
 # One tab, placing boards switched over the left picture: 매대 · 메뉴판 · 여관 · 행사 · 대장간.
@@ -2385,7 +2427,8 @@ func _shelf_and_board() -> Control:
 	inn_page = _inn_tab()
 	fest_board = _fest_board_tab()
 	menu_page = _menu_tab()
-	for page in [shelf_page, inn_page, fest_board, menu_page]:
+	forge_page = _forge_tab()
+	for page in [shelf_page, inn_page, fest_board, menu_page, forge_page]:
 		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		wrap.add_child(page)
 	display_tab = wrap
@@ -2397,13 +2440,14 @@ func _shelf_and_board() -> Control:
 
 
 func _show_page(which: String) -> void:
-	shelf_page.visible = which == "진열" or which == "대장간" # the same screen, showing another board
+	shelf_page.visible = which == "진열"
 	if shelf_page.visible:
 		grid_area.set_meta("page", which)
 		grid_area.get_meta("upkeep").call()
 	inn_page.visible = which == "여관"
 	fest_board.visible = which == "행사"
 	menu_page.visible = which == "메뉴판"
+	forge_page.visible = which == "대장간"
 
 
 # "< 매대 >" over the left picture of 진열 / 메뉴판 / 여관 / 행사 / 대장간: one head for all, the arrows step through them.
@@ -2658,16 +2702,20 @@ func _slot_rect(c: Vector2i) -> Rect2:
 	return Rect2(FRAME_IN + Vector2(c) * BCELL, BCELL)
 
 
-func _icell() -> Vector2: # the 여관 room's cells fill the same inside as the 4×4 boards
-	return Vector2.ONE * BCELL.x * 4.0 / S.INN_GRID.x
+func _inn_slot(c: Vector2i) -> Rect2: # exact integer-pixel cells matching _draw_frame("room", INN_GRID)
+	return _grid_cell_rect(S.INN_GRID, c, false)
 
 
-func _inn_slot(c: Vector2i) -> Rect2:
-	return Rect2(FRAME_IN + Vector2(c) * _icell(), _icell())
+func _inn_cell_at(pos: Vector2) -> Vector2i:
+	for y in S.INN_GRID.y:
+		for x in S.INN_GRID.x:
+			if _inn_slot(Vector2i(x, y)).has_point(pos):
+				return Vector2i(x, y)
+	return Vector2i(-9, -9)
 
 
 func _inn_rect(b: Dictionary) -> Rect2:
-	return Rect2(_inn_slot(Vector2i(b["x"], b["y"])).position, Vector2(_furn_size(b["key"])) * _icell())
+	return Rect2(_inn_slot(Vector2i(b["x"], b["y"])).position, Vector2(_furn_size(b["key"])) * _inn_slot(Vector2i.ZERO).size)
 
 
 # Where a tap on this cell puts the piece down, (-9, -9) if it can't go there: any cell the piece would cover will do
@@ -2693,6 +2741,14 @@ func _draw_inn() -> void:
 	var coin := _ui("gold")
 	inn_area.draw_texture(coin, Vector2(fee_at.x - coin.get_width() - 3.0, 14.0 - coin.get_height() / 2.0).round())
 	var blocks: Array = main.inn_rooms[inn_room]["blocks"] # no spot lines (2026-12-14 사용자: pieces may reach across spots anyway)
+	var ghost_bed := _top_tex("bed_straw", _furn_tex("bed_straw"))
+	if ghost_bed: # show faint default bed outline on each empty corner bed spot
+		for ba in S.INN_BED_ANCHORS:
+			var occupied: bool = blocks.any(func(b): return Vector2i(b["x"], b["y"]) == ba and S.FURNITURE[b["key"]]["bed"])
+			if not occupied:
+				var br := _inn_rect({"key": "bed_straw", "x": ba.x, "y": ba.y})
+				var bsc := maxi(1, floori(minf(br.size.x / ghost_bed.get_width(), br.size.y / ghost_bed.get_height())))
+				inn_area.draw_texture_rect(ghost_bed, Rect2((br.get_center() - ghost_bed.get_size() * bsc / 2.0).round(), ghost_bed.get_size() * bsc), false, Color(0.55, 0.45, 0.35, 0.25))
 	for i in blocks.size():
 		var k: String = blocks[i]["key"]
 		match S.furn_spot(k):
@@ -2744,9 +2800,8 @@ func _draw_piece_box(c: Control, r: Rect2, edge: Color, picked: bool) -> void:
 func _inn_input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed):
 		return
-	var p: Vector2 = ((e.position - FRAME_IN) / _icell()).floor()
-	var cell := Vector2i(p)
-	if cell.x < 0 or cell.y < 0 or cell.x >= S.INN_GRID.x or cell.y >= S.INN_GRID.y:
+	var cell := _inn_cell_at(e.position)
+	if cell.x < 0:
 		return
 	var blocks: Array = main.inn_rooms[inn_room]["blocks"]
 	var at := -1
@@ -3147,6 +3202,442 @@ func _refresh_menu() -> void:
 	menu_area.queue_redraw()
 
 
+# ---------- 대장간 3×3 틀 조합판 (2026-12-15 사용자): 무기(3칸) · 투구(5칸) · 갑옷(6칸) ----------
+
+const FORGE_CELL := 48.0 # 16×16 pixel parts at exact 3× integer scale, 0px gap so adjacent parts join seamlessly
+const FORGE_GAP := 0.0
+const FORGE_PALETTES := { # [O outline, D dark, M mid, L light, H highlight, A accent]
+	"": [Color(0.32, 0.27, 0.22, 0.45), Color(0.22, 0.18, 0.14, 0.28), Color(0.27, 0.22, 0.18, 0.34), Color(0.33, 0.27, 0.22, 0.4), Color(0.4, 0.33, 0.26, 0.46), Color(0.35, 0.28, 0.22, 0.42)],
+	"wildherb": [Color(0.11, 0.22, 0.09), Color(0.22, 0.45, 0.17), Color(0.35, 0.68, 0.26), Color(0.56, 0.84, 0.38), Color(0.82, 0.96, 0.62), Color(0.58, 0.4, 0.2)],
+	"jelly": [Color(0.1, 0.28, 0.24), Color(0.2, 0.56, 0.44), Color(0.38, 0.82, 0.62), Color(0.62, 0.94, 0.78), Color(0.88, 1.0, 0.94), Color(0.95, 0.9, 0.42)],
+	"fur": [Color(0.28, 0.2, 0.14), Color(0.56, 0.44, 0.33), Color(0.78, 0.66, 0.52), Color(0.9, 0.82, 0.7), Color(0.98, 0.95, 0.88), Color(0.75, 0.52, 0.28)],
+	"pelt": [Color(0.2, 0.13, 0.09), Color(0.38, 0.26, 0.18), Color(0.54, 0.39, 0.28), Color(0.7, 0.54, 0.4), Color(0.84, 0.72, 0.58), Color(0.78, 0.78, 0.82)],
+	"silk": [Color(0.28, 0.26, 0.34), Color(0.58, 0.56, 0.66), Color(0.82, 0.8, 0.88), Color(0.92, 0.92, 0.97), Color(1.0, 1.0, 1.0), Color(0.74, 0.64, 0.92)],
+	"ore": [Color(0.16, 0.18, 0.24), Color(0.34, 0.38, 0.46), Color(0.54, 0.59, 0.68), Color(0.74, 0.79, 0.86), Color(0.92, 0.95, 1.0), Color(0.86, 0.68, 0.28)],
+	"bone": [Color(0.26, 0.22, 0.18), Color(0.58, 0.54, 0.46), Color(0.8, 0.77, 0.68), Color(0.92, 0.9, 0.82), Color(1.0, 0.99, 0.95), Color(0.52, 0.36, 0.22)],
+	"mushroom": [Color(0.22, 0.12, 0.28), Color(0.45, 0.26, 0.58), Color(0.66, 0.44, 0.8), Color(0.82, 0.64, 0.92), Color(0.95, 0.86, 1.0), Color(0.5, 0.95, 0.78)],
+	"gem": [Color(0.26, 0.08, 0.3), Color(0.55, 0.18, 0.65), Color(0.8, 0.32, 0.88), Color(0.94, 0.58, 0.98), Color(1.0, 0.88, 1.0), Color(0.98, 0.82, 0.3)],
+	"ice": [Color(0.14, 0.28, 0.4), Color(0.32, 0.6, 0.8), Color(0.56, 0.82, 0.96), Color(0.78, 0.94, 1.0), Color(0.96, 1.0, 1.0), Color(0.82, 0.88, 0.94)],
+	"frost_crystal": [Color(0.1, 0.18, 0.38), Color(0.2, 0.42, 0.76), Color(0.36, 0.68, 0.96), Color(0.62, 0.88, 1.0), Color(0.9, 0.98, 1.0), Color(0.92, 0.94, 0.98)],
+	"scale": [Color(0.26, 0.06, 0.06), Color(0.56, 0.12, 0.12), Color(0.82, 0.22, 0.18), Color(0.96, 0.42, 0.28), Color(1.0, 0.72, 0.45), Color(0.98, 0.8, 0.26)],
+	"sulfur": [Color(0.3, 0.18, 0.05), Color(0.68, 0.45, 0.1), Color(0.94, 0.74, 0.18), Color(1.0, 0.88, 0.38), Color(1.0, 0.97, 0.74), Color(0.95, 0.38, 0.14)],
+}
+const FORGE_PART_ART := {
+	"weapon": [
+		[ # 0: sword tip (16x16)
+			"................", ".......OO.......", "......OHLO......", ".....OHLLMO.....",
+			".....OHLMMO.....", "....OHLLMMDO....", "....OHLMMMDO....", "....OLLMHMDO....",
+			"...OHLLMMMDDO...", "...OHLMLMMDDO...", "...OLLMHLMMDO...", "...OHLLMMMDDO...",
+			"...OHLMLMMDDO...", "...OLLMHLMMDO...", "...OHLLMMMDDO...", "...OHLMLMMDDO...",
+		],
+		[ # 1: sword blade + fuller gem (16x16)
+			"...OHLMLMMDDO...", "...OLLMHLMMDO...", "...OHLLMMMDDO...", "...OHLMLMMDDO...",
+			"...OLLMHLMMDO...", "...OHLLMMMDDO...", "...OHLMAMMDDO...", "...OLLAHAAMDO...",
+			"...OHLMAMMDDO...", "...OHLMLMMDDO...", "...OLLMHLMMDO...", "...OHLLMMMDDO...",
+			"...OHLMLMMDDO...", "...OLLMHLMMDO...", "...OHLLMMMDDO...", "...OHLMLMMDDO...",
+		],
+		[ # 2: crossguard + grip + pommel (16x16)
+			"..OOHLMLMMDDOO..", ".OAAHLLLLMMAAAO.", "OAAHAAAAAAAAADAO", "OADAAAOAAOAAADAO",
+			".OOOO.OAMO.OOOO.", "......OAMO......", ".....OALMDO.....", ".....OADAMO.....",
+			".....OALMDO.....", ".....OADAMO.....", ".....OALMDO.....", ".....OADAMO.....",
+			"....OAAHHAAO....", "....OAMLLMDO....", ".....OOMMOO.....", "......OOOO......",
+		],
+	],
+	"head": [
+		[ # 0: helmet top-left (16x16)
+			"................", "................", "..........OOOOOO", ".......OOOHHHHLL",
+			".....OOHHLLLLLLL", "....OHHLLLLMMMMM", "...OHLLMMMMMMMMM", "..OHLLMMMMMMMMMM",
+			"..OLLMAMMMMMMMMM", "..OLLMMMMMMMMDDD", "..OLMMMMMMDDDDDD", "..OLMMAAAAAAAAAO",
+			"..OLMOAAAAAAAAAA", "..OLMO..OOOOOOOO", "..OLMDO.........", "..OOHLLMMDDO....",
+		],
+		[ # 1: helmet crown + noseguard (16x16)
+			"................", "......OOOO......", "OOOOOOHAAHOOOOOO", "LLLLLLHAAHLLMMMM",
+			"LLLLLMHAAHMMMMMM", "MMMMMMHAAHMMMMMM", "MMMMMMOAAOMMMMMM", "MMMMMMOAAOMMMMMM",
+			"MMMMMMOAAOMMMMDD", "DDDDDDOAAODDDDDD", "DDDDDDOAAODDDDDD", "OAAAAAAAAAAAAAAO",
+			"AAAAAAOAAOAAAAAA", "OOOOOOOMMOOOOOOO", "......OMMO......", "......OOOO......",
+		],
+		[ # 2: helmet top-right (16x16)
+			"................", "................", "OOOOOO..........", "MMMMMMOOO.......",
+			"MMMMMMMDDOO.....", "MMMMMMMMMDDO....", "MMMMMMMMMDDO....", "MMMMMMMMMDDO....",
+			"MMMMMMAMMDDO....", "DDDDMMMMMDDO....", "DDDDDDMMMDDO....", "OAAAAAAAAAMDDO..",
+			"AAAAAAAAAAOMDO..", "OOOOOOOO..OMDO..", ".........OMDDO..", "....OLLMDDDDOO..",
+		],
+		[ # 3: helmet left cheekguard (16x16)
+			"..OOHLLMMDDO....", "..OHLLMMMDDO....", "..OHLMMMMDDO....", "..OLLMAMMDDO....",
+			"..OLLMMMMDDO....", "..OLLMDDDDDO....", "...OLLMMMDDO....", "...OLLMMMDDO....",
+			"...OLLMDDDDDO...", "....OLMMMDDDO...", "....OLMAAAADO...", ".....OLMAAAOO...",
+			"......OOMMOO....", ".......OOOO.....", "................", "................",
+		],
+		[ # 4: helmet right cheekguard (16x16)
+			"....OLLMDDDDOO..", "....OMMMMDDDDO..", "....OMMMMDDDDO..", "....OMMAMDDDDO..",
+			"....OMMMMDDDDO..", "....ODDDDDMDDO..", "....OMMMMDDO....", "....OMMMMDDO....",
+			"...ODDDDDMDO....", "...ODDDMMDO.....", "...ODAAAAMDO....", "...OOAAAAMDO....",
+			"....OOMMOO......", ".....OOOO.......", "................", "................",
+		],
+	],
+	"body": [
+		[ # 0: left pauldron (16x16)
+			"................", "................", "................", ".....OOOOOO.....",
+			"...OOHHLLLLOO...", "..OHHLLLLMMMMO..", ".OHLLMMMMMMMMDO.", ".OHLMMMMMMAAADO.",
+			".OLLMMMMMMMMMDO.", ".OLLMMMMMMDDDDO.", ".OLMMMMMMMMDDDO.", ".OLMMAAAAAAAADO.",
+			".OLMMMMMMMMMDDO.", "..OLMMMMMMMMDDO.", "..OOHLLMMMMMDDO.", "..OHLLMMMMMMMDDM",
+		],
+		[ # 1: right pauldron (16x16)
+			"................", "................", "................", ".....OOOOOO.....",
+			"...OOMMMMMMOO...", "..OMMMMMMMMDDO..", ".OMMMMMMMMMDDDO.", ".ODAAAMMMMMMDDO.",
+			".OMMMMMMMMMMDDO.", ".ODDDDMMMMMMDDO.", ".ODDDMMMMMMMDDO.", ".ODAAAAAAAAMMDO.",
+			".ODDMMMMMMMMMDO.", ".ODDMMMMMMMMDO..", ".ODDMMMMMMMDOO..", "MMLLMMMMMMDDOO..",
+		],
+		[ # 2: left chestplate (16x16)
+			"..OHLLMMMMMMMDDM", "..OHLMMMMMMMMMMM", "..OLLMMMMMMMMMMM", "..OLLMAMMMMMMMMM",
+			"...OLLMMMMMMMMMM", "...OLMMMMMMMMMMM", "...OLMMMMMMMMMDD", "....OLMMMMMMMDDD",
+			"....OLMMMMMMDDDD", "....OLMAAAAADDDD", ".....OLMMMMMDDDD", ".....OOMMMMMDDDD",
+			".......OOMMMDDDD", "........OOMMAAAA", ".........OOOOOOO", "................",
+		],
+		[ # 3: center chestplate (16x16)
+			"MOOOO......OOOOM", "MMAAO......OAAMM", "MMMMOO....OOMMMM", "MMMMMMOOOOLLMMMM",
+			"MMMMHLLMMLLMMMMM", "MMMMHLMAAAMLMMMM", "MMMHLLAHHAALLMMM", "MMMMHLMAAAMLMMMM",
+			"MMMMMLLMMLLMMMMM", "MMMMMMMLLMMMMMMM", "MMMMMMMLLMMMMMMM", "DDDDDDDLLDDDDDDD",
+			"DDDDDDDDDDDDDDDD", "AAAAAAAAAAAAAAAA", "OOOOOOMMMMOOOOOO", "..OOHLMMMMMDDO..",
+		],
+		[ # 4: right chestplate (16x16)
+			"MMLLMMMMMMDDOO..", "MMMMMMMMMMMDOO..", "MMMMMMMMMMMDO...", "MMMMMMMMMAMDO...",
+			"MMMMMMMMMMDO....", "MMMMMMMMMMDO....", "DDMMMMMMMMDO....", "DDDMMMMMMMDO....",
+			"DDDDMMMMMMDO....", "DDDDAAAAAMDO....", "DDDDMMMMMDO.....", "DDDDMMMMMOO.....",
+			"DDDDMMMOO.......", "AAAAMMOO........", "OOOOOOO.........", "................",
+		],
+		[ # 5: waist belt + tassets (16x16)
+			"..OOHLMMMMMDDO..", "..OAAAAAAAAAADO.", "..OAAAHHHAAAADO.", "..OAAAHMHAAAADO.",
+			"..OAAAAAAAAAADO.", "..OOHLMOOMMDDO..", "..OHLLMOOMMDDO..", "..OHLMMOOMMDDO..",
+			"..OLLMMOOMMDDO..", "..OLLMMOOMMDDO..", "..OLLMDOOMMDDO..", "..OLMDDOOMDDDO..",
+			"..OAAAOO.OAAAO..", "...OOOO...OOOO..", "................", "................",
+		],
+	],
+}
+var forge_area: Control
+var forge_pane := {}
+var forge_set_btns: Array = []
+var forge_part_btns := {} # weapon/head/body -> Button
+var forge_cards := {}     # mat_key -> Button
+var forge_set := 0
+var forge_kind := "weapon"
+var forge_sel := -1       # selected mold cell index (0..mold.size()-1)
+var forge_pick_mat := ""  # material held in hand for tap-tap multi-cell placement
+
+
+func _forge_tab() -> Control:
+	var box := VBoxContainer.new()
+	box.name = "대장간"
+	forge_area = Control.new()
+	forge_area.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	forge_area.draw.connect(_draw_forge)
+	forge_area.gui_input.connect(_forge_input)
+	var inv := _std_tab(box, forge_area)
+	_left_switch(forge_area, "대장간")
+	forge_pane = inv
+	for i in 4: # 세트 1..4 (shown only when forge_blueprints.size() > 1)
+		var si: int = i
+		var sb := _sub_button("세트 %d" % (i + 1))
+		sb.visible = false
+		sb.pressed.connect(func():
+			forge_set = si
+			forge_sel = -1
+			refresh())
+		inv["bar"].add_child(sb)
+		forge_set_btns.append(sb)
+	var sep := ColorRect.new() # thin gold divider between 세트 and part tabs
+	sep.color = Color(0.85, 0.66, 0.34, 0.45)
+	sep.custom_minimum_size = Vector2(2, 18)
+	sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sep.visible = false
+	inv["bar"].add_child(sep)
+	forge_pane["sep"] = sep
+	for part in S.GEAR_PARTS:
+		var pk: String = part
+		var pb := _sub_button(PART_NAMES[pk])
+		pb.pressed.connect(func():
+			forge_kind = pk
+			forge_sel = -1
+			refresh())
+		inv["bar"].add_child(pb)
+		forge_part_btns[pk] = pb
+	var ordered: Array = S.FORGE_MATS.keys()
+	ordered.sort_custom(func(a, b): return int(S.FORGE_MATS[a]["tier"]) < int(S.FORGE_MATS[b]["tier"]))
+	for key in ordered:
+		var mk: String = key
+		forge_cards[mk] = _card_button(inv["grid"], func(b): _draw_forge_mat_card(b, mk), func():
+			forge_pick_mat = "" if forge_pick_mat == mk else mk
+			forge_sel = -1
+			refresh())
+	inv["trash"].tooltip_text = "재료 빼기"
+	inv["trash"].pressed.connect(func():
+		if forge_sel >= 0:
+			main.forge_clear_cell(forge_set, forge_kind, forge_sel)
+			forge_sel = -1
+			refresh())
+	return box
+
+
+func _forge_grid_org() -> Vector2:
+	return Vector2(36.0, 78.0 if forge_kind == "head" else 56.0) # centred inside 192×192 interior (head is 2 rows tall)
+
+
+func _forge_grid_rect(c: Vector2i) -> Rect2:
+	return Rect2(_forge_grid_org() + Vector2(c) * (FORGE_CELL + FORGE_GAP), Vector2(FORGE_CELL, FORGE_CELL))
+
+
+func _forge_part_tex(kind: String, idx: int, mk: String) -> Texture2D:
+	var ck := "fp:%s:%d:%s" % [kind, idx, mk]
+	if icons.has(ck):
+		return icons[ck]
+	var rows: Array = FORGE_PART_ART[kind][idx]
+	var pal: Array = FORGE_PALETTES.get(mk, FORGE_PALETTES[""])
+	var cmap := {"O": pal[0], "D": pal[1], "M": pal[2], "L": pal[3], "H": pal[4], "A": pal[5]}
+	var img := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+	for y in mini(rows.size(), 16):
+		var row: String = rows[y]
+		for x in mini(row.length(), 16):
+			var ch := row[x]
+			if cmap.has(ch):
+				img.set_pixel(x, y, cmap[ch])
+	var tex := ImageTexture.create_from_image(img)
+	icons[ck] = tex
+	return tex
+
+
+func _forge_hit(pos: Vector2) -> int:
+	var mold: Array = S.FORGE_MOLDS[forge_kind]
+	for i in mold.size():
+		if _forge_grid_rect(mold[i]).has_point(pos):
+			return i
+	return -1
+
+
+func _forge_input(e: InputEvent) -> void:
+	if not (e is InputEventMouseButton and e.pressed) or forge_set >= main.forge_blueprints.size():
+		return
+	var idx := _forge_hit(e.position)
+	if idx < 0:
+		return
+	var cells: Array = main.forge_blueprints[forge_set][forge_kind]
+	var cur := str(cells[idx])
+	if e.button_index == MOUSE_BUTTON_RIGHT:
+		if cur != "":
+			main.forge_clear_cell(forge_set, forge_kind, idx)
+			forge_sel = -1
+			refresh()
+		return
+	if e.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if forge_pick_mat != "" and main.forge_mat_open(forge_pick_mat):
+		main.forge_set_cell(forge_set, forge_kind, idx, forge_pick_mat)
+		forge_sel = idx
+	elif cur != "":
+		forge_sel = -1 if forge_sel == idx else idx
+	else:
+		forge_sel = -1
+	refresh()
+
+
+func _forge_stat_segs(st: Dictionary, kind: String) -> Array:
+	var segs: Array = []
+	if int(st["atk"]) > 0:
+		segs.append(["atk", "+%d" % int(st["atk"]), Color(1.0, 0.72, 0.45)])
+	if int(st["hp"]) > 0:
+		segs.append(["hp", "+%d" % int(st["hp"]), Color(0.6, 0.95, 0.6)])
+	if float(st["surv"]) > 0.0:
+		segs.append(["ok", "+%d%%" % int(round(float(st["surv"]) * 100.0)), Color(0.65, 0.95, 0.8)])
+	if float(st["time"]) > 0.0:
+		segs.append(["clock", "-%d%%" % int(round(float(st["time"]) * 100.0)), Color(0.75, 0.9, 1.0)])
+	if float(st["loot"]) > 0.0:
+		segs.append(["box", "+%d%%" % int(round(float(st["loot"]) * 100.0)), GOLD_COL])
+	if float(st["honor"]) > 0.0:
+		segs.append(["star", "+%d%%" % int(round(float(st["honor"]) * 100.0)), GOLD_COL])
+	if int(st["uses"]) > 0:
+		segs.append(["up", "+%d회" % int(st["uses"]), Color(0.85, 0.85, 0.9)])
+	return segs
+
+
+func _forge_stat_text(st: Dictionary, plus := 0, kind := "") -> String:
+	var bits: Array = []
+	var hp: int = int(st["hp"]) + (plus * S.FORGE_HP if kind != "weapon" and kind != "" else 0)
+	var atk: int = int(st["atk"]) + (plus * S.FORGE_ATK if kind == "weapon" else 0)
+	if atk > 0:
+		bits.append("공격 +%d" % atk)
+	if hp > 0:
+		bits.append("체력 +%d" % hp)
+	if float(st["surv"]) > 0.0:
+		bits.append("생존 +%d%%" % int(round(float(st["surv"]) * 100.0)))
+	if float(st["time"]) > 0.0:
+		bits.append("시간 -%d%%" % int(round(float(st["time"]) * 100.0)))
+	if float(st["loot"]) > 0.0:
+		bits.append("전리품 +%d%%" % int(round(float(st["loot"]) * 100.0)))
+	if float(st["honor"]) > 0.0:
+		bits.append("명예 +%d%%" % int(round(float(st["honor"]) * 100.0)))
+	if int(st["uses"]) > 0:
+		bits.append("내구 +%d회" % int(st["uses"]))
+	return " · ".join(bits)
+
+
+func _forge_mats_text(mats: Dictionary) -> String:
+	var bits: Array = []
+	for m in mats:
+		bits.append("%s %d/%d" % [S.MATERIALS[m]["name"], int(main.materials.get(m, 0)), int(mats[m])])
+	return "재료: " + " · ".join(bits)
+
+
+func _pct_str(v: float) -> String:
+	var x := snappedf(v * 100.0, 0.5)
+	return ("%d%%" % int(round(x))) if is_equal_approx(x, roundf(x)) else ("%.1f%%" % x)
+
+
+func _forge_mat_tip(mk: String) -> String:
+	if not S.FORGE_MATS.has(mk):
+		return ""
+	var md: Dictionary = S.FORGE_MATS[mk]
+	var reg: String = md["region"]
+	var util: Array = []
+	if float(md.get("surv", 0.0)) > 0.0: util.append("생존 +%s" % _pct_str(float(md["surv"])))
+	if float(md.get("time", 0.0)) > 0.0: util.append("시간 -%s" % _pct_str(float(md["time"])))
+	if float(md.get("loot", 0.0)) > 0.0: util.append("전리품 +%s" % _pct_str(float(md["loot"])))
+	if float(md.get("honor", 0.0)) > 0.0: util.append("명예 +%s" % _pct_str(float(md["honor"])))
+	if int(md.get("uses", 0)) > 0: util.append("내구 +%d회" % int(md["uses"]))
+	var lines: Array = [
+		"%s 재료 · 보유 %d개" % [S.REGIONS[reg]["name"], int(main.materials.get(mk, 0))],
+		"무기: 공격 +%d · 투구/갑옷: 체력 +%d" % [int(md["atk"]), int(md["hp"])],
+	]
+	if not util.is_empty():
+		lines.append("추가: " + " · ".join(util))
+	lines.append("절반 넘게 채우면 %s 대비 1칸" % S.HAZARD_NAMES[md["guard"]])
+	return "%s\n%s" % [S.MATERIALS[mk]["name"], "\n".join(lines)]
+
+
+func _forge_item_tip(kind: String, cells: Array) -> String:
+	var st: Dictionary = S.forge_item_stats(kind, cells)
+	if not st["ok"]:
+		return "%s 도안 (%d/%d)\n열린 칸에 전리품 재료를 모두 채우면 완성됩니다" % [PART_NAMES[kind], int(st["filled"]), int(st["need"])]
+	var lines: Array = [_forge_stat_text(st, 0, kind)]
+	if st["guard"] != "":
+		lines.append("§%s 대비 1칸" % S.HAZARD_NAMES[st["guard"]])
+	lines.append(_forge_mats_text(st["mats"]))
+	lines.append("판매가 %dG · 내구 %d회 · 착용 %s급+" % [int(st["price"]), S.SET_USES + int(st["uses"]), S.MERC_RANKS[clampi(int(st["tier"]) - 1, 0, S.MERC_RANKS.size() - 1)]])
+	return "%s\n%s" % [st["name"], "\n".join(lines)]
+
+
+func _draw_forge() -> void:
+	_draw_frame(forge_area, "forge", Vector2i.ZERO)
+	forge_area.draw_rect(Rect2(FRAME_IN, BCELL * 4), Color(0.16, 0.11, 0.08))
+	if forge_set >= main.forge_blueprints.size():
+		return
+	var font := get_theme_default_font()
+	var cells: Array = main.forge_blueprints[forge_set][forge_kind]
+	var mold: Array = S.FORGE_MOLDS[forge_kind]
+	var st: Dictionary = S.forge_item_stats(forge_kind, cells)
+	var can_make: bool = st["ok"] and main.forge_can_make(forge_kind, cells)
+	# Top header only (bottom stats/names removed: hover tip shows full details)
+	forge_area.draw_string(font, Vector2(18, 42), PART_NAMES[forge_kind], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.88, 0.55))
+	if st["ok"]:
+		var pt := "%d" % int(st["price"])
+		var pw := font.get_string_size(pt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var gic := _ui("gold")
+		if gic:
+			forge_area.draw_texture(gic, Vector2(196 - pw - 14, 32))
+		forge_area.draw_string(font, Vector2(196 - pw, 42), pt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GOLD_COL if can_make else Color(0.65, 0.58, 0.45))
+	else:
+		forge_area.draw_string(font, Vector2(52, 42), "%d/%d" % [int(st["filled"]), int(st["need"])], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.72, 0.65, 0.55))
+	# Seamless 16×16→48×48 pixel equipment parts (empty cells show faint part silhouette)
+	var need_counts := {}
+	for raw in cells:
+		var mkk := str(raw)
+		if mkk != "":
+			need_counts[mkk] = int(need_counts.get(mkk, 0)) + 1
+	for i in mold.size():
+		var r := _forge_grid_rect(mold[i])
+		var mk := str(cells[i])
+		var filled: bool = mk != "" and S.FORGE_MATS.has(mk)
+		var picked: bool = i == forge_sel
+		var holding: bool = forge_pick_mat != ""
+		var bg := Color(0, 0, 0, 0.22) if filled else Color(0, 0, 0, 0.3)
+		var edge: Color = Color(1.0, 0.85, 0.3) if picked \
+			else Color(1.0, 0.85, 0.3, 0.75) if (holding and not filled) \
+			else Color(1.0, 0.92, 0.75, 0.16) if filled \
+			else Color(1.0, 0.92, 0.75, 0.38)
+		forge_area.draw_style_box(_flat(bg, edge, 2 if picked else 1, 2), r)
+		var tex := _forge_part_tex(forge_kind, i, mk if filled else "")
+		var ok_m: bool = not filled or int(main.materials.get(mk, 0)) >= int(need_counts.get(mk, 1))
+		forge_area.draw_texture_rect(tex, r, false, Color(1, 1, 1, 1.0 if ok_m else 0.48))
+	var guards := {} # what this 세트 answers, over its three pieces
+	for part in S.GEAR_PARTS:
+		var g: String = S.forge_item_stats(part, main.forge_blueprints[forge_set][part])["guard"]
+		if g != "":
+			guards[g] = int(guards.get(g, 0)) + 1
+	var gx := 110.0 - (guards.size() * 48 - 8) / 2.0
+	for g in guards:
+		_draw_guard(forge_area, Vector2(gx, 200), g, guards[g])
+		gx += 48
+
+
+func _draw_forge_mat_card(b: Button, mk: String) -> void:
+	var md: Dictionary = S.FORGE_MATS[mk]
+	var edge: Color = S.RARITY_COLORS[clampi(int(md["tier"]) - 1, 0, 2)]
+	_card_icon(b, _icon(mk), edge)
+	b.set_meta("key", "") # show _forge_mat_tip instead of plain material desc
+	b.draw_string(get_theme_default_font(), Vector2(40, 16), str(S.MATERIALS[mk]["name"]), HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 58, 12, Color.WHITE)
+	b.draw_texture_rect(_hazard_tex(md["guard"]), Rect2(b.size.x - 16, 4, 12, 12), false)
+	var segs: Array = []
+	if forge_kind == "weapon":
+		segs.append(["atk", "+%d" % int(md["atk"]), Color(1.0, 0.72, 0.45)])
+	else:
+		segs.append(["hp", "+%d" % int(md["hp"]), Color(0.6, 0.95, 0.6)])
+	if float(md.get("time", 0.0)) > 0.0:
+		segs.append(["clock", "-" + _pct_str(float(md["time"])), Color(0.75, 0.9, 1.0)])
+	elif float(md.get("surv", 0.0)) > 0.0:
+		segs.append(["ok", "+" + _pct_str(float(md["surv"])), Color(0.65, 0.95, 0.8)])
+	elif float(md.get("loot", 0.0)) > 0.0:
+		segs.append(["box", "+" + _pct_str(float(md["loot"])), GOLD_COL])
+	elif float(md.get("honor", 0.0)) > 0.0:
+		segs.append(["star", "+" + _pct_str(float(md["honor"])), GOLD_COL])
+	elif int(md.get("uses", 0)) > 0:
+		segs.append(["up", "+%d" % int(md["uses"]), Color(0.85, 0.85, 0.9)])
+	var held: int = int(main.materials.get(mk, 0))
+	segs.append(["box", "%d" % held, Color.WHITE if held > 0 else EMPTY_COL])
+	_draw_segs(b, Vector2(40, 33), segs, b.size.x - 16)
+	if forge_set < main.forge_blueprints.size() and mk in main.forge_blueprints[forge_set][forge_kind] and _ui("ok"):
+		b.draw_texture(_ui("ok"), b.size - _ui("ok").get_size() - Vector2(4, 4))
+
+
+func _refresh_forge() -> void:
+	if main.lv("workshop") == 0:
+		if forge_page.visible:
+			_show_page("진열")
+		return
+	var n: int = main.forge_blueprints.size()
+	if n == 0:
+		return
+	forge_set = clampi(forge_set, 0, n - 1)
+	for i in forge_set_btns.size():
+		var sb: Button = forge_set_btns[i]
+		sb.visible = n > 1 and i < n
+		sb.set_pressed_no_signal(i == forge_set)
+	forge_pane["sep"].visible = n > 1
+	for pk in forge_part_btns:
+		forge_part_btns[pk].set_pressed_no_signal(pk == forge_kind)
+	if forge_pick_mat != "" and not main.forge_mat_open(forge_pick_mat):
+		forge_pick_mat = ""
+	for mk in forge_cards:
+		var b: Button = forge_cards[mk]
+		b.visible = main.forge_mat_open(mk)
+		b.modulate.a = 1.0 if int(main.materials.get(mk, 0)) > 0 else 0.55
+		b.set_pressed_no_signal(mk == forge_pick_mat)
+		b.set_meta("tip", _forge_mat_tip(mk))
+		b.queue_redraw()
+	var cells: Array = main.forge_blueprints[forge_set][forge_kind]
+	if forge_sel >= cells.size():
+		forge_sel = -1
+	forge_pane["trash"].visible = forge_sel >= 0 and str(cells[forge_sel]) != ""
+	forge_area.queue_redraw()
+
+
 # The picked block: picture, name, count, price, and its three buttons (same size, along the bottom).
 func _block_card(d: Dictionary) -> void:
 	var card: Control = d["info"]
@@ -3212,7 +3703,7 @@ func show_slot(id: String) -> void:
 	palette_key = ""
 	selected_block = -1
 	tabs.current_tab = tabs.get_tab_idx_from_control(display_tab)
-	_show_page("대장간" if S.slot_kind(id) == "forge" else "진열")
+	_show_page("진열")
 	refresh()
 
 
@@ -3258,15 +3749,14 @@ func _grid_input(e: InputEvent) -> void:
 		return
 	elif palette_key != "": # a good from the list: onto this cell, replacing what is there
 		var from: Array = main.block_of(palette_key) # already shown somewhere: that block moves here
-		var at := _snap(palette_key, cell)
-		var done: bool = main.place_replace(selected_slot, palette_key, at, from[0], from[1], hold_r) if not from.is_empty() \
-			else main.place_replace(selected_slot, palette_key, at, "", -1, hold_r)
+		var done: bool = main.place_replace(selected_slot, palette_key, cell, from[0], from[1], hold_r) if not from.is_empty() \
+			else main.place_replace(selected_slot, palette_key, cell, "", -1, hold_r)
 		if done:
 			palette_key = ""
 			selected_block = -1
 	elif selected_block >= 0 and block_armed and i != selected_block: # the picked block moves to the tapped cell (replacing)
 		var key: String = main.displays[selected_slot]["blocks"][selected_block]["key"]
-		if main.place_replace(selected_slot, key, _snap(key, cell), selected_slot, selected_block, hold_r) or i < 0:
+		if main.place_replace(selected_slot, key, cell, selected_slot, selected_block, hold_r) or i < 0:
 			selected_block = -1
 	elif i >= 0: # pick it
 		selected_block = i
@@ -3276,28 +3766,7 @@ func _grid_input(e: InputEvent) -> void:
 	refresh()
 
 
-# On the 대장간 board a part lands in its own place on the 마네킹 the tap is in (head, body, weapon).
-func _snap(key: String, cell: Vector2i) -> Vector2i:
-	if S.slot_kind(selected_slot) != "forge" or cell.x < 0 or cell.y < 0 or not S.PART_CELL.has(S.PRODUCTS[key].get("gear", "")):
-		return cell
-	return Vector2i(cell.x / 2 * 2, cell.y / 2 * 2) + S.PART_CELL[S.PRODUCTS[key]["gear"]]
-
-
-func _draw_mannequins() -> void: # four 2×2 stands, each with the faint shapes of head, body and weapon
-	var ink := Color(1.0, 0.92, 0.75, 0.16)
-	for m in 4:
-		var org := FRAME_IN + Vector2(m % 2, m / 2) * BCELL * 2.0
-		grid_area.draw_style_box(_flat(Color(0, 0, 0, 0.3), Color(1.0, 0.85, 0.5, 0.5), 1, 0), Rect2(org, BCELL * 2).grow(-0.5))
-		grid_area.draw_circle(org + BCELL * Vector2(0.5, 0.5), 8.0, ink)
-		var b := org + BCELL * Vector2(0.5, 1.5)
-		grid_area.draw_colored_polygon(PackedVector2Array([b + Vector2(-8, -12), b + Vector2(8, -12), b + Vector2(11, 12), b + Vector2(-11, 12)]), ink)
-		var w := org + BCELL * Vector2(1.5, 1.0)
-		grid_area.draw_rect(Rect2(w + Vector2(-2, -20), Vector2(4, 40)), ink)
-		grid_area.draw_rect(Rect2(w + Vector2(-7, -6), Vector2(14, 3)), ink)
-
-
 func _set_hover(key: String, cell: Vector2i) -> void:
-	cell = _snap(key, cell)
 	var g: Vector2i = S.GRID[S.slot_kind(selected_slot)] # replacing is allowed: only the edges can stop it
 	var cells: Array = S.block_cells({"key": key, "x": cell.x, "y": cell.y, "r": hold_r})
 	var inside: bool = cells.all(func(c): return c.x >= 0 and c.y >= 0 and c.x < g.x and c.y < g.y) and S.one_shelf(cells, g)
@@ -3319,10 +3788,8 @@ func _draw_grid() -> void:
 	var g: Vector2i = S.GRID[kind]
 	var font := get_theme_default_font()
 	var pic := Rect2(FRAME_IN, BCELL * 4)
-	var fk: String = kind if kind in ["forge", "cold", "hot"] and _ui("frame_" + kind) != null else "shelf"
+	var fk: String = kind if kind in ["cold", "hot"] and _ui("frame_" + kind) != null else "shelf"
 	_draw_frame(grid_area, fk, g)
-	if kind == "forge" and _ui("frame_forge") == null: # the picture already shows the 마네킹
-		_draw_mannequins()
 
 
 	var blocks: Array = main.displays[selected_slot]["blocks"]
@@ -3347,16 +3814,6 @@ func _draw_grid() -> void:
 		else:
 			grid_area.draw_rect(Rect2(mid.get_center() - Vector2(8, 8), Vector2(16, 16)), Color(col, a))
 
-	if kind == "forge":
-		_draw_zones(grid_area)
-	var holding: String = palette_key if palette_key != "" else (blocks[selected_block]["key"] if selected_block >= 0 and block_armed else "")
-	if kind == "forge" and holding != "": # dim what this part can't go on (its place on each 마네킹; a weapon takes two cells)
-		var pc: Vector2i = S.PART_CELL.get(S.PRODUCTS[holding].get("gear", ""), Vector2i(-1, -1))
-		for y in g.y:
-			for x in g.x:
-				var d := Vector2i(x % 2, y % 2) - pc
-				if not (d == Vector2i.ZERO or (d == Vector2i(0, 1) and S.PRODUCTS[holding]["shape"].size() == 2)):
-					grid_area.draw_rect(_cell_rect(Vector2i(x, y)).grow(-1), Color(0, 0, 0, 0.55))
 	if not hover.is_empty(): # ghost: green = fits, red = doesn't
 		var ghost: Array = S.block_cells({"key": hover["key"], "x": hover["cell"].x, "y": hover["cell"].y, "r": hold_r}) \
 			.filter(func(c): return c.x >= 0 and c.y >= 0 and c.x < g.x and c.y < g.y)
@@ -3602,11 +4059,7 @@ func _sub_button(text: String) -> Button:
 
 
 func _refresh_display() -> void:
-	var forge: bool = grid_area.get_meta("page", "진열") == "대장간"
-	if forge and main.lv("workshop") == 0: # a restart took the smith away
-		_show_page("진열")
-		forge = false
-	var ids: Array = main.slot_ids().filter(func(id): return (S.slot_kind(id) == "forge") == forge)
+	var ids: Array = main.slot_ids()
 	if not selected_slot in ids:
 		selected_slot = ids[0]
 		palette_key = ""
@@ -3647,7 +4100,7 @@ func _refresh_display() -> void:
 	if selected_block >= blocks.size():
 		selected_block = -1
 	block_card["trash"].visible = selected_block >= 0 # nothing picked on its own: the trash shows only for a tapped block
-	turn_btn.visible = S.slot_kind(selected_slot) != "forge" and (palette_key != "" or (selected_block >= 0 and block_armed))
+	turn_btn.visible = palette_key != "" or (selected_block >= 0 and block_armed)
 	block_card["card"].visible = selected_block >= 0
 	if selected_block >= 0:
 		var b: Dictionary = blocks[selected_block]
@@ -3827,6 +4280,18 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	cut.modulate = Color(1, 1, 1, 0.4)
 	stats.add_child(cut)
 	var surv: Label = _stat_cell(stats, "생존", "hp", "생존률: 배치된 파티의 전투력·체력·물약이 올려요")
+	var guard: Control = null # the danger and how much of it the party is ready for
+	if not trade:
+		guard = Control.new()
+		guard.custom_minimum_size = Vector2(42, 12)
+		guard.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		guard.mouse_filter = Control.MOUSE_FILTER_PASS
+		guard.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		guard.tooltip_text = "%s: 빈 칸마다 생존 -%d%%" % [S.HAZARD_NAMES[S.job_hazard(o)], int(round(S.GUARD_LOSS[region] * 100))]
+		guard.set_meta("n", 0)
+		var gd := guard
+		guard.draw.connect(func(): _draw_guard(gd, Vector2.ZERO, S.job_hazard(o), int(gd.get_meta("n"))))
+		stats.add_child(guard)
 	if trade: # nobody gets hurt on a trade (2026-12-14 사용자: show it anyway)
 		surv.text = "100%"
 		surv.add_theme_color_override("font_color", Color(0.6, 0.95, 0.6))
@@ -3884,6 +4349,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	prow.add_child(plbl)
 	var p_ids: Array = main.job_party(o)
 	var cap: int = S.party_cap(o)
+	var subs := []
 	for i in cap:
 		var scol := VBoxContainer.new()
 		scol.add_theme_constant_override("separation", 0)
@@ -3901,6 +4367,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 			var eff: Vector2i = S.merc_eff(m) if m != null else Vector2i.ZERO
 			sub.text = "%s·%d" % [S.MERC_RANKS[rk], int(round(S.merc_power(m)))] if m != null else ""
 			sub.add_theme_color_override("font_color", Color(0.95, 0.9, 0.8))
+			subs.append(sub)
 			slot_btn.tooltip_text = "%s (%s급 · 전투력 %d · 체력 %d · 공격 %d)\n누르면 배치 해제" % [main.merc_label(m), S.MERC_RANKS[rk], int(round(S.merc_power(m))), eff.x, eff.y] if m != null else ""
 			slot_btn.pressed.connect(func():
 				main.unassign_party(id, mid)
@@ -3918,6 +4385,33 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		scol.add_child(slot_btn)
 		scol.add_child(sub)
 		prow.add_child(scol)
+	var sets := {} # < 세트 n >: which 대장간 set this hunt leaves in
+	if not trade and main.forge_blueprints.size() > 1:
+		var sgap := Control.new()
+		sgap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prow.add_child(sgap)
+		var srow := HBoxContainer.new()
+		srow.add_theme_constant_override("separation", 2)
+		srow.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var sl := Label.new()
+		sl.custom_minimum_size = Vector2(34, 36)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sl.add_theme_font_size_override("font_size", 11)
+		var sarrows := []
+		for step in [-1, 1]:
+			var sb := _step_arrow(step)
+			sb.pressed.connect(func():
+				var j = main.find_request(id)
+				if j != null:
+					main.set_job_set(id, main.job_set(j) + step)
+					refresh())
+			sarrows.append([sb, step])
+		srow.add_child(sarrows[0][0])
+		srow.add_child(sl)
+		srow.add_child(sarrows[1][0])
+		prow.add_child(srow)
+		sets = {"label": sl, "arrows": sarrows}
 	box.add_child(prow)
 	var fill := Control.new() # info on top, the touch rows at the bottom
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3965,7 +4459,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	mid.modulate = Color(1, 1, 1, 0.4)
 	lower.add_child(mid)
 	var potrow := HBoxContainer.new() # [< 빨강 >] | [< 스테미너 >]: any number of tiers fits
-	var red: Array = S.POTION_TIERS.duplicate() # 체력 1·2·3, then this job's own region 엘릭서 only (2026-12-12 사용자)
+	var red: Array = S.POTION_TIERS.duplicate() # 체력 1·2·3, then the 엘릭서 for this hunt's danger only
 	if S.hazard_item(o) != "":
 		red.append(S.hazard_item(o))
 	potrow.add_theme_constant_override("separation", 3)
@@ -3983,23 +4477,13 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		var memo := "%d:%s" % [id, kind[3]]
 		var need: int = S.supply_count(o) if kind[2] else 1
 		var arrows := []
-		for step in [-1, 1]: # as the < > of the left switch, small; a sent potion changes with them
-			var ab := Button.new()
-			ab.focus_mode = Control.FOCUS_NONE
-			ab.text = "<" if step < 0 else ">"
-			ab.custom_minimum_size = Vector2(12, 36)
-			for st in ["normal", "hover", "pressed", "disabled"]: # the theme's look, without its side padding
-				var asb: StyleBox = get_theme_stylebox(st, "Button").duplicate()
-				asb.content_margin_left = 1
-				asb.content_margin_right = 1
-				ab.add_theme_stylebox_override(st, asb)
-			ab.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-			ab.add_theme_font_size_override("font_size", 11)
+		for step in [-1, 1]: # a sent potion changes with them
+			var ab := _step_arrow(step)
 			ab.pressed.connect(func():
 				var next: int = clampi(_pot_tier(memo, tiers, picks.get(id, "")) + step, 0, tiers.size() - 1)
 				var tk: String = tiers[next]
 				pot_tiers[memo] = next
-				picks[id] = tk if tk == "" or _tier_held(o, tk) >= need else "" # too few: shown faint, not sent
+				picks[id] = tk if tk == "" or main.have_unit(tk) >= need else "" # too few: shown faint, not sent
 				apply.call()
 				refresh())
 			arrows.append([ab, step])
@@ -4030,7 +4514,22 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	potrow.size_flags_vertical = Control.SIZE_SHRINK_END # cells and the number line level with the 현상금 ones
 	lower.add_child(potrow)
 	box.add_child(lower)
-	side = {"id": id, "o": o, "pwr": pwr, "honor": honor, "pots": pots, "n": S.supply_count(o), "cost": tiers_btn, "cnum": tiers_num, "surv": surv, "span": span, "haul": haul, "give": give, "gets": gets}
+	side = {"id": id, "o": o, "guard": guard, "subs": subs, "sets": sets, "pwr": pwr, "honor": honor, "pots": pots, "n": S.supply_count(o), "cost": tiers_btn, "cnum": tiers_num, "surv": surv, "span": span, "haul": haul, "give": give, "gets": gets}
+
+
+func _step_arrow(step: int) -> Button: # the card's small < >, as the left switch's
+	var ab := Button.new()
+	ab.focus_mode = Control.FOCUS_NONE
+	ab.text = "<" if step < 0 else ">"
+	ab.custom_minimum_size = Vector2(12, 36)
+	for st in ["normal", "hover", "pressed", "disabled"]: # the theme's look, without its side padding
+		var asb: StyleBox = get_theme_stylebox(st, "Button").duplicate()
+		asb.content_margin_left = 1
+		asb.content_margin_right = 1
+		ab.add_theme_stylebox_override(st, asb)
+	ab.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	ab.add_theme_font_size_override("font_size", 11)
+	return ab
 
 
 var pot_tiers := {} # "<hunt id>:<kind>" -> the step shown (0 = the empty cell); only a too-few one differs from what is sent
@@ -4047,13 +4546,6 @@ const NONE_LEFT := Color(0.45, 0.45, 0.45, 0.45) # a potion cell with none in th
 
 
 # A 36 px pick cell of the hunt card (현상금 coins, potions): a dark square, gold edge while picked.
-func _tier_held(o: Dictionary, sp: String) -> int: # in the warehouse, plus what a posted hunt already carries
-	var held: int = main.backroom.get(sp, 0)
-	if o.has("state"):
-		held += int(o.get("supply_n", 0)) if o.get("supply", "") == sp else 1 if o.get("stamina", "") == sp else 0
-	return held
-
-
 func _cell_style(b: Button, edge: Color) -> void:
 	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var cs := StyleBoxFlat.new()
@@ -4157,7 +4649,17 @@ func _refresh_jobs() -> void:
 			tier.tooltip_text = "현상금 %dG\n출동 시 골드가 차감됩니다." % sum
 			side["cnum"][t].text = "-%d" % sum
 			side["cnum"][t].add_theme_color_override("font_color", Color.WHITE) # gold paid out: white (2026-12-14 사용자)
-		var ms: Array = main.party_members(o)
+		var preview := o.duplicate() # as it would be with the picked bounty, potion and set
+		preview.erase("state") # the next trip's party, not the crew out now
+		var ms: Array = main.dressed_party(preview)
+		for si in mini(ms.size(), side["subs"].size()):
+			side["subs"][si].text = "%s·%d" % [S.MERC_RANKS[clampi(int(ms[si]["rank"]), 0, S.MERC_RANKS.size() - 1)], int(round(S.merc_power(ms[si])))]
+		if not side["sets"].is_empty():
+			var at_set: int = main.job_set(o)
+			side["sets"]["label"].text = "세트 %d" % (at_set + 1)
+			_switch_ends(side["sets"]["arrows"], at_set, main.forge_blueprints.size())
+			for ar in side["sets"]["arrows"]:
+				ar[0].modulate.a = 0.35 if ar[0].disabled else 1.0
 		if S.is_trade(o):
 			side["pwr"].text = "%d/%d" % [ms.size(), S.party_cap(o)]
 			side["pwr"].add_theme_color_override("font_color", Color(0.6, 0.95, 0.6) if not ms.is_empty() else Color(0.7, 0.7, 0.7))
@@ -4166,13 +4668,15 @@ func _refresh_jobs() -> void:
 			var need_p: int = int(round(S.party_difficulty(o)))
 			side["pwr"].text = "%d/%d" % [cur_p, need_p]
 			side["pwr"].add_theme_color_override("font_color", Color(0.6, 0.95, 0.6) if cur_p >= need_p else Color(1.0, 0.78, 0.35) if cur_p > 0 else Color(0.7, 0.7, 0.7))
-		var preview := o.duplicate() # as it would be with the picked bounty, potion and kit
+		var going: Array = main.supply_pick(o) # what really goes along, 자동 보급 included
 		preview["bounty"] = bounty
-		preview["stamina"] = offer_stamina.get(id, "")
+		preview["stamina"] = going[1]
 		for pt in side["pots"]: # one cell per kind, stepped with < >: the potion shown is the one sent; faint = too few
 			var tiers: Array = pt["tiers"]
 			var at_tier := _pot_tier(pt["memo"], tiers, pt["picks"].get(id, ""))
 			var tk: String = tiers[at_tier]
+			if tk == "" and main.lv("auto_supply") > 0: # an empty cell shows what 자동 보급 puts there
+				tk = going[0 if pt["potion"] else 1]
 			_switch_ends(pt["arrows"], at_tier, tiers.size())
 			for ar in pt["arrows"]: # unlike the left switch's head, an end arrow stays, faint like a disabled one
 				ar[0].modulate.a = 0.35 if ar[0].disabled else 1.0
@@ -4183,7 +4687,7 @@ func _refresh_jobs() -> void:
 			pic.self_modulate = Color.WHITE if tk != "" else Color(0.35, 0.3, 0.27)
 			pic.custom_minimum_size = tex.get_size() * maxi(1, floori(32.0 / maxf(tex.get_width(), tex.get_height()))) if tex else Vector2.ZERO # as _frame_cell
 			(cell.get_theme_stylebox("panel") as StyleBoxFlat).border_color = _item_edge(tk) if tk != "" else Color(0.55, 0.42, 0.28)
-			var held := _tier_held(o, tk) if tk != "" else 0
+			var held: int = main.have_unit(tk) if tk != "" else 0
 			pt["num"].text = str(held) if tk != "" else " "
 			cell.modulate = Color.WHITE if tk == "" else NONE_LEFT if held < (side["n"] if pt["potion"] else 1) else Color.WHITE
 			if tk == "":
@@ -4192,10 +4696,10 @@ func _refresh_jobs() -> void:
 			var effect := "소요 시간 -%d%%" % int(round(S.STAMINA[tk] * 100)) if not pt["potion"] else "생존률 +%d%%" % int(round(S.potion_survive(tk) * 100)) # the potion's own number, not the job's
 			var region = S.HAZARD.find_key(tk)
 			if region != null: # an 엘릭서: which danger it answers
-				effect += "\n%s %s 대비" % [S.REGIONS[region]["name"], S.HAZARD_NAMES[region]]
+				effect += "\n%s 대비 +1칸" % S.HAZARD_NAMES[region]
 			cell.tooltip_text = "%s\n%s" % [S.PRODUCTS[tk]["name"], effect]
-		side["span"].text = "%d시간" % S.game_hours(S.job_time(preview))
-		side["honor"].text = "%d" % main.job_honor(preview)
+		side["span"].text = "%d시간" % S.game_hours(S.job_time(preview, ms))
+		side["honor"].text = "%d" % main.job_honor(preview, ms)
 		if S.is_trade(o):
 			for k in side["give"]:
 				_set_need(side["give"][k], main.have_unit(k), int(S.TRADES[o["monster"]]["give"][k]))
@@ -4203,13 +4707,17 @@ func _refresh_jobs() -> void:
 			for k in side["gets"]:
 				side["gets"][k].text = "%d" % got[k]
 			return
-		var haul: Dictionary = main.loot_mat_range(preview)
+		var haul: Dictionary = main.loot_mat_range(preview, ms)
 		for m in side["haul"]:
 			var span: Vector2i = haul[m]
 			side["haul"][m].text = "%d" % span.x if span.x == span.y else "%d~%d" % [span.x, span.y]
 
-		preview["guard"] = offer_supply.get(id, "") == S.hazard_item(o)
-		var live: float = main.job_survival_avg(preview, offer_supply.get(id, ""))
+		preview["guard"] = going[0] != "" and going[0] == S.hazard_item(o)
+		var live: float = main.job_survival_avg(preview, going[0], ms)
+		var guard: Control = side["guard"]
+		guard.visible = main.lv("workshop") > 0 # before the 대장간 nothing is taken off
+		guard.set_meta("n", floori(S.party_guard(ms, preview) + 0.001) if not ms.is_empty() else 0)
+		guard.queue_redraw()
 		side["surv"].text = "%d%%" % int(round(live * 100))
 		side["surv"].add_theme_color_override("font_color", Color(0.6, 0.95, 0.6) if live >= 0.9 else Color(0.9, 0.9, 0.9) if live >= 0.75 else Color(1.0, 0.45, 0.4))
 
@@ -4219,12 +4727,18 @@ func _refresh_jobs() -> void:
 var merc_box: VBoxContainer
 var merc_seen := ""          # merc ids the list was built for
 var merc_rows := {}          # merc id -> inventory slot
-var fallen_sel := -1         # 추모 card picked
+var fallen_sel := ""         # 추모 card picked: _fallen_key of the person (an index would slide when someone else revives)
 var merc_dead := false       # the pick is a fallen member (they sit at the end of the 길드원 list; 부활 탭 없앰 12-15)
 var fallen_seen := -1
 var merc_sel := -1           # member shown on the right
 var merc_pane := {}          # the inventory split's parts
 const MERC_STATES := {"idle": "대기", "visit": "방문 중", "job": "의뢰 중"}
+
+
+func _fallen_key(f: Dictionary) -> String:
+	if f.has("merc"):
+		return "f%d" % int(f["merc"]["id"])
+	return "f?%s|%s|%s" % [f.get("name", ""), f.get("day", 0), f.get("monster", "")] # an old record without its member
 
 
 func _merc_tab() -> Control:
@@ -4352,9 +4866,14 @@ func _merc_tab() -> Control:
 	aw.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
 	act.add_child(ain)
 	act.pressed.connect(func():
-		if merc_dead and main.revive(fallen_sel):
-			merc_dead = false
-			fallen_seen = -1)
+		if not merc_dead:
+			return
+		for i in main.fallen.size(): # looked up now; already back = nobody is revived
+			if _fallen_key(main.fallen[i]) == fallen_sel:
+				if main.revive(i):
+					merc_dead = false
+					fallen_seen = -1
+				return)
 	inv["act"] = act
 	inv["act_cost"] = acost
 	return merc_box
@@ -4409,7 +4928,7 @@ func _refresh_mercs() -> void:
 	p["count"].text = "%d / %d" % [main.mercs.size(), main.member_cap()]
 	# rebuild the cards when the list changes: the members, then the fallen (faded, 부활 from their card)
 	var key: String = ",".join(main.mercs.map(func(m): return "%d:%d:%s:%s" % [m["id"], m["rank"], str(m.get("revealed", true)), str(m.get("auto_revive", false))])) \
-		+ "|" + str(main.fallen.size()) + "|" + str(fallen_seen)
+		+ "|" + ",".join(main.fallen.map(_fallen_key)) + "|" + str(fallen_seen)
 	if key != merc_seen:
 		merc_seen = key
 		fallen_seen = main.fallen.size()
@@ -4429,8 +4948,8 @@ func _refresh_mercs() -> void:
 				merc_dead = false)
 		for i in main.fallen.size():
 			var f: Dictionary = main.fallen[i]
-			var fi: int = i
-			merc_rows["f%d" % i] = _card_button(grid, func(b):
+			var fk := _fallen_key(f)
+			merc_rows[fk] = _card_button(grid, func(b):
 				_draw_person_card(b, _portrait(f["sprite"]), int(f["rank"]), f.get("revealed", true),
 					f["name"], [["", "%d일차" % int(f["day"]), Color(0.7, 0.7, 0.7)]], true)
 				if f.has("merc"): # time to the free 부활, where the state sits
@@ -4438,15 +4957,19 @@ func _refresh_mercs() -> void:
 					var x: float = b.size.x - 6 - get_theme_default_font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 					b.draw_texture(_ui("clock"), Vector2(x - 14, 23))
 					b.draw_string(get_theme_default_font(), Vector2(x, 33), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.85, 0.85, 0.85)), func():
-				fallen_sel = fi
+				fallen_sel = fk
 				merc_dead = true)
 	# the pick: kept if still there, else the first card
-	var sel: String = ("f%d" % fallen_sel) if merc_dead else ("m%d" % merc_sel)
+	var sel: String = fallen_sel if merc_dead else ("m%d" % merc_sel)
+	if merc_dead and not merc_rows.has(sel) and merc_rows.has("m" + sel.substr(1)): # revived while picked: stay on them
+		merc_sel = int(sel.substr(1))
+		merc_dead = false
+		sel = "m%d" % merc_sel
 	if not merc_rows.has(sel):
 		sel = merc_rows.keys()[0] if not merc_rows.is_empty() else ""
 		merc_dead = sel.begins_with("f")
 		if sel != "":
-			if merc_dead: fallen_sel = int(sel.substr(1))
+			if merc_dead: fallen_sel = sel
 			else: merc_sel = int(sel.substr(1))
 	for id in merc_rows:
 		merc_rows[id].set_pressed_no_signal(id == sel)
@@ -4470,7 +4993,7 @@ func _refresh_mercs() -> void:
 		p["revive"].visible = true
 		p["revive"].set_pressed_no_signal(m.get("auto_revive", false))
 	else:
-		var f: Dictionary = main.fallen[fallen_sel]
+		var f: Dictionary = main.fallen.filter(func(x): return _fallen_key(x) == sel)[0]
 		var known: bool = f.get("revealed", true)
 		if f.has("merc"):
 			_fill_merc(f["merc"], known)
@@ -4522,23 +5045,30 @@ func _fill_merc(m: Dictionary, known: bool) -> void:
 	p["xbar"].queue_redraw()
 	p["trust"].get_parent().visible = not known
 	p["trust"].text = "신뢰 %d/3" % mini(m.get("wins", 0), 3)
+	var set_n: int = S.GEAR_PARTS.filter(func(pt): return S.part_tier(m, pt) > 0).size()
 	for part in S.GEAR_PARTS:
 		var cell: Dictionary = p["gear"][part]
-		var t: int = S.part_tier(m, part)
-		var gk: String = S.part_key(part, t) if t > 0 else ""
-		var gt := _icon(gk) if gk != "" else null
+		var cells: Array = S.merc_gear_slots(m, part)
+		var st: Dictionary = S.forge_item_stats(part, cells)
+		var gt: Texture2D = _icon(str(st["icon"])) if st["ok"] else null
 		cell["pic"].texture = gt
-		cell["slot"].add_theme_stylebox_override("panel", _edge_box(_item_edge(gk)) if gk != "" else cell["empty"])
+		cell["slot"].add_theme_stylebox_override("panel", _edge_box(S.RARITY_COLORS[clampi(int(st["tier"]) - 1, 0, 2)]) if st["ok"] else cell["empty"])
 		if gt:
 			cell["pic"].custom_minimum_size = gt.get_size() * maxi(1, floori(30.0 / maxf(gt.get_width(), gt.get_height())))
-		var same := 0 # worn parts of this cell's region (an empty cell: of the region worn most)
-		for other in (S.GEAR_PARTS if t == 0 else [part]):
-			var region: int = S.part_tier(m, other)
-			if region > 0:
-				same = maxi(same, S.GEAR_PARTS.filter(func(x): return S.part_tier(m, x) == region).size())
-		cell["uses"].text = "%d/%d" % [S.part_uses(m, part), S.SET_USES] if t > 0 else ""
-		var plus: int = S.part_plus(m, part) # this piece's 대장간 reinforcement, beside its name
-		cell["slot"].tooltip_text = "%s\n%s%s" % [S.PRODUCTS[gk]["name"] + ("  +%d" % plus if plus > 0 else "") if gk != "" else "%s 칸 (비어 있음)" % PART_NAMES[part], _gear_stat(gk) + "\n" if gk != "" else "", _set_line(same)]
+		var max_u: int = S.SET_USES + int(st["uses"])
+		cell["uses"].text = "%d/%d" % [S.part_uses(m, part), max_u] if st["ok"] else ""
+		var plus: int = S.part_plus(m, part)
+		if st["ok"]:
+			var mbits: Array = []
+			for mk in st["mats"]:
+				mbits.append("%s×%d" % [S.MATERIALS[mk]["name"], int(st["mats"][mk])])
+			var lines: Array = ["조합: " + " · ".join(mbits), _forge_stat_text(st, plus, part)]
+			if st["guard"] != "":
+				lines.append("§%s 대비 1칸" % S.HAZARD_NAMES[st["guard"]])
+			lines.append("%s3부위 세트 %d/3 · 체력 +%d · 공격 +%d" % ["§" if set_n >= 3 else "", set_n, S.GEAR_SET_HP, S.GEAR_SET_ATK])
+			cell["slot"].tooltip_text = "%s%s\n%s" % [st["name"], "  +%d" % plus if plus > 0 else "", "\n".join(lines)]
+		else:
+			cell["slot"].tooltip_text = "%s 칸 (비어 있음)\n3부위 세트 %d/3 · 체력 +%d · 공격 +%d" % [PART_NAMES[part], set_n, S.GEAR_SET_HP, S.GEAR_SET_ATK]
 	p["wins"].text = "의뢰 성공 %d" % m.get("wins", 0)
 	p["refused"].text = "의뢰 거절 %d" % m.get("refused", 0)
 	p["fails"].text = "의뢰 실패 %d" % m.get("fails", 0)
@@ -5142,39 +5672,6 @@ func _tip_split(text: String) -> Array:
 	return ["", text] if text.length() > 16 else [text, ""] # a sentence with no name in it: plain small text
 
 
-# The set line of a piece's tip, green once all three parts are there.
-func _set_line(n: int) -> String:
-	return "%s세트 %d/3 · 체력 +%d · 공격 +%d" % ["§" if n >= 3 else "", n, S.GEAR_SET_HP, S.GEAR_SET_ATK]
-
-
-# What a piece adds: a weapon to the attack, a head or body part to the health.
-func _gear_stat(key: String) -> String:
-	var p: Dictionary = S.PRODUCTS[key]
-	var weapon: bool = p["gear"] == "weapon"
-	return "%s +%d" % ["공격" if weapon else "체력", int((S.WEAPON_ATK if weapon else S.PART_HP)[p["gear_tier"]])]
-
-
-# Parts of this piece's region together: on the 마네킹 under the pointer, else on the fullest 마네킹 that has it
-# (the 길드원 cells write their own count).
-func _set_count(c: Control, at: Vector2, key: String) -> int:
-	var tier: int = S.PRODUCTS[key]["gear_tier"]
-	var best := 0
-	for id in main.displays:
-		if S.slot_kind(id) != "forge":
-			continue
-		var blocks: Array = main.displays[id]["blocks"]
-		var on_board: bool = c == grid_area and id == selected_slot
-		for i in blocks.size():
-			if (i != _block_at(_cell_at(at - grid_area.global_position))) if on_board else (blocks[i]["key"] != key):
-				continue
-			var stand := Vector2i(blocks[i]["x"] / 2, blocks[i]["y"] / 2)
-			var n := blocks.filter(func(b): return Vector2i(b["x"] / 2, b["y"] / 2) == stand and int(S.PRODUCTS[b["key"]].get("gear_tier", 0)) == tier).size()
-			if on_board:
-				return n
-			best = maxi(best, n)
-	return best
-
-
 # The tip box for what is under at: a near-black card with a gold edge, the name in gold (its picture in a framed cell
 # when there is one), a thin line, then what it does in small grey.
 func _tip_open(at: Vector2, hover: bool) -> void:
@@ -5182,14 +5679,11 @@ func _tip_open(at: Vector2, hover: bool) -> void:
 	var under := _ctl_at(self, at)
 	var parts := _tip_split(_hold_text(under, at))
 	if tip_key != "": # every item: its name and what it is, framed in its rarity colour
-		var gear: bool = S.PRODUCTS.get(tip_key, {}).has("gear") # gear: its number and the set, no description
-		var lines: Array = [_gear_stat(tip_key) if gear else ITEM_DESC.get(tip_key, "")]
+		var lines: Array = [ITEM_DESC.get(tip_key, "")]
 		var fx := _potion_fx(tip_key)
 		if not fx.is_empty():
 			lines.append(fx[1])
-		if gear:
-			lines.append(_set_line(_set_count(under, at, tip_key)))
-		parts =[parts[0], "\n".join(lines.filter(func(x): return x != ""))]
+		parts = [parts[0], "\n".join(lines.filter(func(x): return x != ""))]
 	if parts[0] == "" and parts[1] == "":
 		return
 	hold_at = at
@@ -5272,16 +5766,30 @@ func _ctl_at(n: Control, at: Vector2) -> Control:
 
 
 func _hold_text(c: Control, at: Vector2) -> String:
+	if c == forge_area and forge_set < main.forge_blueprints.size():
+		var local_pos: Vector2 = at - forge_area.global_position
+		var cells: Array = main.forge_blueprints[forge_set][forge_kind]
+		var idx := _forge_hit(local_pos)
+		if idx >= 0:
+			var mk := str(cells[idx])
+			var st: Dictionary = S.forge_item_stats(forge_kind, cells)
+			if st["ok"]:
+				return _forge_item_tip(forge_kind, cells) + ("\n이 칸: %s" % S.MATERIALS[mk]["name"] if mk != "" else "")
+			if mk != "":
+				return _forge_mat_tip(mk)
+			return "%s 틀 칸\n오른쪽에서 재료를 골라 탭하면 배치됩니다" % PART_NAMES[forge_kind]
+		if Rect2(FRAME_IN, BCELL * 4).has_point(local_pos):
+			return _forge_item_tip(forge_kind, cells)
 	if c == grid_area and main.displays.has(selected_slot): # a good on the shelf
 		var i := _block_at(_cell_at(at - grid_area.global_position))
 		if i >= 0:
 			var b: Dictionary = main.displays[selected_slot]["blocks"][i]
 			return _tip_item(b["key"])
-	if c == inn_area: # a guest spot of the room: what the piece under the pointer adds, then the spot's night
-		var cell := Vector2i(((at - inn_area.global_position - FRAME_IN) / _icell()).floor())
-		if not Rect2i(Vector2i.ZERO, S.INN_GRID).has_point(cell) or main.inn_room_count() == 0:
+	if c == inn_area: # room furniture tip + whole-room nightly fee
+		var cell := _inn_cell_at(at - inn_area.global_position)
+		if cell.x < 0 or main.inn_room_count() == 0:
 			return ""
-		var line := "이 자리 숙박비 %dG" % main.room_spot_fee(inn_room, cell.x / (S.INN_GRID.x / 2) + cell.y / 2 * 2)
+		var line := "방 숙박비 %dG" % main.room_price(inn_room)
 		for b in main.inn_rooms[inn_room]["blocks"]:
 			if cell in S.furn_cells(b):
 				return "%s\n+%dG\n%s" % [S.FURNITURE[b["key"]]["name"], S.FURNITURE[b["key"]]["appeal"], line]

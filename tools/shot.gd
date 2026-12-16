@@ -51,8 +51,8 @@ func _physics_process(_d: float) -> void:
 		for i in 3:
 			_new_job_offer()
 		if job_offers.size() > 0:
-			set_job_auto(job_offers[0]["id"], true)
-			place_job(job_offers[0]["id"], free_board_slot(job_size(job_offers[0])))
+			for m in mercs.slice(0, 2): # a party on the first hunt: it leaves at once
+				assign_party(job_offers[0]["id"], m["id"])
 		if not panel.visible and _s_tabs[0] != "":
 			toggle_panel()
 	if _s_f == _s_start - 60 and OS.get_environment("CS_MENU") != "": # pub open, a few recipes on the 메뉴판 and this 데코 ("" = none)
@@ -81,24 +81,16 @@ func _physics_process(_d: float) -> void:
 		panel.offer_sel = ho["id"]
 		panel.map_offer_mode = true
 		panel.refresh()
-	if _s_f == _s_start - 4 and OS.get_environment("CS_TRADE") != "": # a meadow trade picked on the 의뢰 tab; "board" = one placed, one waiting
+	if _s_f == _s_start - 4 and OS.get_environment("CS_TRADE") != "": # a meadow trade picked on the 의뢰 tab
 		var tkeys := ["tr_meadow_bed", "tr_meadow_plant"]
 		for i in 2:
-			job_offers.append({"id": 960 + i, "monster": tkeys[i], "count": 1, "reward": trade_worth(tkeys[i]), "auto": true})
-		if OS.get_environment("CS_TRADE") == "board":
-			for slot in BOARD_PAGE:
-				if place_job(960, slot):
-					break
+			job_offers.append({"id": 960 + i, "monster": tkeys[i], "count": 1, "reward": trade_worth(tkeys[i])})
 		jobs_version += 1
 		panel.selected_region = "meadow"
 		panel.map_fold["meadow"] = true
-		panel.offer_sel = 961 if OS.get_environment("CS_TRADE") == "board" else 960
+		panel.offer_sel = 960
 		panel.map_offer_mode = true
 		panel.refresh()
-	if _s_f == _s_start - 4 and OS.get_environment("CS_WAIT") != "": # every other request has [자동 게시] on, none placed
-		for o in job_offers:
-			o["auto"] = true
-		jobs_version += 1
 	if _s_f == _s_start - 4 and OS.get_environment("CS_TROPHY") != "": # some trophies and a relic won, others part way
 		records = {"sold": 2400, "pub": 374, "dish": 12, "craft": 0, "inn": 25}
 		trophies = ["shop_1", "shop_2", "inn_1", "rank_1"]
@@ -116,17 +108,6 @@ func _physics_process(_d: float) -> void:
 		panel.refresh()
 	if _s_f == _s_start - 1 and OS.get_environment("CS_SEL").begins_with("relic:"):
 		panel.order_pane["grid"].get_parent().scroll_vertical = 9999
-	if _s_f == _s_start - 4 and OS.get_environment("CS_SIZES") != "": # one poster of each size on the board (1x1, 2x2, 2x3); "wait" = the big one in the list instead
-		jobs.clear()
-		var at := {"slime": 0, "golem": 3, "dragon": BOARD_COLS * 2}
-		if OS.get_environment("CS_SIZES") == "wait":
-			at.erase("dragon")
-			job_offers = [{"id": 950, "monster": "dragon", "count": 3, "reward": 100, "auto": true}]
-		var n := 900
-		for m in at:
-			jobs.append({"id": n, "monster": m, "count": 3, "reward": 100, "bounty": 20, "state": "posted", "t": 0.0, "sprite": "", "merc": -1, "min_rank": 0, "supply": "", "supply_n": 0, "slot": at[m], "urgent": m == "golem"})
-			n += 1
-		jobs_version += 1
 	if _s_f == _s_start - 4 and OS.get_environment("CS_PUB") != "": # no pub yet: its upgrade picked (it costs 0)
 		upgrades["pub"]["level"] = 0
 		upgrades["fridge"]["level"] = 0
@@ -167,17 +148,6 @@ func _physics_process(_d: float) -> void:
 	if _s_f == _s_start - 5 and OS.get_environment("CS_POT") != "": # every potion in the warehouse
 		for pk in POTION_TIERS + STAMINA_TIERS + HAZARD.values():
 			backroom[pk] = 5
-	if _s_f == _s_start - 5 and OS.get_environment("CS_BOARD") != "": # two boards; the first poster, as a 3×3 golem, on board 2
-		upgrades["board_size"]["level"] = 1
-		if jobs.size() > 0:
-			for extra in [[9001, "golem", BOARD_PAGE], [9002, "dragon", 1]]: # 2×1 on board 2, 2×2 beside the 1×1 on board 1
-				var ej: Dictionary = jobs[0].duplicate()
-				ej["id"] = extra[0]
-				ej["monster"] = extra[1]
-				ej["slot"] = extra[2]
-				jobs.append(ej)
-			jobs_version += 1
-		panel.board_page = int(OS.get_environment("CS_BOARD"))
 	if _s_f == _s_start - 1 and OS.get_environment("CS_SLEEP") != "" and not customers.is_empty(): # one guest asleep behind the inn door
 		customers[0]["state"] = "sleep"
 		customers[0]["bed"] = 0
@@ -276,14 +246,12 @@ func _physics_process(_d: float) -> void:
 	if _s_f == _s_start - 5 and OS.get_environment("CS_AUTO") != "": # two recipes on auto: the mark on their cards
 		craft_settings["potion"]["auto"] = true
 		craft_settings["potion2"]["auto"] = true
-	if _s_f == _s_start - 5 and OS.get_environment("CS_GEAR") != "": # sets on the 대장간 board, the first member wearing one
+	if _s_f == _s_start - 5 and OS.get_environment("CS_GEAR") != "": # blueprints on the 대장간 page, the first member wearing the set
 		unlocked_regions.assign(["meadow", "forest"])
-		for pl in [["head_meadow", 0, 0], ["body_meadow", 0, 1], ["wpn_meadow", 1, 0], ["head_forest", 2, 0], ["wpn_mine", 3, 2]]:
-			if OS.get_environment("CS_GEAR") == "2" and pl[0] == "wpn_meadow": # two of three on the first 마네킹
-				continue
-			place_block("forge0", pl[0], Vector2i(pl[1], pl[2]))
+		for part in ["head", "body", "weapon"]:
+			forge_blueprints[0][part] = forge_fill(part, "ore")
 		if not mercs.is_empty():
-			mercs[0]["gear"] = ({"head": 2, "body": 2, "weapon": 2} if OS.get_environment("CS_FULL") != "" else {"head": 2, "body": 1, "weapon": 3})
+			mercs[0]["gear_slots"] = {"head": forge_fill("head", "pelt"), "body": forge_fill("body", "pelt"), "weapon": forge_fill("weapon", "pelt")}
 			mercs[0]["uses"] = {"head": 7, "body": 10, "weapon": 2}
 			mercs[0]["plus"] = {"weapon": 2}
 			mercs[0]["revealed"] = true
@@ -331,10 +299,14 @@ func _physics_process(_d: float) -> void:
 		var step := (_s_f - _s_start) % 30
 		if step == 0 and _s_tabs[0] != "":
 			var want := _s_tabs[i].split(":")
+			var found := want[0] in ["여관", "대장간", "메뉴판", "행사"]
 			for t in panel.tabs.get_tab_count():
 				if panel.tabs.get_tab_title(t) == want[0]:
 					panel.tabs.current_tab = t
-			if want[0] in ["여관", "대장간", "메뉴판"]:
+					found = true
+			if not found: # or the shot shows another tab without a word
+				printerr("ERROR: no tab named ", want[0])
+			if want[0] in ["여관", "대장간", "메뉴판", "행사"]:
 				panel.tabs.current_tab = panel.tabs.get_tab_idx_from_control(panel.display_tab)
 				panel._show_page(want[0])
 			if OS.get_environment("CS_SLOT") != "": # this display board on 진열 (e.g. cold0, hot0)
@@ -349,12 +321,6 @@ func _physics_process(_d: float) -> void:
 					panel._store_go("제작" if sc == "goods" else panel.STORE_HOST[sc], sc)
 		if step == 12 and _s_tabs[i].split(":").size() > 3 and panel.tabs.get_current_tab_control() is ScrollContainer:
 			panel.tabs.get_current_tab_control().scroll_vertical = int(_s_tabs[i].split(":")[3])
-		if step == 24 and OS.get_environment("CS_MEASURE") != "":
-			var cur: Control = panel.tabs.get_current_tab_control()
-			var lf: Control = panel.grid_area if cur.name == "진열" else panel.board_area if cur.name == "게시" else null
-			if lf:
-				var col: Control = lf.get_parent()
-				print("MEASURE ", cur.name, " pic=", lf.get_global_rect(), " column=", col.get_global_rect(), " panel=", panel.get_global_rect(), " ", col.get_class(), " col_min=", col.custom_minimum_size, " pic_min=", lf.custom_minimum_size)
 		if step == 12 and OS.get_environment("CS_TREE") != "": # the bottom of the 연구 list
 			panel.upgrade_pane["grid"].get_parent().scroll_vertical = int(OS.get_environment("CS_TREE")) if OS.get_environment("CS_TREE").length() > 1 else 9999
 		if step == 12 and OS.get_environment("CS_TREE") != "": # and of the 제작 list

@@ -116,6 +116,8 @@ const START_TIME := DAY_LENGTH * 7.0 / 24.0 # day 1, 07:00
 const JOB_NEAR_RANK := 4.0 # members pick posters near their own rank this much more often (else high ranks idle on meadow jobs and the dragon waits)
 const PAY_EVERY := 7 # weekly wage to the guild HQ: a regular drain on spare cash, not a wall
 const SAVE_PATH := "user://save.json"
+const SAVE_BAK := "user://save.bak.json" # the save before the last one: loaded when save.json is missing or broken
+const SAVE_TMP := "user://save.tmp.json" # written first, then renamed: a crash mid-write never touches save.json
 const START_STOCK := {"herb": 8, "bread": 6}
 const START_WALLET := 30.0
 
@@ -582,8 +584,11 @@ const REGION_FAR := {"meadow": 1.0, "forest": 1.1, "mine": 1.2, "snow": 1.35, "d
 # Each region's own danger and the kit that answers it (one unit per run, from the warehouse, then the shelf).
 const HAZARD := {"meadow": "elixir_meadow", "forest": "elixir_forest", "mine": "elixir_mine", "snow": "elixir_snow", "dragon": "elixir_dragon"}
 const HAZARD_NAMES := {"meadow": "독", "forest": "출혈", "mine": "어둠", "snow": "냉기", "dragon": "화염"}
-const HAZARD_PENALTY := 0.15 # success lost without the kit
-const HAZARD_DEATH := 1.5    # death risk × this without the kit
+# 위험은 몬스터마다 하나 (2026-12-16 사용자): its region's own, but for these. The keys are HAZARD's.
+const MON_HAZARD := {"horn_rabbit": "forest", "boar": "forest", "spider": "meadow", "goblin_chief": "mine", "skeleton": "forest", "golem": "forest", "cave_spider": "meadow",
+	"ice_spirit": "mine", "yeti": "forest", "mammoth": "forest", "imp": "mine", "wyvern": "meadow", "firefly": "mine", "giant_shroom": "meadow"}
+const GUARD_MAX := 3 # 대비 칸: one each for 무기 · 투구 · 갑옷
+const GUARD_LOSS := {"meadow": 0.08, "forest": 0.12, "mine": 0.14, "snow": 0.16, "dragon": 0.18} # 생존률 lost per empty 대비 칸, by the hunt's region
 # A serious injury (critical) kills this often, by the potion sent along; 약제학 research makes potions save more.
 # bounty jobs: a client pays reward = power x count x REWARD_PER_POWER; you set the bounty the mercenary gets
 # and keep the rest. A bounty below the fair share (FAIR_SHARE of the reward) draws fewer takers.
@@ -620,9 +625,9 @@ static func trade_worth(key: String) -> int: # what the goods sent are worth: th
 	return n
 
 
-func trade_ready(j: Dictionary) -> bool: # every good the trade sends is in (warehouse + shelves)
+func trade_ready(j: Dictionary, held := 0) -> bool: # every good the trade sends can be had at once (held = gold kept for something else)
 	var g: Dictionary = TRADES[j["monster"]]["give"]
-	return g.keys().all(func(k): return have_unit(k) >= int(g[k]))
+	return g.keys().all(func(k): return have_unit(k) >= int(g[k])) and _can_pay(g, held)
 
 
 static func trade_get(j: Dictionary) -> Dictionary: # what comes back, by the bounty step
@@ -805,15 +810,36 @@ const BOUNTY_HONOR := 0.25 # 명예 brought back -25 % / +25 %; loot is one bund
 const REVIVE_COST := [50, 150, 350, 750, 1500, 2500, 2500] # 골드, by the member's joining rank: back at once (else free after REVIVE_WAIT)
 const REVIVE_WAIT := DAY_LENGTH # a fallen member comes back by itself a day later, so an idle guild never runs dry
 const FORGE_STEP := 3         # reinforcement levels (+n) each forge level allows per piece
-const FORGE_HP := 10          # 대장간 +1 on 머리·몸: 체력 +10 each
-const FORGE_ATK := 1          # 대장간 +1 on 무기: 공격 +1
-const SET_USES := 10          # jobs a piece lasts (each piece its own count); it wears out only back at the guild (2026-12-12 사용자)
-const PART_HP := [0, 5, 15, 30, 55, 100]  # 머리·몸 each: 체력 + by tier, whole numbers (2026-12-12 사용자; ≈ the old % of the rank that wears it)
-const WEAPON_ATK := [0, 1, 3, 6, 11, 20]  # 무기: 공격 + by tier
-const GEAR_PARTS := ["head", "body", "weapon"]
-const GEAR_SET_HP := 20 # 세트 효과: 머리·몸·무기가 다 같은 지역이면 체력 +20 · 공격 +3 (2026-12-12 사용자)
-const GEAR_SET_ATK := 3
-const PART_CELL := {"head": Vector2i(0, 0), "body": Vector2i(0, 1), "weapon": Vector2i(1, 0)} # inside a 2×2 마네킹 on the 대장간 board
+const FORGE_HP := 12          # 대장간 +1 on 투구·갑옷: 체력 +12
+const FORGE_ATK := 2          # 대장간 +1 on 무기: 공격 +2
+const SET_USES := 10          # base jobs a piece lasts; materials can add up to +8
+const GEAR_PARTS := ["weapon", "head", "body"] # 3×3 틀 재료 조합 3부위 (2026-12-15 사용자)
+const GEAR_SET_HP := 25       # 무기+투구+갑옷 3부위 세트 보너스
+const GEAR_SET_ATK := 4
+const FORGE_MOLDS := { # 3×3 격자 중 열린 틀 칸 좌표
+	"weapon": [Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, 2)],
+	"head": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(2, 1)],
+	"body": [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2)],
+}
+const FORGE_REGION_ORDER := ["meadow", "forest", "mine", "snow", "dragon"]
+const FORGE_REGION_MAT := {"meadow": "fur", "forest": "pelt", "mine": "ore", "snow": "ice", "dragon": "scale"}
+# 대장간 재료 13종 (전리품 재료를 3×3 틀에 자유 배합; 무기는 atk+유틸, 투구·갑옷은 hp+유틸)
+const GEAR_BAG := 4 # taken-off pieces a member keeps per part (one per set); the oldest goes first
+const FORGE_MATS := { # "guard": the HAZARD it answers; more than half of a piece of it = one 대비 칸
+	"wildherb": {"region": "meadow", "tier": 1, "guard": "meadow", "hp": 5, "atk": 1, "surv": 0.015},
+	"jelly": {"region": "meadow", "tier": 1, "guard": "forest", "hp": 4, "atk": 2, "loot": 0.025},
+	"fur": {"region": "meadow", "tier": 1, "guard": "snow", "hp": 5, "atk": 2, "time": 0.02},
+	"pelt": {"region": "forest", "tier": 2, "guard": "forest", "hp": 12, "atk": 4, "uses": 1},
+	"silk": {"region": "forest", "tier": 2, "guard": "snow", "hp": 10, "atk": 4, "time": 0.03, "surv": 0.015},
+	"ore": {"region": "mine", "tier": 3, "guard": "forest", "hp": 22, "atk": 7, "uses": 1},
+	"bone": {"region": "mine", "tier": 3, "guard": "mine", "hp": 18, "atk": 7, "time": 0.025},
+	"mushroom": {"region": "mine", "tier": 3, "guard": "meadow", "hp": 18, "atk": 6, "surv": 0.02},
+	"gem": {"region": "mine", "tier": 3, "guard": "mine", "hp": 15, "atk": 6, "loot": 0.04, "honor": 0.035},
+	"ice": {"region": "snow", "tier": 4, "guard": "snow", "hp": 32, "atk": 9, "surv": 0.025},
+	"frost_crystal": {"region": "snow", "tier": 4, "guard": "mine", "hp": 28, "atk": 10, "honor": 0.045},
+	"scale": {"region": "dragon", "tier": 5, "guard": "dragon", "hp": 45, "atk": 13, "surv": 0.03, "uses": 2},
+	"sulfur": {"region": "dragon", "tier": 5, "guard": "dragon", "hp": 38, "atk": 14, "loot": 0.05},
+}
 const PER_MONSTER := 1         # one job per monster: "고블린 토벌"
 const BOARD_COLS := 6 # one board page is 6 × 6 cells (12-15 사용자); slot = page * BOARD_PAGE + x + y * BOARD_COLS (older saves re-fit on load)
 const BOARD_ROWS := 6
@@ -866,7 +892,7 @@ var upgrades := {
 	"elixir_lab": {"label": "지역 엘릭서", "desc": "연금술사가 지역 엘릭서를 만듦", "base": 600.0, "mult": 1.0, "max": 1, "level": 0},
 	"trade": {"label": "교역 의뢰", "desc": "열린 지역의 교역 의뢰가 들어옴", "base": 800.0, "mult": 1.0, "max": 1, "level": 0},
 	"auto_supply": {"label": "자동 보급", "desc": "보급 칸을 비워 두면 가진 것 중 가장 좋은 물약을 붙임", "base": 1500.0, "mult": 1.0, "max": 1, "level": 0},
-	"auto_fit": {"label": "자동 맞춤", "desc": "마네킹의 빈 칸·다 팔린 칸에 길드원이 입을 수 있는 가장 좋은 부위를 끼움", "base": 1500.0, "mult": 1.0, "max": 1, "level": 0},
+	"auto_fit": {"label": "자동 맞춤", "desc": "대장간 조립판의 빈 칸에 열린 부품 중 가장 높은 부품을 자동 배치", "base": 1500.0, "mult": 1.0, "max": 1, "level": 0},
 	"pub": {"label": "호프 개장", "desc": "2층에 호프: 손님이 메뉴에서 골라 먹고 감, 맥주를 배움", "base": 0.0, "mult": 1.0, "max": 1, "level": 0},
 
 
@@ -877,7 +903,7 @@ var upgrades := {
 
 	"cold": {"label": "얼음 매대", "desc": "차가운 상품을 놓는 매대 (설산이 열리면)", "base": 600.0, "mult": 1.0, "max": 1, "level": 0},
 	"hot": {"label": "화염 매대", "desc": "뜨거운 상품을 놓는 매대 (용의 둥지가 열리면)", "base": 1200.0, "mult": 1.0, "max": 1, "level": 0},
-	"forge_size": {"label": "대장간 확장", "desc": "대장간 판 한 장 더 (마네킹 4개)", "base": 400.0, "mult": 3.0, "max": 3, "level": 0},
+	"forge_size": {"label": "대장간 확장", "desc": "대장간 조립 세트 +1 (무기·방어구 1세트 더)", "base": 400.0, "mult": 3.0, "max": 3, "level": 0},
 
 	"inn": {"label": "다락방", "desc": "2층 왼쪽에 여관: 하루 마감 때 침대마다 (8G + 방 매력도)를 받음", "base": 400.0, "mult": 1.0, "max": 1, "level": 0},
 	"inn_rooms": {"label": "여관 확장", "desc": "여관 방 +1 (방2 → 방3)", "base": 800.0, "mult": 2.5, "max": 2, "level": 0},
@@ -963,6 +989,8 @@ var sprites := {}          # sprite name -> Texture2D
 var props := {}            # art/props/<name>.png and art/items/<product>.png (items may be missing) -> Texture2D
 var building := {}         # art/building/<name>.png: wall, floor, roof tiles and street scenery
 var displays := {}        # slot id ("shelf0", ...) -> {blocks: [{key, x, y, units, discount}], style}; only displayed goods sell
+var forge_blueprints := [] # 대장간 3×3 틀 견본 세트(1~4개): [{"weapon": [3], "head": [5], "body": [6]}]
+var forge_version := 0     # UI refresh signal when forge_blueprints change
 
 # visitors: {x, target, type, state, items: [{key, name, price, done}], color, patience, timer, msg}
 # states: queue/walk/scan (buying), sad (leaves empty-handed), leave
@@ -1071,7 +1099,7 @@ func rank_name() -> String:
 const UPGRADE_REGION := {"cold": "snow", "hot": "dragon"} # opens only once this region is open too
 # Room that grows by itself, not bought (2026-12-13 사용자): one level at each guild rank listed (E 1 · D 2 · C 3 · B 4 · A 5);
 # the ice and fire displays come with their region (UPGRADE_REGION).
-const RANK_GIFTS := {"forge_size": [3, 4, 5], "inn_rooms": [3, 4], "cold": [], "hot": []}
+const RANK_GIFTS := {"forge_size": [2, 3, 4], "inn_rooms": [3, 4], "cold": [], "hot": []}
 
 
 func gift_level(k: String) -> int:
@@ -1152,15 +1180,12 @@ func capacity(key: String) -> int:
 	return n
 
 
-# Display slots in the shop, left to right: one 6×6 매대 (매대 확장 gone, 2026-12-15), then the storage upgrades.
+# Display slots in the shop, left to right: one 6×6 매대, then cold/hot (대장간 uses forge_blueprints, not displays).
 func slot_ids() -> Array:
 	var ids := ["shelf0"]
 	for k in ["cold", "hot"]:
 		if lv(k) > 0:
 			ids += [k + "0"]
-	if lv("workshop") > 0: # the 대장간 board: set 마네킹 for members (2026-12-12)
-		for i in 1 + lv("forge_size"): # 대장간 확장 research: more boards (2026-12-12 사용자)
-			ids += ["forge%d" % i]
 	return ids
 
 
@@ -1200,10 +1225,130 @@ static func one_shelf(cells: Array, grid: Vector2i) -> bool:
 	return grid != GRID["shelf"] or cells.all(func(c): return (c.y < SHELF_SPLIT) == (cells[0].y < SHELF_SPLIT))
 
 
-# 대장간 board (4×4) = four 2×2 마네킹: 머리 top-left, 몸 under it, 무기 standing 2 tall on the right.
-static func forge_cell_ok(key: String, cell: Vector2i) -> bool:
-	var part: String = PRODUCTS[key].get("gear", "")
-	return PART_CELL.has(part) and cell.x % 2 == PART_CELL[part].x and cell.y % 2 == PART_CELL[part].y
+static func forge_fill(kind: String, mat: String) -> Array:
+	var out: Array = []
+	for _i in FORGE_MOLDS[kind].size():
+		out.append(mat)
+	return out
+
+
+static func empty_forge_set() -> Dictionary:
+	return {"weapon": forge_fill("weapon", ""), "head": forge_fill("head", ""), "body": forge_fill("body", "")}
+
+
+func _sync_forge_blueprints() -> void:
+	var want := (1 + lv("forge_size")) if lv("workshop") > 0 else 0
+	while forge_blueprints.size() < want:
+		forge_blueprints.append(empty_forge_set())
+	if forge_blueprints.size() > want and want > 0:
+		forge_blueprints.resize(want)
+
+
+func forge_mat_open(m: String) -> bool:
+	return FORGE_MATS.has(m) and lv("workshop") > 0 and (region_open(FORGE_MATS[m]["region"]) or int(materials.get(m, 0)) > 0)
+
+
+func forge_set_cell(set_i: int, kind: String, idx: int, mat_key: String) -> bool:
+	_sync_forge_blueprints()
+	if game_over or set_i < 0 or set_i >= forge_blueprints.size() or not FORGE_MOLDS.has(kind):
+		return false
+	if idx < 0 or idx >= FORGE_MOLDS[kind].size():
+		return false
+	if mat_key != "" and not forge_mat_open(mat_key):
+		return false
+	forge_blueprints[set_i][kind][idx] = mat_key
+	forge_version += 1
+	_bump("forge")
+	save_game()
+	return true
+
+
+func forge_clear_cell(set_i: int, kind: String, idx: int) -> void:
+	forge_set_cell(set_i, kind, idx, "")
+
+
+static func forge_item_stats(kind: String, cells: Array) -> Dictionary:
+	var need: int = FORGE_MOLDS[kind].size() if FORGE_MOLDS.has(kind) else 0
+	var empty := {"ok": false, "filled": 0, "need": need, "hp": 0, "atk": 0, "surv": 0.0, "time": 0.0, "loot": 0.0, "honor": 0.0,
+		"uses": 0, "price": 0, "tier": 0, "guard": "", "mats": {}, "icon": "", "name": ""}
+	if need == 0 or cells.size() != need:
+		return empty
+	var filled := 0
+	var hp := 0
+	var atk := 0
+	var surv := 0.0
+	var time := 0.0
+	var loot := 0.0
+	var honor_b := 0.0
+	var uses := 0
+	var mat_sum := 0
+	var mats := {}
+	var reg_counts := {}
+	var guards := {}
+	for raw in cells:
+		var mk := str(raw)
+		if not FORGE_MATS.has(mk):
+			continue
+		filled += 1
+		var md: Dictionary = FORGE_MATS[mk]
+		mats[mk] = int(mats.get(mk, 0)) + 1
+		mat_sum += int(MATERIALS[mk]["price"])
+		var reg: String = md["region"]
+		reg_counts[reg] = int(reg_counts.get(reg, 0)) + 1
+		guards[md["guard"]] = int(guards.get(md["guard"], 0)) + 1
+		if kind == "weapon":
+			atk += int(md.get("atk", 0))
+		else:
+			hp += int(md.get("hp", 0))
+		surv += float(md.get("surv", 0.0))
+		time += float(md.get("time", 0.0))
+		loot += float(md.get("loot", 0.0))
+		honor_b += float(md.get("honor", 0.0))
+		uses += int(md.get("uses", 0))
+	if filled < need:
+		empty["filled"] = filled
+		empty["mats"] = mats
+		return empty
+	var dom_reg := "meadow"
+	var max_same := 0
+	var dom_tier := 0
+	for r in reg_counts:
+		var cnt: int = int(reg_counts[r])
+		var rt: int = FORGE_REGION_ORDER.find(r) + 1
+		if cnt > max_same or (cnt == max_same and rt > dom_tier):
+			max_same = cnt
+			dom_reg = r
+			dom_tier = rt
+	hp = int(round(hp * 1.3)) # every finished piece (was: one region only, 2026-12-16)
+	atk = int(round(atk * 1.3))
+	var guard := ""
+	for g in guards:
+		if int(guards[g]) * 2 > need:
+			guard = g
+	uses = mini(uses, 8)
+	var price := maxi(10, int(round(mat_sum * 1.8)))
+	var pfx := "wpn_" if kind == "weapon" else "head_" if kind == "head" else "body_"
+	var part_nm := "검" if kind == "weapon" else "투구" if kind == "head" else "갑옷"
+	return {"ok": true, "filled": filled, "need": need, "hp": hp, "atk": atk, "surv": surv, "time": time, "loot": loot, "honor": honor_b,
+		"uses": uses, "price": price, "tier": dom_tier, "guard": guard, "mats": mats, "icon": pfx + dom_reg,
+		"name": "%s %s" % [REGIONS[dom_reg]["name"], part_nm]}
+
+
+static func forge_item_score(st: Dictionary) -> int:
+	if not st.get("ok", false):
+		return 0
+	return int(st["hp"]) + int(st["atk"]) * 10 + int(round(float(st["surv"]) * 200.0)) + int(round(float(st["time"]) * 120.0)) \
+		+ int(round((float(st["loot"]) + float(st["honor"])) * 100.0))
+
+
+func forge_can_make(kind: String, cells: Array) -> bool:
+	var st := forge_item_stats(kind, cells)
+	if not st["ok"]:
+		return false
+	for m in st["mats"]:
+		if int(materials.get(m, 0)) < int(st["mats"][m]):
+			return false
+	return true
 
 
 static func discounted(price: int, discount: int) -> int:
@@ -1260,7 +1405,7 @@ func slot_choices(id: String) -> Array:
 
 
 func can_place(id: String, key: String, cell: Vector2i, ignore := -1, r := 0) -> bool:
-	return displays.has(id) and key in slot_choices(id) and (slot_kind(id) != "forge" or forge_cell_ok(key, cell)) and \
+	return displays.has(id) and key in slot_choices(id) and \
 		fits(displays[id]["blocks"], GRID[slot_kind(id)], key, cell, ignore, r)
 
 
@@ -1315,7 +1460,7 @@ func move_block(id: String, i: int, cell: Vector2i, r := -1) -> bool:
 # warehouse). from_id/from_i = a block already on a display to move there (it keeps its stock and tags);
 # without them a new empty block is placed (refused if that good is already shown elsewhere).
 func place_replace(id: String, key: String, cell: Vector2i, from_id := "", from_i := -1, r := 0) -> bool:
-	if not displays.has(id) or not key in slot_choices(id) or (slot_kind(id) == "forge" and not forge_cell_ok(key, cell)):
+	if not displays.has(id) or not key in slot_choices(id):
 		return false
 	var grid: Vector2i = GRID[slot_kind(id)]
 	var cells := {}
@@ -1468,7 +1613,16 @@ static func buy_cost(k: String) -> int:
 # Every made good (상품·물약·장비·접시·인형) is made the moment it is used (2026-12-14 사용자): never ahead, no
 # warehouse stock, no craft time; it is there while its materials last. Furniture and poster parts are made at once by hand.
 static func made_on_sale(k: String) -> bool:
-	return PRODUCTS.has(k) and PRODUCTS[k].get("craft", false)
+	return PRODUCTS.has(k) and PRODUCTS[k].get("craft", false) and not PRODUCTS[k].has("gear")
+
+
+# The gold covers everything in `needs` that has to be bought, all together (have_unit only looks at one good at a time).
+func _can_pay(needs: Dictionary, held := 0) -> bool:
+	var g := 0
+	for k in needs:
+		if bought(k):
+			g += maxi(0, int(needs[k]) - int(backroom.get(k, 0)) - int(stock.get(k, 0))) * buy_cost(k)
+	return g <= spare() - held
 
 
 static func sale_mats(k: String) -> Dictionary:
@@ -1542,6 +1696,7 @@ func _sync_displays() -> void:
 			var free := slot_choices(id).filter(func(k): return not displayed(k))
 			if not free.is_empty() and slot_kind(id) != "forge" and quest != 0: # 대장간 boards start empty (2026-12-12 사용자); quest 0 asks the player to fill the first 매대
 				displays[id]["blocks"].append({"key": free[0], "x": 0, "y": 0, "units": 0, "discount": 0})
+	_sync_forge_blueprints()
 	_recount()
 
 
@@ -1595,7 +1750,7 @@ func _ready() -> void:
 	assert(not fits([], GRID["shelf"], "torch", Vector2i(0, 2)) and fits([], GRID["shelf"], "torch", Vector2i(0, 3)) and fits([], GRID["shelf"], "tent2", Vector2i(0, 3)))
 	assert(craft_station("head_meadow") == "smith" and craft_station("wpn_dragon") == "smith" and craft_station("potion") == "alchemy")
 	assert(DISHES.values().all(func(d): return d["needs"].keys().slice(1).all(func(x): return int(d["needs"][x]) == 1)))
-	assert(made_on_sale("bouquet") and made_on_sale("potion") and made_on_sale("head_meadow") and made_on_sale("deco_leaf") and not made_on_sale("herb"))
+	assert(made_on_sale("bouquet") and made_on_sale("potion") and not made_on_sale("head_meadow") and made_on_sale("deco_leaf") and not made_on_sale("herb"))
 	assert(PRODUCTS.keys().filter(func(k): return made_on_sale(k)).all(func(k): return RECIPES.has(k) or UPGRADED.has(k)))
 	assert(bought("herb") and bought("barley") and not bought("bouquet") and buy_cost("herb") == 1 and buy_cost("tent") == 18 and buy_cost("barley") == 1)
 	assert(discounted(10, 30) == 7 and discounted(2, 30) == 1 and discounted(5, 0) == 5)
@@ -1609,17 +1764,17 @@ func _ready() -> void:
 	assert(party_success([{"hp": 167, "atk": 10}], {"monster": "slime", "count": 100, "guard": true}) < party_success([{"hp": 167, "atk": 10}, {"hp": 167, "atk": 10}], {"monster": "slime", "count": 100, "guard": true}))
 	assert(FURNITURE.values().all(func(fu): return fu["mats"].keys().all(func(m): return MATERIALS.has(m)) and fu["base"].keys().all(func(p): return PRODUCTS.has(p))))
 	var ib := [{"key": "bed_straw", "x": 0, "y": 0}]
-	assert(not inn_fits(ib, "deco_plant", Vector2i(0, 1)) and inn_fits(ib, "deco_plant", Vector2i(1, 0)) and inn_fits(ib, "deco_plant", Vector2i(4, 5)) and not inn_fits(ib, "deco_plant", Vector2i(5, 0)) and not inn_fits(ib, "bed_wood", Vector2i(0, 1)) and not inn_fits(ib, "bed_wood", Vector2i(2, 0)) and inn_fits(ib, "bed_wood", Vector2i(0, 0), 0) and inn_fits(ib, "bed_wood", Vector2i(5, 2)))
-	assert(not inn_fits(ib, "deco_plant", Vector2i(-1, 0)) and not inn_fits(ib, "deco_plant", Vector2i(1, 6)))
+	assert(not inn_fits(ib, "deco_plant", Vector2i(0, 1)) and inn_fits(ib, "deco_plant", Vector2i(1, 0)) and inn_fits(ib, "deco_plant", Vector2i(0, 2)) and inn_fits(ib, "deco_plant", Vector2i(3, 4)) and not inn_fits(ib, "deco_plant", Vector2i(4, 0)) and not inn_fits(ib, "bed_wood", Vector2i(0, 1)) and not inn_fits(ib, "bed_wood", Vector2i(2, 0)) and inn_fits(ib, "bed_wood", Vector2i(0, 0), 0) and inn_fits(ib, "bed_wood", Vector2i(4, 3)))
+	assert(not inn_fits(ib, "deco_plant", Vector2i(-1, 0)) and not inn_fits(ib, "deco_plant", Vector2i(1, 5)))
 	assert(craft_station("bed_straw") == "smith")
 	assert(menu_anchor("side") == 0 and menu_anchor("dessert") == 3 and menu_anchor("food") == 10 and menu_anchor("drink") == 18 and menu_anchor("deco") == MENU_DECO)
 	assert(menu_kind("pudding") == "dessert" and menu_kind("stew") == "food" and menu_kind("herb_salad") == "side" and menu_kind("beer") == "drink")
-	assert(spot_fee([{"key": "bed_straw", "x": 0, "y": 0}, {"key": "deco_plant", "x": 1, "y": 1}, {"key": "deco_plant", "x": 3, "y": 0}], 0) == INN_BASE + 2 \
-		and spot_fee([{"key": "deco_plant", "x": 3, "y": 0}], 1) == 0 and spot_fee([{"key": "bed_wood", "x": 5, "y": 2}], 3) == INN_BASE + 2)
-	var wide := [{"key": "bed_straw", "x": 0, "y": 0}, {"key": "bed_straw", "x": 5, "y": 0}, {"key": "deco_table", "x": 2, "y": 1}]
-	assert(spot_fee(wide, 0) == INN_BASE + 1 + 2 and spot_fee(wide, 1) == INN_BASE + 1 + 2) # the table reaches both spots
-	assert(furn_cell_ok("deco_table", Vector2i(1, 0)) and not furn_cell_ok("deco_table", Vector2i(4, 0)) and furn_cell_ok("deco_wardrobe", Vector2i(2, 2)))
-	assert(not furn_cell_ok("deco_wardrobe", Vector2i(1, 1)) and not furn_cell_ok("deco_table", Vector2i(1, 6)))
+	assert(room_price_of([{"key": "bed_straw", "x": 0, "y": 0}, {"key": "deco_plant", "x": 1, "y": 1}, {"key": "deco_plant", "x": 3, "y": 0}]) == INN_BASE + 3 \
+		and room_price_of([{"key": "deco_plant", "x": 3, "y": 0}]) == 0 and room_price_of([{"key": "bed_wood", "x": 4, "y": 3}]) == INN_BASE + 2)
+	var wide := [{"key": "bed_straw", "x": 0, "y": 0}, {"key": "bed_straw", "x": 4, "y": 0}, {"key": "deco_table", "x": 1, "y": 2}]
+	assert(room_price_of(wide) == 2 * INN_BASE + 1 + 1 + 2)
+	assert(furn_cell_ok("deco_table", Vector2i(1, 0)) and not furn_cell_ok("deco_table", Vector2i(3, 0)) and furn_cell_ok("deco_table", Vector2i(0, 2)) and furn_cell_ok("deco_wardrobe", Vector2i(2, 3)))
+	assert(not furn_cell_ok("deco_wardrobe", Vector2i(0, 2)) and not furn_cell_ok("deco_table", Vector2i(1, 5)))
 	var f_merc := {"hp": merc_stats(0).x, "atk": merc_stats(0).y}
 	assert(merc_power(f_merc) > 5.0 and merc_power(f_merc) < 7.0) # F about 6
 	assert(is_equal_approx(job_success({"hp": 167, "atk": 10}, {"monster": "slime", "count": 100, "guard": true}), 2.0 / 3.0)) # power 10 vs 10
@@ -1660,17 +1815,24 @@ func _ready() -> void:
 		assert(PRODUCTS.has(k) and PRODUCTS[k].get("craft", false) and REGIONS.has(UPGRADED[k]["region"]))
 		assert(UPGRADED[k]["base"].keys().all(func(b): return PRODUCTS.has(b)) and UPGRADED[k]["mats"].keys().all(func(m): return MATERIALS.has(m)))
 
-	assert(part_key("weapon", 3) == "wpn_mine" and part_key("head", 0) == "" and forge_ore(0) == 1 and forge_ore(4) == 3)
-	assert(old_gear({"gear": {"weapon": 2, "armor": 1}}) == {"head": 3, "body": 3, "weapon": 3} and old_gear({"set": 2, "gear": {}})["body"] == 2)
-	assert(gear_fits("head_meadow", 0, 0) and not gear_fits("head_forest", 0, 0) and gear_fits("head_forest", 1, 0) and not gear_fits("head_forest", 3, 2))
-	assert(gear_bonus({"hp": 100, "atk": 10, "gear": {"head": 1, "body": 1, "weapon": 1}, "plus": {"head": 1, "body": 1, "weapon": 3}}) == {"hp": 5 + 5 + 20 + 20, "atk": 1 + 3 + 3})
-	assert(gear_bonus({"hp": 999, "atk": 99, "gear": {"weapon": 1}, "plus": {"weapon": 2}})["atk"] == WEAPON_ATK[1] + 2 * FORGE_ATK)
-	assert(gear_bonus({"hp": 100, "atk": 10, "gear": {"head": 1, "body": 1, "weapon": 2}})["hp"] == 10)
+	for mk in FORGE_MATS:
+		assert(MATERIALS.has(mk) and REGIONS.has(FORGE_MATS[mk]["region"]), mk)
+	var fw := forge_item_stats("weapon", ["fur", "fur", "fur"])
+	assert(fw["ok"] and fw["guard"] == "snow" and fw["atk"] == int(round(6 * 1.3)) and fw["tier"] == 1)
+	var fh := forge_item_stats("head", ["fur", "fur", "fur", "fur", "scale"])
+	assert(fh["ok"] and fh["guard"] == "snow" and fh["tier"] == 1) # dominant region decides tier
+	var fb := forge_item_stats("body", forge_fill("body", "fur"))
+	assert(fb["ok"] and fb["guard"] == "snow" and forge_item_stats("body", ["fur", "fur", "fur", "jelly", "jelly", "jelly"])["guard"] == "") # half is not enough
+	assert(not forge_item_stats("weapon", ["fur", "", "fur"])["ok"]) # incomplete mold
+	var tm := {"hp": 100, "atk": 10, "gear_slots": {"weapon": ["fur", "fur", "fur"], "head": forge_fill("head", "fur"), "body": forge_fill("body", "fur")}, "plus": {"weapon": 2, "head": 1, "body": 0}}
+	var tb := gear_bonus(tm)
+	assert(tb["atk"] == fw["atk"] + GEAR_SET_ATK + 2 * FORGE_ATK and tb["hp"] == forge_item_stats("head", forge_fill("head", "fur"))["hp"] + fb["hp"] + GEAR_SET_HP + FORGE_HP and tb["guards"] == {"snow": 3})
+	assert(MON_HAZARD.keys().all(func(k): return MONSTERS.has(k) and HAZARD.has(MON_HAZARD[k])) and FORGE_MATS.values().all(func(f): return HAZARD.has(f["guard"])))
+	assert(is_equal_approx(party_guard([tm, {"hp": 100, "atk": 10}], {"monster": "icewolf", "guard": true}), 2.0) and party_guard([tm], {"monster": "slime"}) == 0.0)
 	var rk := {"rank": 2, "hp": 999, "atk": 99}
 	_rank_stats(rk)
 	assert(rk["hp"] == merc_stats(2).x and rk["atk"] == merc_stats(2).y)
-	assert(merc_eff({"hp": 990, "atk": 98, "gear": {"head": 5, "body": 5, "weapon": 5}}) == Vector2i(HP_MAX, ATK_MAX))
-	assert(forge_cell_ok("head_meadow", Vector2i(2, 2)) and not forge_cell_ok("head_meadow", Vector2i(1, 0)) and forge_cell_ok("wpn_meadow", Vector2i(3, 0)) and forge_cell_ok("body_snow", Vector2i(0, 3)))
+	assert(merc_eff({"hp": 990, "atk": 98, "gear_slots": {"weapon": forge_fill("weapon", "sulfur"), "head": [], "body": forge_fill("body", "scale")}}) == Vector2i(HP_MAX, ATK_MAX))
 	assert(MERC_ROSTER.all(func(e): return REGIONS.has(e[2]) and MERC_TRAITS.has(e[5]) and not e[0] in TOWNSFOLK and e[0] in REGION_SPRITES[e[2]]))
 	assert(MERC_ROSTER.map(func(e): return e[1]).all(func(nm): return MERC_ROSTER.filter(func(e2): return e2[1] == nm).size() == 1)) # unique name per mercenary
 	assert(supply_count({"monster": "slime", "count": 20}) == 1)
@@ -2255,8 +2417,12 @@ func _pay(c: Dictionary) -> void:
 	c["items"] = [] # paid for: they are not shelf goods any more
 
 
-# Done shopping: head home (hunts dispatch directly from the 의뢰 tab party slots).
+# Done shopping: visiting guild members check the 2F forge for assembled gear upgrades, then leave.
 func _after_shop(c: Dictionary) -> void:
+	if c.get("merc", -1) >= 0:
+		var mm = merc_by_id(c["merc"])
+		if mm != null:
+			_merc_buy_gear(mm)
 	_leave(c)
 
 
@@ -2490,6 +2656,7 @@ func poster_place(se: int, key: String, slot = null) -> bool:
 	if int(furniture.get(key, 0)) <= 0:
 		craft_one(key) # made as it goes up (12-15 사용자)
 	furniture[key] -= 1
+	_sync_fest_hunts.call_deferred() # its hunt opens now; deferred, so moving an ad (off, then on) keeps the hunt's party
 	save_game()
 	return true
 
@@ -2503,6 +2670,7 @@ func poster_remove(se: int, row: String, i := 0) -> void:
 	elif row in ["ads", "deco"] and i >= 0 and i < p[row].size():
 		_poster_back(p[row][i])
 		p[row][i] = ""
+	_sync_fest_hunts.call_deferred()
 	save_game()
 
 
@@ -2566,9 +2734,14 @@ static func potion_survive(sup: String) -> float:
 	return POTION_SURVIVE.get(sup, 0.0)
 
 
-static func job_time(j: Dictionary) -> float:
+static func job_time(j: Dictionary, ms: Array = []) -> float:
+	var gear_spd := 0.0
+	if not ms.is_empty():
+		for m in ms:
+			gear_spd += float(gear_bonus(m)["time"])
+		gear_spd = minf(0.45, gear_spd / float(ms.size()))
 	return clampf(120.0 + mdef(j["monster"]).get("power", 0) * j["count"] * 0.1, 120.0, 180.0) \
-		* REGION_FAR[mdef(j["monster"])["region"]] * (1.0 - STAMINA.get(j.get("stamina", ""), 0.0))
+		* REGION_FAR[mdef(j["monster"])["region"]] * (1.0 - STAMINA.get(j.get("stamina", ""), 0.0)) * (1.0 - gear_spd)
 
 
 # Every job for a monster is the same size: the middle of its range (kept as "count" so the odds and rewards stay put).
@@ -2585,7 +2758,7 @@ static func job_title(j: Dictionary) -> String:
 	return ("%s 교역" if is_trade(j) else "%s 토벌") % mdef(j["monster"])["name"]
 
 
-func job_region(j: Dictionary) -> String:
+static func job_region(j: Dictionary) -> String:
 	return mdef(j["monster"])["region"]
 
 
@@ -2728,21 +2901,24 @@ func _dispatch_party(o: Dictionary) -> void:
 			o["bounty_pref"] = bounty_snap(int(o["reward"]), int(round(float(o["bounty_pref"]) * n / old_c)))
 		o["count"] = n
 	var bounty := clampi(int(o.get("bounty_pref", bounty_presets(o["reward"])[1])), 0, int(o["reward"]))
-	if wallet - bounty_owed() - (next_payment() if days_until_due() <= 2 else 0) < bounty:
+	var wage := next_payment() if days_until_due() <= 2 else 0
+	if wallet - bounty_owed() - wage < bounty:
 		return
-	if is_trade(o) and not trade_ready(o):
+	if is_trade(o) and not trade_ready(o, bounty + wage):
 		return
+	for mid in p_ids: # into the hunt's set, if it was changed or worn out
+		_merc_buy_gear(merc_by_id(mid))
 	job_offers.erase(o)
 	var j: Dictionary = o.duplicate(true)
 	j.erase("new")
 	j.merge({"bounty": bounty, "state": "taken", "crew": p_ids.duplicate(), "party": p_ids.duplicate(),
 		"merc": p_ids[0], "sprite": merc_by_id(p_ids[0])["sprite"], "min_rank": job_min_rank(o),
 		"supply": "", "supply_n": 0, "stamina": "", "guard": false}, true)
-	_resupply(j)
 	var bx := BOARD.get_center().x
 	_pay_bounty(j, bx)
 	if is_trade(j):
-		_send_trade_goods(j, bx)
+		_send_trade_goods(j, bx) # before the potion: both may be made from the same materials
+	_resupply(j)
 	if SUPPLY_BONUS.has(j.get("supply", "")):
 		var g: int = PRODUCTS[j["supply"]]["price"] * int(j["supply_n"])
 		wallet += g
@@ -2753,7 +2929,8 @@ func _dispatch_party(o: Dictionary) -> void:
 		wallet += PRODUCTS[j["stamina"]]["price"]
 		stats["sales"] += PRODUCTS[j["stamina"]]["price"]
 		_add_extra("보급 물약", PRODUCTS[j["stamina"]]["price"])
-	j["t"] = job_time(j)
+	var crew_ms := p_ids.map(func(mid): return merc_by_id(mid)).filter(func(x): return x != null)
+	j["t"] = job_time(j, crew_ms)
 	j["t0"] = j["t"]
 	for mid in p_ids:
 		var m = merc_by_id(mid)
@@ -2779,7 +2956,7 @@ func _return_to_offer(j: Dictionary) -> void:
 		"party": job_party(j),
 		"bounty_pref": int(j.get("bounty_pref", j.get("bounty", bounty_presets(j["reward"])[1]))),
 		"supply_pref": j.get("supply_pref", ""), "guard_pref": j.get("guard_pref", true),
-		"stamina_pref": j.get("stamina_pref", ""), "runs": int(j.get("runs", 0)) + 1}
+		"stamina_pref": j.get("stamina_pref", ""), "runs": int(j.get("runs", 0)) + 1, "set": job_set(j)}
 	if j.has("special"):
 		o["special"] = j["special"]
 	job_offers.append(o)
@@ -2788,7 +2965,7 @@ func _return_to_offer(j: Dictionary) -> void:
 
 # Sets the poster's chosen potions aside again, if there are enough.
 static func hazard_item(j: Dictionary) -> String:
-	return HAZARD.get(mdef(j["monster"])["region"], "") if not is_trade(j) else ""
+	return HAZARD.get(job_hazard(j), "")
 
 
 # Units of a product the guild can hand over: warehouse plus shelves.
@@ -2797,21 +2974,27 @@ func have_unit(key: String) -> int:
 	return int(backroom.get(key, 0)) + int(stock.get(key, 0)) + more
 
 
-func _resupply(j: Dictionary) -> void:
+# What would go along if it left now: [체력 물약 or 엘릭서, 스테미너 물약], "" = none. The hunt card shows the same.
+func supply_pick(j: Dictionary) -> Array:
 	var pref: String = j.get("supply_pref", "") if not is_trade(j) else "-" # a trade carries no 체력 물약 (nobody dies)
 	var auto := lv("auto_supply") > 0 # 자동 보급 (게시판 B): an empty slot takes the best there is
 	if auto and pref == "":
 		pref = POTION_TIERS[-1]
 	var sup := "" if pref == "-" else _best_tier(POTION_TIERS, pref, supply_count(j)) if pref in POTION_TIERS or pref == "" \
-		else (pref if pref == hazard_item(j) and have_unit(pref) >= supply_count(j) else "") # an elixir: only the job region's own (2026-12-12 사용자), or none
-	j["guard"] = sup != "" and sup == hazard_item(j) # the region's own elixir answers its hazard
+		else (pref if pref == hazard_item(j) and have_unit(pref) >= supply_count(j) else "") # an elixir: only the one for its hazard, or none
+	var spref: String = j.get("stamina_pref", "")
+	return [sup, _best_tier(STAMINA_TIERS, STAMINA_TIERS[-1] if auto and spref == "" else spref, 1)]
+
+
+func _resupply(j: Dictionary) -> void:
+	var sup: String = supply_pick(j)[0]
+	j["guard"] = sup != "" and sup == hazard_item(j) # one 대비 칸 more
 	if sup != "":
 		j["supply"] = sup
 		j["supply_n"] = supply_count(j)
 		for i in int(j["supply_n"]):
 			_spend_one(sup)
-	var spref: String = j.get("stamina_pref", "")
-	j["stamina"] = _best_tier(STAMINA_TIERS, STAMINA_TIERS[-1] if auto and spref == "" else spref, 1)
+	j["stamina"] = supply_pick(j)[1] # asked again: the 체력 물약 may have used its materials
 	if j["stamina"] != "":
 		_spend_one(j["stamina"])
 
@@ -2875,12 +3058,19 @@ static func merc_eff(m: Dictionary) -> Vector2i:
 	return Vector2i(mini(int(m["hp"]) + b["hp"], HP_MAX), mini(int(m["atk"]) + b["atk"], ATK_MAX))
 
 
+static func merc_gear_slots(m: Dictionary, part: String) -> Array:
+	var gs = m.get("gear_slots", {})
+	if gs is Dictionary and gs.get(part) is Array:
+		return gs[part]
+	return []
+
+
 static func part_tier(m: Dictionary, part: String) -> int:
-	return clampi(int(m.get("gear", {}).get(part, 0)), 0, PART_HP.size() - 1)
+	return int(forge_item_stats(part, merc_gear_slots(m, part))["tier"])
 
 
-static func full_set(m: Dictionary) -> bool: # all three parts from one region
-	return part_tier(m, "head") > 0 and part_tier(m, "head") == part_tier(m, "body") and part_tier(m, "body") == part_tier(m, "weapon")
+static func full_set(m: Dictionary) -> bool: # weapon + head + body all forged & worn
+	return GEAR_PARTS.all(func(p): return part_tier(m, p) > 0)
 
 
 # 대장간 강화 of one worn piece (0 when the part is empty).
@@ -2897,13 +3087,34 @@ static func has_gear(m: Dictionary) -> bool:
 	return GEAR_PARTS.any(func(p): return part_tier(m, p) > 0)
 
 
-# What the worn gear (and its reinforcement) adds: hp from 머리·몸, atk from 무기, +5% each per reinforcement.
+# Combined bonuses from weapon + head + body, 3-piece set bonus, reinforcement, 대비 칸 and per-member utility caps.
 static func gear_bonus(m: Dictionary) -> Dictionary:
-	var set_on := full_set(m)
-	var hp: int = PART_HP[part_tier(m, "head")] + PART_HP[part_tier(m, "body")] + (GEAR_SET_HP if set_on else 0) \
-		+ FORGE_HP * (part_plus(m, "head") + part_plus(m, "body"))
-	var atk: int = WEAPON_ATK[part_tier(m, "weapon")] + (GEAR_SET_ATK if set_on else 0) + FORGE_ATK * part_plus(m, "weapon")
-	return {"hp": hp, "atk": atk}
+	var hp := 0
+	var atk := 0
+	var surv := 0.0
+	var time := 0.0
+	var loot := 0.0
+	var honor_b := 0.0
+	var guards := {}
+	var worn := 0
+	for p in GEAR_PARTS:
+		var st := forge_item_stats(p, merc_gear_slots(m, p))
+		if not st["ok"]:
+			continue
+		worn += 1
+		hp += int(st["hp"]) + (FORGE_HP * part_plus(m, p) if p != "weapon" else 0)
+		atk += int(st["atk"]) + (FORGE_ATK * part_plus(m, p) if p == "weapon" else 0)
+		surv += float(st["surv"])
+		time += float(st["time"])
+		loot += float(st["loot"])
+		honor_b += float(st["honor"])
+		if st["guard"] != "":
+			guards[st["guard"]] = int(guards.get(st["guard"], 0)) + 1
+	if worn == GEAR_PARTS.size():
+		hp += GEAR_SET_HP
+		atk += GEAR_SET_ATK
+	return {"hp": hp, "atk": atk, "surv": minf(surv, 0.25), "time": minf(time, 0.20),
+		"loot": minf(loot, 0.25), "honor": minf(honor_b, 0.20), "guards": guards}
 
 
 static func clamp_stats(m: Dictionary) -> void:
@@ -2924,7 +3135,7 @@ static func job_success(m: Dictionary, j: Dictionary) -> float:
 	if is_trade(j):
 		return 1.0 # a trade always comes home
 	var r := merc_power(m) / maxf(job_difficulty(j), 0.1)
-	return clampf(r / (r + 0.5) 		- (0.0 if j.get("guard", false) else HAZARD_PENALTY), 0.05, 0.97)
+	return clampf(r / (r + 0.5), 0.05, 0.97)
 
 
 # -1 (적음) .. 0 (중간) .. +1 (많음): a better-paid member tries harder and takes fewer risks.
@@ -2947,10 +3158,11 @@ static func gear_fits(key: String, rank: int, owned: int) -> bool:
 	return p.has("gear") and rank >= int(p["gear_tier"]) - 1 and p["gear_tier"] > owned
 
 
-# Chance a failed job is fatal: the region, this 체력 물약, and the member's 체력 (m = {} for no member).
+# Chance a failed job is fatal: the region, this 체력 물약, the member's 체력, and assembled gear survival bonus.
 func death_chance(sup: String, region := "", m := {}) -> float:
 	var hp: float = merc_eff(m).x if m.has("hp") else 0.0
-	return 1.0 - clampf(REGION_SURVIVE.get(region, 0.5) + potion_survive(sup) \
+	var gsurv: float = float(gear_bonus(m)["surv"]) if m.has("hp") else 0.0
+	return 1.0 - clampf(REGION_SURVIVE.get(region, 0.5) + potion_survive(sup) + gsurv \
 		+ HP_SURVIVE * hp / HP_MAX, 0.0, 0.95)
 
 
@@ -2981,57 +3193,65 @@ static func party_difficulty(j: Dictionary) -> float:
 	return job_difficulty(j) * party_cap(j)
 
 
+# The HAZARD key this hunt's monster brings ("" for a trade).
+static func job_hazard(j: Dictionary) -> String:
+	return MON_HAZARD.get(j["monster"], job_region(j)) if not is_trade(j) else ""
+
+
+# 대비 칸 filled against this hunt, 0..GUARD_MAX, averaged over the party; its 엘릭서 ("guard") fills one more.
+static func party_guard(ms: Array, j: Dictionary) -> float:
+	var el := 1 if j.get("guard", false) else 0
+	if ms.is_empty():
+		return el
+	var t := 0.0
+	for m in ms:
+		t += mini(int(gear_bonus(m)["guards"].get(job_hazard(j), 0)) + el, GUARD_MAX)
+	return t / ms.size()
+
+
 static func party_success(ms: Array, j: Dictionary) -> float:
 	if is_trade(j):
 		return 1.0
 	if ms.is_empty():
 		return 0.0
 	var r := party_power(ms) / maxf(party_difficulty(j), 0.1)
-	return clampf(r / (r + 0.5) - (0.0 if j.get("guard", false) else HAZARD_PENALTY), 0.05, 0.97)
+	return clampf(r / (r + 0.5), 0.05, 0.97)
 
 
 func party_death_risk(ms: Array, j: Dictionary, sup := "") -> float:
 	if is_trade(j):
 		return 0.0
 	var reg := job_region(j)
+	var risk := 0.0
 	if ms.is_empty():
-		return death_chance(sup, reg)
-	var avg_dc := 0.0
-	for m in ms:
-		avg_dc += death_chance(sup, reg, m)
-	avg_dc /= float(ms.size())
-	return (1.0 - party_success(ms, j)) * avg_dc * (1.0 if j.get("guard", false) else HAZARD_DEATH)
+		risk = death_chance(sup, reg)
+	else:
+		for m in ms:
+			risk += death_chance(sup, reg, m)
+		risk *= (1.0 - party_success(ms, j)) / ms.size()
+	if lv("workshop") > 0: # before the 대장간 there is nothing to guard with
+		risk += GUARD_LOSS[reg] * (GUARD_MAX - party_guard(ms, j))
+	return clampf(risk, 0.05, 0.95)
 
 
 # 생존률 shown on a request: base survival when no party is assigned, rising with the assigned party's power & HP.
-func job_survival_avg(j: Dictionary, sup := "") -> float:
-	if is_trade(j):
-		return 1.0
+func job_survival_avg(j: Dictionary, sup := "", ms = null) -> float: # ms: e.g. dressed_party(j), else who is on it as they are
 	var jj := j.duplicate()
 	jj["guard"] = sup != "" and sup == hazard_item(j)
-	var ms := party_members(j)
-	if ms.is_empty():
-		return survival(job_region(j), sup)
-	return 1.0 - party_death_risk(ms, jj, sup)
-
-
-# Chance this member dies on this job — kept for single-merc callers.
-func death_risk(m: Dictionary, j: Dictionary, sup := "") -> float:
-	if is_trade(j):
-		return 0.0
-	var risk := (1.0 - job_success(m, j)) * death_chance(sup, job_region(j), m) * (1.0 if j.get("guard", false) else HAZARD_DEATH)
-	return risk
+	return 1.0 - party_death_risk(party_members(j) if ms == null else ms, jj, sup)
 
 
 # Lost on the hunt: off the roster, into the records, and removed from this request's party.
 func _merc_dies_member(m: Dictionary, j: Dictionary) -> void:
 	m["fails"] = int(m.get("fails", 0)) + 1
-	m["gear"] = {}
+	m["gear_slots"] = {}
 	m["uses"] = {}
 	m["plus"] = {}
+	m.erase("bag")
 	var p_ids := job_party(j)
 	p_ids.erase(m["id"])
 	j["party"] = p_ids
+	m["back_to"] = j["id"] # revive() puts them back in this party
 	fallen.append({"name": merc_label(m), "sprite": m["sprite"], "revealed": m.get("revealed", true), "rank": m["rank"], "day": day_of(game_time), "monster": j["monster"], "merc": m.duplicate(true), "t": REVIVE_WAIT})
 	mercs.erase(m)
 	_celebrate(merc_label(m), "", "emote_sad")
@@ -3040,10 +3260,15 @@ func _merc_dies_member(m: Dictionary, j: Dictionary) -> void:
 	save_game()
 
 
-# 명예 for a finished bounty: the job's worth (its reward), with region and relic boosts.
-func job_honor(j: Dictionary) -> int:
+# 명예 for a finished bounty: the job's worth (its reward), with region, relic and party weapon gem boosts.
+func job_honor(j: Dictionary, ms: Array = []) -> int:
 	var fee: float = 1.0 if TRADES.has(j["monster"]) else REGION_FEE.get(job_region(j), 1.0) # 명예 as if the bounty were not cut
-	return int(j["reward"] / fee * HONOR_RATE * (1.0 + BOUNTY_HONOR * bounty_level(j)) * (1.0 + RELIC_BONUS * relic_n("fee")))
+	var ghon := 0.0
+	if not ms.is_empty():
+		for m in ms:
+			ghon += float(gear_bonus(m)["honor"])
+		ghon /= float(ms.size())
+	return int(j["reward"] / fee * HONOR_RATE * (1.0 + BOUNTY_HONOR * bounty_level(j)) * (1.0 + RELIC_BONUS * relic_n("fee") + ghon))
 
 
 # Bounties of members out on jobs, owed when they come back.
@@ -3095,7 +3320,7 @@ func merc_by_id(id: int):
 func _recruit(e: Array) -> void: # one MERC_ROSTER entry joins, a stranger until trusted
 	var st := merc_stats(e[4])
 	mercs.append({"id": next_merc_id, "name": e[1], "sprite": e[0], "rank": e[4], "hp": st.x, "atk": st.y,
-		"exp": 0, "state": "idle", "rest_t": 0.0, "gear": {}, "uses": {}, "plus": {},
+		"exp": 0, "state": "idle", "rest_t": 0.0, "gear_slots": {}, "uses": {}, "plus": {},
 		"trait": e[5], "revealed": true, "joined": day_of(game_time), "wins": 0, "fails": 0, "kills": 0, "spent": 0})
 	next_merc_id += 1
 
@@ -3202,30 +3427,29 @@ func revive(i: int, free := false) -> bool:
 	m["hp"] = st.x
 	m["atk"] = st.y
 	m["exp"] = 0
-	m["gear"] = {}
+	m["gear_slots"] = {}
 	m["uses"] = {}
 	m["plus"] = {}
 	m["state"] = "idle"
 	m["rest_t"] = 0.0
 	mercs.append(m)
 	fallen.remove_at(i)
+	var q = find_request(int(m.get("back_to", -1))) # back to the party they fell from, if their place is still free and their rank still does
+	m.erase("back_to")
+	if q != null and r >= job_min_rank(q):
+		var ids := job_party(q)
+		if ids.size() < party_cap(q):
+			ids.append(int(m["id"]))
+			q["party"] = ids
 	_celebrate(merc_label(m), "", "ui_member")
 	jobs_version += 1
 	save_game()
 	return true
 
 
-# A member used the guild: stats grow for good, and we remember what they spent.
-# A member who bought a better piece of gear now wears it (the store remembers the tier).
-func _equip(c: Dictionary, key: String) -> void:
-	var m = merc_by_id(c.get("merc", -1))
-	if m == null or not PRODUCTS[key].has("gear"):
-		return
-	var part: String = PRODUCTS[key]["gear"]
-	m["gear"][part] = PRODUCTS[key]["gear_tier"] # bought with its 마네킹: a part not on it stays as worn, with its own count
-	m["uses"][part] = SET_USES
-	m["plus"][part] = 0
-	_pop("item_" + key, "↑", Vector2(c["x"], 490), 1.6)
+# Legacy _equip no-op: assembled gear is bought and worn through _merc_buy_gear.
+func _equip(_c: Dictionary, _key: String) -> void:
+	pass
 
 
 func _merc_use(c: Dictionary, gold: int) -> void: # 쓴 돈 only: buying no longer grows a member (2026-12-12 사용자)
@@ -3255,23 +3479,104 @@ func _merc_success_party(m: Dictionary, j: Dictionary, p_succ: float) -> void:
 	clamp_stats(m)
 
 
-# A returning party member upgrades gear at any 2F forge board if a better mannequin is stocked.
-func _merc_buy_gear(m: Dictionary) -> void:
-	for fid in slot_ids():
-		if slot_kind(fid) != "forge":
-			continue
-		var parts := forge_pick(m, fid)
-		if parts.is_empty():
-			continue
-		var dummy := {"x": FORGE_RECT.get_center().x, "y": F2_FEET, "merc": m["id"], "items": [], "paid": false, "slot": fid}
-		_browse_forge(dummy, m)
+# 의뢰마다 장비 세트 (2026-12-16 사용자): the 대장간 set this hunt's party wears.
+func job_set(j: Dictionary) -> int:
+	return clampi(int(j.get("set", 0)), 0, maxi(forge_blueprints.size() - 1, 0))
+
+
+func set_job_set(job_id: int, i: int) -> void: # put on at the next departure
+	var j = find_request(job_id)
+	if game_over or j == null or i < 0 or i >= forge_blueprints.size():
 		return
+	j["set"] = i
+	jobs_version += 1
+	save_game()
+
+
+# The party as it would leave now, dressed in the hunt's set (copies): the hunt card's numbers.
+func dressed_party(j: Dictionary) -> Array:
+	var mats := materials.duplicate()
+	var out := []
+	for id in job_party(j):
+		var m: Dictionary = merc_by_id(id).duplicate(true)
+		if not is_trade(j):
+			_dress(m, job_set(j), mats)
+		out.append(m)
+	return out
+
+
+# Puts this piece on; the one it replaces goes into the member's bag.
+static func _wear_piece(m: Dictionary, kind: String, cells: Array, uses: int, plus: int) -> void:
+	if part_tier(m, kind) > 0:
+		if not m.has("bag"):
+			m["bag"] = {}
+		var b: Array = m["bag"].get(kind, [])
+		b.append({"cells": m["gear_slots"][kind], "uses": part_uses(m, kind), "plus": part_plus(m, kind)})
+		m["bag"][kind] = b.slice(-GEAR_BAG)
+	m["gear_slots"][kind] = cells.duplicate()
+	m["uses"][kind] = uses
+	m["plus"][kind] = plus
+
+
+# Dresses m for set `si` (-1 = on no hunt: the strongest piece of any set), paying out of `mats`. Returns the stats of each piece made.
+# A part that can't be had (no materials, rank too low, mold not full) stays as it is.
+func _dress(m: Dictionary, si: int, mats: Dictionary) -> Array:
+	var made := []
+	if lv("workshop") == 0 or forge_blueprints.is_empty():
+		return made
+	for kind in GEAR_PARTS:
+		var cur := forge_item_stats(kind, merc_gear_slots(m, kind))
+		var score := forge_item_score(cur) + part_plus(m, kind) * (FORGE_ATK * 10 if kind == "weapon" else FORGE_HP) # what its 강화 is worth, at the score's own rates
+		var cells := []
+		var st := {}
+		for i in forge_blueprints.size():
+			var bst := forge_item_stats(kind, forge_blueprints[i][kind])
+			if not bst["ok"] or (si >= 0 and i != si) or (si < 0 and forge_item_score(bst) <= score):
+				continue
+			if si < 0 and (int(m["rank"]) < int(bst["tier"]) - 1 or not _has_mats(bst["mats"], mats)):
+				continue
+			score = forge_item_score(bst)
+			cells = forge_blueprints[i][kind]
+			st = bst
+		var bag: Array = m.get("bag", {}).get(kind, [])
+		if not st.is_empty() and st["mats"] != cur["mats"]:
+			var kept := bag.filter(func(b): return forge_item_stats(kind, b["cells"])["mats"] == st["mats"])
+			if not kept.is_empty():
+				bag.erase(kept[0])
+				_wear_piece(m, kind, kept[0]["cells"], kept[0]["uses"], kept[0]["plus"])
+			elif int(m["rank"]) >= int(st["tier"]) - 1 and _has_mats(st["mats"], mats):
+				for mk in st["mats"]:
+					mats[mk] -= int(st["mats"][mk])
+				_wear_piece(m, kind, cells, SET_USES + int(st["uses"]), 0)
+				made.append(st)
+		if part_tier(m, kind) == 0 and not bag.is_empty(): # bare: an old piece is better than none
+			var old: Dictionary = bag.pop_back()
+			_wear_piece(m, kind, old["cells"], old["uses"], old["plus"])
+	return made
+
+
+static func _has_mats(need: Dictionary, mats: Dictionary) -> bool:
+	return need.keys().all(func(k): return int(mats.get(k, 0)) >= int(need[k]))
+
+
+# A member buys what they are to wear at the 2F forge: their hunt's set, or the strongest when on none.
+func _merc_buy_gear(m: Dictionary) -> void:
+	var q = merc_job(m["id"])
+	for st in _dress(m, job_set(q) if q != null and not is_trade(q) else -1, materials):
+		var price: int = int(st["price"])
+		wallet += price
+		stats["sales"] += price
+		m["spent"] = int(m.get("spent", 0)) + price
+		records["craft"] = int(records.get("craft", 0)) + 1
+		staff_act["staff_smith"] = STAFF_ACT
+		_add_extra("대장간", price)
+		_pop("item_" + str(st["icon"]), "+%dG" % price, Vector2(FORGE_RECT.get_center().x, F2_FEET - 36), 1.8)
 
 
 # 남은 작업 탭(개발 메모): [묶음, 내용]. 끝난 것은 지운다.
 const TODO := [
 	["사용자 고민 중", "길드원 등급 이름 (7단계 유지, T1~T5 같은 표기로 바꿀지)"],
-	["사용자 고민 중", "여관 비용을 자리세 대신 방 전체 값으로, 세트처럼 돈을 올려 주는 보너스, 침대·장식 소모품 여부"],
+	["사용자 고민 중", "여관 세트처럼 돈을 올려 주는 보너스, 침대·장식 소모품 여부"],
 	["확정, 아직 안 만듦", "다국어: 글자를 아이콘·숫자로 줄여 둔 상태, 번역은 시작 전"],
 	["밸런스", "목표 속도(초원 A급 7일, 숲 A급 14일)가 맞는지: 직접 플레이로 확인"],
 	["밸런스", "현상금 선불(15·37.5·52.5%)·첫 주급 50G 뒤 초반 돈이 빠듯한지"],
@@ -3322,16 +3627,16 @@ static func part_key(part: String, tier: int) -> String: # the product for this 
 # one-tier sets, as head·body·weapon of about the same strength.
 static func old_gear(m: Dictionary) -> Dictionary:
 	var g = m.get("gear", {})
-	if g is Dictionary and (g.has("head") or g.has("body")):
+	if g is Dictionary and (g.has("head") or g.has("body") or g.has("weapon")):
 		var out := {}
-		for p in GEAR_PARTS:
-			out[p] = clampi(int(g.get(p, 0)), 0, PART_HP.size() - 1)
+		for p in ["head", "body", "weapon"]:
+			out[p] = clampi(int(g.get(p, 0)), 0, FORGE_REGION_ORDER.size())
 		return out
 	var t: int = int(m.get("set", 0))
 	if not m.has("set") and g is Dictionary:
 		for slot in g:
 			t = maxi(t, [0, 1, 3, 5][clampi(int(g[slot]), 0, 3)])
-	t = clampi(t, 0, PART_HP.size() - 1)
+	t = clampi(t, 0, FORGE_REGION_ORDER.size())
 	return {"head": t, "body": t, "weapon": t}
 
 
@@ -3349,9 +3654,9 @@ static func forge_ore(plus: int) -> int: # iron ore for the next reinforcement
 	return 1 + plus / 2
 
 
-# Back from a won job, a member has the set they wear reinforced at the forge: ore from the warehouse, a fee to the guild.
+# Back from a won job, a member has the worn assembled piece with the least reinforcement upgraded at the forge.
 func _forge(m: Dictionary) -> void:
-	var part := "" # the worn piece with the least reinforcement goes on the anvil
+	var part := ""
 	for p in GEAR_PARTS:
 		if part_tier(m, p) > 0 and (part == "" or part_plus(m, p) < part_plus(m, part)):
 			part = p
@@ -3362,33 +3667,36 @@ func _forge(m: Dictionary) -> void:
 		return
 	materials["ore"] -= forge_ore(plus)
 	m["plus"][part] = plus + 1
-	var key := part_key(part, part_tier(m, part))
-	var fee := int(PRODUCTS[key]["price"] * 0.5)
+	var st := forge_item_stats(part, merc_gear_slots(m, part))
+	var fee := maxi(1, int(int(st["price"]) * 0.5))
 	wallet += fee
 	stats["sales"] += fee
 	m["spent"] = m.get("spent", 0) + fee
 	_add_extra("대장간", fee)
-	_pop("item_" + key, "+%d  +%dG" % [plus + 1, fee], Vector2(WORKSHOP_X + 50, WORKSHOP_FEET - 50), 2.0)
+	_pop("item_" + str(st["icon"]), "+%d  +%dG" % [plus + 1, fee], Vector2(WORKSHOP_X + 50, WORKSHOP_FEET - 50), 2.0)
 
 
-# The worn piece that stands for the whole outfit in a popup: the body, else the weapon, else the head.
+# The worn piece that stands for the whole outfit in a popup: body, else head, else weapon.
 static func worn_icon(m: Dictionary) -> String:
-	for p in ["body", "weapon", "head"]:
-		if part_tier(m, p) > 0:
-			return part_key(p, part_tier(m, p))
+	for p in ["body", "head", "weapon"]:
+		var st := forge_item_stats(p, merc_gear_slots(m, p))
+		if st["ok"]:
+			return str(st["icon"])
 	return ""
 
 
-# One job's wear, counted only back home: at 0 the set comes off here, never out on the hunt (2026-12-12 사용자).
+# One job's wear, counted only back home: at 0 the piece comes off here, never out on the hunt (2026-12-12 사용자).
 func _wear_set(m: Dictionary, x: float) -> void:
-	for p in GEAR_PARTS: # each piece wears on its own count and comes off alone
+	for p in GEAR_PARTS:
 		if part_tier(m, p) == 0:
 			continue
 		m["uses"][p] = part_uses(m, p) - 1
 		if m["uses"][p] > 0:
 			continue
-		_pop("item_" + part_key(p, part_tier(m, p)), "✗", Vector2(x, 490), 2.0)
-		m["gear"].erase(p)
+		var st := forge_item_stats(p, merc_gear_slots(m, p))
+		_pop("item_" + str(st["icon"]), "✗", Vector2(x, 490), 2.0)
+		if m.get("gear_slots") is Dictionary:
+			m["gear_slots"].erase(p)
 		m["uses"].erase(p)
 		m["plus"].erase(p)
 
@@ -3445,11 +3753,11 @@ func _finish_party_job(j: Dictionary) -> void:
 	var dummy_c := {"x": bx, "y": STAND_Y, "state": "leave", "target": DOOR_X, "region": job_region(j)}
 	if is_trade(j):
 		_receive_trade(j, bx)
-		var thon := job_honor(j)
+		var thon := job_honor(j, ms)
 		honor += thon
 		_pop("ui_star", "+%d" % thon, Vector2(bx, 505), 2.5)
 	else:
-		var hon := job_honor(j)
+		var hon := job_honor(j, ms)
 		_pay_bounty(j, bx) # only legacy saves before upfront bounty still owe here
 		honor += hon
 		_add_progress(job_region(j), j)
@@ -3461,7 +3769,7 @@ func _finish_party_job(j: Dictionary) -> void:
 				_pop("mat_" + mat, "×%d" % j["special"][mat], Vector2(bx, 490), 2.5)
 		_pop("ui_star", "+%d" % hon, Vector2(bx, 505), 2.5)
 		_count_hunt(j)
-		var lr := loot_range(j)
+		var lr := loot_range(j, ms)
 		_offer_loot(dummy_c, randi_range(lr.x, lr.y), MONSTERS.get(j["monster"], {}).get("loot", {}), MONSTERS.get(j["monster"], {}).get("extra", ""))
 	var forge_pick_m = null
 	var forge_min := 999
@@ -3471,7 +3779,7 @@ func _finish_party_job(j: Dictionary) -> void:
 		_merc_success_party(mm, j, p_succ)
 		_merc_buy_gear(mm)
 		if has_gear(mm):
-			var psum := part_plus(mm, "head") + part_plus(mm, "body") + part_plus(mm, "weapon")
+			var psum := part_plus(mm, "weapon") + part_plus(mm, "head") + part_plus(mm, "body")
 			if psum < forge_min:
 				forge_min = psum
 				forge_pick_m = mm
@@ -3832,7 +4140,7 @@ func _have_all(needs: Dictionary) -> bool:
 	for x in needs:
 		if have_ingredient(x) < needs[x]:
 			return false
-	return true
+	return _can_pay(needs)
 
 
 func dish_ready(k: String) -> bool:
@@ -4037,8 +4345,13 @@ func _auto_order(delta: float) -> void:
 # ---------- loot buying ----------
 
 # Loot bundles a success brings home. Shown on the 게시 screen.
-func loot_range(j: Dictionary) -> Vector2i:
-	var c := (2 + supply_count(j)) * JOB_LEN * (1.0 + RELIC_BONUS * relic_n("loot")) # 중간's low end; 전리품 trophies +5% each; 적음·많음 sit well apart (2026-12-12 사용자: 크게)
+func loot_range(j: Dictionary, ms: Array = []) -> Vector2i:
+	var gloot := 0.0
+	if not ms.is_empty():
+		for m in ms:
+			gloot += float(gear_bonus(m)["loot"])
+		gloot /= float(ms.size())
+	var c := (2 + supply_count(j)) * JOB_LEN * (1.0 + RELIC_BONUS * relic_n("loot") + gloot)
 	var step := clampi(int(round(bounty_level(j))) + 1, 0, 2)
 	var f: Array = LOOT_STEP[step]
 	return Vector2i(maxi(1, int(round(c * f[0]))), maxi(1, int(round(c * f[1]))))
@@ -4046,8 +4359,8 @@ func loot_range(j: Dictionary) -> Vector2i:
 
 # Per material, how many a plain success can bring (shown "2~9" under each reward icon): the bundles are first split
 # evenly over the region's materials, only the rest is picked by weight (2026-12-12 사용자: every material comes back).
-func loot_mat_range(j: Dictionary) -> Dictionary:
-	var lr := loot_range(j)
+func loot_mat_range(j: Dictionary, ms: Array = []) -> Dictionary:
+	var lr := loot_range(j, ms)
 	var pool: Dictionary = MONSTERS[j["monster"]].get("loot", REGIONS[job_region(j)]["loot"]) if MONSTERS.has(j["monster"]) else REGIONS[job_region(j)]["loot"]
 	var k := pool.size()
 	var out := {}
@@ -4095,9 +4408,11 @@ func _offer_loot(c: Dictionary, n := 0, pool := {}, extra := "") -> void:
 # A room is a 4×3 grid seen from above in the panel (tap-tap like the shelves): beds (2×1) sleep a guest each,
 # decorations (1×1) only add appeal. At the day's close every bed pays INN_BASE + the room's appeal (beds are
 # taken as always full; the night guests on screen are only for show). Furniture is made on the smith's line.
-const INN_GRID := Vector2i(6, 6) # 12-15 사용자: 6×6, beds still on the two side walls
+const INN_GRID := Vector2i(5, 5) # 12-16 사용자: 5×5, beds in the 4 corners, whole-room fee
 const INN_BASE := 8
-const INN_BEDS := 4 # 4인실: at most four beds a room, anywhere in it (2026-12-12 사용자)
+const INN_BEDS := 4 # 4인실: four corner beds
+const INN_BED_ANCHORS := [Vector2i(0, 0), Vector2i(4, 0), Vector2i(0, 3), Vector2i(4, 3)]
+const INN_BED_CELLS := [Vector2i(0, 0), Vector2i(0, 1), Vector2i(4, 0), Vector2i(4, 1), Vector2i(0, 3), Vector2i(0, 4), Vector2i(4, 3), Vector2i(4, 4)]
 const INN_X0 := 76.0   # the attic room: the left of 2층, where the warehouse crates stood
 const INN_X1 := 164.0
 const INN_FRONT_W := 96.0     # one room's front wall (art/building/inn_front.png)
@@ -4137,15 +4452,13 @@ static func furn_spot(key: String) -> String:
 	return "bed" if FURNITURE[key]["bed"] else "floor"
 
 
-# Fixed places, like the 대장간 mannequins (2026-12-12 사용자): the floor is four 2×2 guest spots, each a bed against
-# its outer wall (two rows: x 0 on the left, x 3 on the right) and floor pieces in the two inner columns. A floor piece
-# (anchored at cell) may reach into the spot beside it, but stays in one spot's two rows (2026-12-12 사용자: 꾸미기 좋게).
+# Beds sit in the four corners of the 5×5 room; floor decorations go freely on any of the remaining 17 cells.
 static func furn_cell_ok(key: String, cell: Vector2i) -> bool:
 	if cell.y < 0 or cell.y >= INN_GRID.y or cell.x < 0 or cell.x >= INN_GRID.x:
 		return false
 	if furn_spot(key) == "bed":
-		return cell.y % 2 == 0 and (cell.x == 0 or cell.x == INN_GRID.x - 1)
-	return furn_shape(key).all(func(o): var c: Vector2i = cell + o; return c.x > 0 and c.x < INN_GRID.x - 1 and c.y < INN_GRID.y and c.y / 2 == cell.y / 2)
+		return cell in INN_BED_ANCHORS
+	return furn_shape(key).all(func(o): var c: Vector2i = cell + o; return c.x >= 0 and c.x < INN_GRID.x and c.y >= 0 and c.y < INN_GRID.y and not c in INN_BED_CELLS)
 
 
 static func furn_cells(b: Dictionary) -> Array:
@@ -4184,30 +4497,19 @@ func room_appeal(r: int) -> int:
 	return a
 
 
-# One night at guest spot z (0..5: left, right of each 2-row band; a spot is half the room's width) of room r: 0 without
-# a bed there, else INN_BASE + the bed's appeal + the floor pieces touching the spot. Blocks pass in for the self-check.
-const INN_SPOTS := 6
-static func spot_fee(blocks: Array, z: int, trophies := 0) -> int:
-	var w := INN_GRID.x / 2
-	var o := Vector2i((z % 2) * w, (z / 2) * 2)
-	var bed := false
-	var a := 0
-	for b in blocks: # a piece reaching into two spots counts in both
-		if furn_cells(b).any(func(c): return c.x - o.x >= 0 and c.x - o.x < w and c.y - o.y in [0, 1]):
-			a += int(FURNITURE[b["key"]]["appeal"])
-			bed = bed or FURNITURE[b["key"]]["bed"]
-	return int(round((INN_BASE + a) * (1.0 + TROPHY_BONUS * trophies))) if bed else 0
+# Whole-room nightly fee (12-16 사용자: 자리세 폐지): 0 without any bed, else (beds × INN_BASE + total furniture appeal) × trophy bonus.
+static func room_price_of(blocks: Array, trophies := 0) -> int:
+	var beds := 0
+	var appeal := 0
+	for b in blocks:
+		appeal += int(FURNITURE[b["key"]]["appeal"])
+		if FURNITURE[b["key"]]["bed"]:
+			beds += 1
+	return int(round((beds * INN_BASE + appeal) * (1.0 + TROPHY_BONUS * trophies))) if beds > 0 else 0
 
 
-func room_spot_fee(r: int, z: int) -> int:
-	return spot_fee(inn_rooms[r]["blocks"], z, trophy_n("inn"))
-
-
-func room_price(r: int) -> int: # one night in the whole room: its spots added up
-	var g := 0
-	for z in INN_SPOTS:
-		g += room_spot_fee(r, z)
-	return g
+func room_price(r: int) -> int:
+	return room_price_of(inn_rooms[r]["blocks"], trophy_n("inn"))
 
 
 func inn_income() -> int: # what the open rooms pay at the day's close
@@ -4444,10 +4746,6 @@ func _spawn_customer() -> void:
 		var r: Dictionary = REGIONS[region]
 		for i in randi_range(r["items"][0], r["items"][1]) if not avail.is_empty() else 0:
 			wishes.append(avail.pick_random()) # no regional wish list any more: whatever is on the shelves
-		if merc != null: # members come for a better weapon or armor of their rank when the rack has one
-			for k in PRODUCTS:
-				if PRODUCTS[k].has("gear") and displayed(k) and gear_fits(k, merc["rank"], part_tier(merc, PRODUCTS[k]["gear"])):
-					wishes.append(k)
 	else:
 		var count := randi_range(2, 4)
 		for i in count if not avail.is_empty() else 0:
@@ -4477,9 +4775,9 @@ func _take(c: Dictionary, k: String, price: int) -> void:
 	c["items"].append({"key": k, "name": PRODUCTS[k]["name"], "price": price, "done": false})
 
 
-# Is this block something the visitor could take? In stock, and gear only for a member it fits.
-func _can_buy(mm, b: Dictionary) -> bool:
-	return have_unit(b["key"]) > 0 and (not PRODUCTS[b["key"]].has("gear") 		or (mm != null and gear_fits(b["key"], mm["rank"], part_tier(mm, PRODUCTS[b["key"]]["gear"]))))
+# Is this block something the visitor could take?
+func _can_buy(_mm, b: Dictionary) -> bool:
+	return have_unit(b["key"]) > 0 and not PRODUCTS[b["key"]].has("gear")
 
 
 # On their list, or the better version of something on it.
@@ -4508,9 +4806,6 @@ func _next_browse_stop(c: Dictionary) -> void:
 # the display's design and a block's discount make either more likely.
 func _browse_decide(c: Dictionary) -> void:
 	var mm = merc_by_id(c.get("merc", -1))
-	if slot_kind(c["slot"]) == "forge":
-		_browse_forge(c, mm)
-		return
 	var blocks: Array = displays.get(c["slot"], {"blocks": []})["blocks"].filter(func(b): return _can_buy(mm, b))
 	if blocks.is_empty() or c["items"].size() >= 5 * int(CROWD):
 		return
@@ -4533,48 +4828,7 @@ func _browse_decide(c: Dictionary) -> void:
 		_emote(c, "question", 1.0)
 
 
-# The 마네킹 a member would buy on this 대장간 board: its parts, worn whole in place of what they have
-# (a part missing from it stays as worn), when that is better in all and every part fits their rank. [] = none.
-func forge_pick(mm, id: String) -> Array:
-	if mm == null or not displays.has(id):
-		return []
-	var best := []
-	var best_sum: int = GEAR_PARTS.reduce(func(a, p): return a + part_tier(mm, p), 0)
-	for mi in 4:
-		var o := Vector2i((mi % 2) * 2, (mi / 2) * 2)
-		var parts := []
-		var total := 0
-		var ok := true
-		for p in GEAR_PARTS:
-			var at: Vector2i = o + PART_CELL[p]
-			var hit = null
-			for b in displays[id]["blocks"]:
-				if b["x"] == at.x and b["y"] == at.y and PRODUCTS[b["key"]].get("gear", "") == p and have_unit(b["key"]) > 0:
-					hit = b
-			if hit == null:
-				total += part_tier(mm, p)
-				continue
-			var t: int = PRODUCTS[hit["key"]]["gear_tier"]
-			ok = ok and mm["rank"] >= t - 1
-			parts.append(hit)
-			total += t
-		if ok and not parts.is_empty() and total > best_sum:
-			best = parts
-			best_sum = total
-	return best
-
-
-func _browse_forge(c: Dictionary, mm) -> void:
-	var parts := forge_pick(mm, c["slot"])
-	if parts.is_empty():
-		return
-	for b in parts:
-		_take_one(b)
-		_take(c, b["key"], block_price(b))
-	popups.append({"text": "", "icon": "item_" + parts[0]["key"], "pos": Vector2(c["x"], c.get("y", STAND_Y) - HERO_H - 22), "t": 0.9, "ding": true})
-	_pay(c)
-	_hop(c)
-	_emote(c, "sparkle")
+# Legacy forge_pick/_browse_forge removed (2026-12-15): assembled gear is handled by _merc_buy_gear.
 
 
 # ---------- hall of fame ----------
@@ -4764,27 +5018,30 @@ func _auto_shelf() -> void:
 				place_block(id, k, at[0], at[1])
 
 
-# 자동 맞춤 (대장간 C, 2026-12-14): an empty or sold-out part of a 마네킹 takes the best part in stock a member can wear.
+# 자동 맞춤 (대장간 C): fills empty cells in blueprint 1 with the best open material (preferring held stock).
 func _auto_fit() -> void:
-	for id in slot_ids().filter(func(i): return slot_kind(i) == "forge"):
-		for mi in 4:
-			var o := Vector2i((mi % 2) * 2, int(mi / 2) * 2)
-			for p in GEAR_PARTS:
-				var at: Vector2i = o + PART_CELL[p]
-				var now_key := ""
-				for b in displays[id]["blocks"]:
-					if b["x"] == at.x and b["y"] == at.y:
-						now_key = b["key"]
-				if now_key != "" and have_unit(now_key) > 0:
-					continue
-				var best := ""
-				for k in slot_choices(id):
-					if PRODUCTS[k].get("gear", "") == p and k != now_key and have_unit(k) > 0 and not on_display(k) \
-							and mercs.any(func(mm): return gear_fits(k, mm["rank"], part_tier(mm, p))) \
-							and (best == "" or int(PRODUCTS[k]["gear_tier"]) > int(PRODUCTS[best]["gear_tier"])):
-						best = k
-				if best != "":
-					place_replace(id, best, at)
+	_sync_forge_blueprints()
+	if forge_blueprints.is_empty():
+		return
+	var best := ""
+	var filled := []
+	for kind in GEAR_PARTS:
+		filled.append_array(forge_blueprints[0][kind].filter(func(mk): return mk != "").map(func(mk): return FORGE_MATS[mk]["guard"]))
+	filled.sort_custom(func(a, b): return filled.count(a) > filled.count(b))
+	for mk in FORGE_MATS:
+		if not forge_mat_open(mk) or (not filled.is_empty() and FORGE_MATS[mk]["guard"] != filled[0]): # the hazard it is mostly made against
+			continue
+		if best == "" or int(FORGE_MATS[mk]["tier"]) > int(FORGE_MATS[best]["tier"]) \
+				or (int(FORGE_MATS[mk]["tier"]) == int(FORGE_MATS[best]["tier"]) and int(materials.get(mk, 0)) > int(materials.get(best, 0))):
+			best = mk
+	if best == "":
+		return
+	var bp: Dictionary = forge_blueprints[0]
+	for kind in GEAR_PARTS:
+		for i in bp[kind].size():
+			if str(bp[kind][i]) == "":
+				bp[kind][i] = best
+				forge_version += 1
 
 
 # ---------- 1~3일차 퀘스트 (2026-12-13 사용자: 튜토리얼 대신, 직접 하고 퀘스트는 안내만) ----------
@@ -5042,7 +5299,8 @@ func _show_day_card(r: Dictionary) -> void:
 
 
 func restart() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	for p in [SAVE_PATH, SAVE_BAK, SAVE_TMP]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	get_tree().reload_current_scene()
 
 
@@ -5702,8 +5960,8 @@ func _draw() -> void:
 				draw_texture_rect(props["item_" + crafting["product"]], Rect2(WORKSHOP_X + 44, WORKSHOP_FEET - 62, 12, 12), false)
 
 	# 2층 대장간: the gear display beside the workshop
-	if "forge0" in slot_ids():
-		_bump_on("slot:forge0", Vector2(FORGE_RECT.get_center().x, FORGE_RECT.end.y))
+	if lv("workshop") > 0:
+		_bump_on("forge", Vector2(FORGE_RECT.get_center().x, FORGE_RECT.end.y))
 		if props.get("forge_display") != null:
 			draw_texture(props["forge_display"], FORGE_RECT.position)
 		else: # shortcut: the old weapon rack until the picture is in
@@ -5852,8 +6110,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				if e.pressed and rect_of(ids[i]).has_point(p):
 					open_slot_panel(ids[i])
 					return
-			if e.pressed and "forge0" in slot_ids() and FORGE_RECT.has_point(p):
-				open_slot_panel("forge0")
+			if e.pressed and lv("workshop") > 0 and FORGE_RECT.has_point(p):
+				if not panel.visible:
+					toggle_panel()
+				panel.show_left("대장간")
 				return
 			if e.pressed and BOARD.grow(2).has_point(p) and not quest_hides_jobs():
 				_chip_pressed("의뢰")
@@ -5892,24 +6152,47 @@ func save_game() -> void:
 	for c in customers: # goods a visitor is holding go back to the warehouse
 		for item in c["items"]:
 			back[item["key"]] += 1
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(SAVE_TMP, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"wallet": wallet, "levels": levels, "backroom": back,
+		var ok := f.store_string(JSON.stringify({"wallet": wallet, "levels": levels, "backroom": back,
 			"orders": orders, "stats": stats, "game_time": game_time, "missions_paid": missions_paid,
 			"next_due_day": next_due_day, "research": research_lv, "researching": researching, "honor": honor, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "region_day": region_day, "learned_recipes": learned_recipes, "recipe_frags": recipe_frags,
-			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "fac_v": 1, "party_v": 1, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
+			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "fac_v": 1, "party_v": 1, "forge_v": 2, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
 			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
 			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread}))
+		f.close()
+		if not ok: # disk full: the good save stays
+			return
+		if save_good: # a broken one never replaces the good backup
+			DirAccess.rename_absolute(SAVE_PATH, SAVE_BAK)
+		save_good = DirAccess.rename_absolute(SAVE_TMP, SAVE_PATH) == OK
+
+
+var save_good := false # save.json is known to be whole (loaded or written by this run)
+
+
+static func _load_bag(raw) -> Dictionary:
+	var out := {}
+	for p in GEAR_PARTS:
+		for b in (raw[p] if raw is Dictionary and raw.get(p) is Array else []):
+			if b is Dictionary and b.get("cells") is Array and forge_item_stats(p, b["cells"])["ok"]:
+				out[p] = out.get(p, []) + [{"cells": b["cells"], "uses": int(b.get("uses", 1)), "plus": int(b.get("plus", 0))}]
+	return out
+
+
+func _read_save(path: String) -> Variant: # null when missing or broken
+	return JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 
 
 func load_game() -> void:
 	research_lv = {} # static: survives a scene reload (restart), so clear it first
-	if not FileAccess.file_exists(SAVE_PATH):
+	var data = _read_save(SAVE_PATH)
+	save_good = typeof(data) == TYPE_DICTIONARY
+	if not save_good:
+		data = _read_save(SAVE_BAK)
+	if typeof(data) != TYPE_DICTIONARY:
 		quest = 0 # a new game walks through the 1~3일차 quests
 		return
-	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	if typeof(data) != TYPE_DICTIONARY:
-		return # corrupt save: start fresh rather than crash
 	wallet = float(data.get("wallet", START_WALLET))
 	var levels: Dictionary = data.get("levels", {})
 	for key in upgrades:
@@ -6028,9 +6311,58 @@ func load_game() -> void:
 	fallen = Array(data.get("fallen", []))
 	for f in fallen:
 		f["revealed"] = true
+		if f.get("merc") is Dictionary: # JSON made it a float, and [3].has(3.0) is false
+			f["merc"]["id"] = int(f["merc"]["id"])
+	var fv := int(data.get("forge_v", 0))
 	for m in data.get("mercs", []):
 		if m is Dictionary and m.has("id"):
 			var st: String = str(m.get("state", "idle"))
+			var gslots := {}
+			var mu := {}
+			var mp := {}
+			if fv >= 2:
+				if m.get("gear_slots") is Dictionary:
+					for p in GEAR_PARTS:
+						var raw = m["gear_slots"].get(p)
+						if raw is Array and raw.size() == FORGE_MOLDS[p].size():
+							var clean: Array = []
+							for mk in raw:
+								clean.append(str(mk) if FORGE_MATS.has(str(mk)) else "")
+							if forge_item_stats(p, clean)["ok"]:
+								gslots[p] = clean
+				for p in GEAR_PARTS:
+					if m.get("uses") is Dictionary and m["uses"].has(p):
+						mu[p] = int(m["uses"][p])
+					if m.get("plus") is Dictionary and m["plus"].has(p):
+						mp[p] = int(m["plus"][p])
+			elif fv == 1: # migrate v1 2-part (w_gear/a_gear) -> v2 3-part mold arrays
+				var w_reg := ""
+				if m.get("w_gear") is Dictionary:
+					var bk := str(m["w_gear"].get("blade", ""))
+					if bk.begins_with("blade_"):
+						w_reg = bk.substr(6)
+				if FORGE_REGION_MAT.has(w_reg):
+					gslots["weapon"] = forge_fill("weapon", FORGE_REGION_MAT[w_reg])
+					mu["weapon"] = int(m.get("uses", {}).get("weapon", SET_USES)) if m.get("uses") is Dictionary else SET_USES
+					mp["weapon"] = int(m.get("plus", {}).get("weapon", 0)) if m.get("plus") is Dictionary else 0
+				var a_reg := ""
+				if m.get("a_gear") is Dictionary:
+					var pk := str(m["a_gear"].get("plate", ""))
+					if pk.begins_with("plate_"):
+						a_reg = pk.substr(6)
+				if FORGE_REGION_MAT.has(a_reg):
+					for p in ["head", "body"]:
+						gslots[p] = forge_fill(p, FORGE_REGION_MAT[a_reg])
+						mu[p] = int(m.get("uses", {}).get("armor", SET_USES)) if m.get("uses") is Dictionary else SET_USES
+						mp[p] = int(m.get("plus", {}).get("armor", 0)) if m.get("plus") is Dictionary else 0
+			else: # migrate pre-forge_v tier gear -> 3-part mold arrays
+				var og := old_gear(m)
+				for p in GEAR_PARTS:
+					var t := clampi(int(og.get(p, 0)), 0, FORGE_REGION_ORDER.size())
+					if t > 0:
+						gslots[p] = forge_fill(p, FORGE_REGION_MAT[FORGE_REGION_ORDER[t - 1]])
+						mu[p] = int(m.get("uses", {}).get(p, SET_USES)) if m.get("uses") is Dictionary else SET_USES
+						mp[p] = int(m.get("plus", {}).get(p, 0)) if m.get("plus") is Dictionary else 0
 			mercs.append({"id": int(m["id"]), "name": str(m.get("name", "용병")), "sprite": str(m.get("sprite", TOWNSFOLK[0])),
 				"rank": clampi(int(m.get("rank", 0)), 0, MERC_RANKS.size() - 1), "hp": int(m.get("hp", 40)),
 				"atk": int(m.get("atk", 8)), "exp": int(m.get("exp", 0)),
@@ -6038,13 +6370,58 @@ func load_game() -> void:
 				"trait": str(m["trait"]) if MERC_TRAITS.has(m.get("trait", "")) else MERC_TRAITS.keys().pick_random(),
 				"joined": int(m.get("joined", 1)), "wins": int(m.get("wins", 0)), "fails": int(m.get("fails", 0)), "refused": int(m.get("refused", 0)),
 				"kills": int(m.get("kills", 0)), "spent": int(m.get("spent", 0)), "auto_revive": bool(m.get("auto_revive", false)),
-				"gear": old_gear(m), "uses": _load_parts(m, "uses", "set_uses", SET_USES), "plus": _load_parts(m, "plus", "set_plus", 0),
+				"gear_slots": gslots, "uses": mu, "plus": mp, "bag": _load_bag(m.get("bag")),
 				"revealed": true}) # no 낯선 용병 any more (2026-12-13 사용자: 처음부터 모습을 보여 줌)
+	forge_blueprints.clear()
+	var sbp = data.get("forge_blueprints", [])
+	if sbp is Array:
+		for raw in sbp:
+			var clean := empty_forge_set()
+			if raw is Dictionary:
+				if fv >= 2:
+					for kind in GEAR_PARTS:
+						if raw.get(kind) is Array and raw[kind].size() == FORGE_MOLDS[kind].size():
+							for i in raw[kind].size():
+								var mk := str(raw[kind][i])
+								clean[kind][i] = mk if FORGE_MATS.has(mk) else ""
+				elif fv == 1: # convert v1 blueprint weapon/armor -> v2 weapon/head/body
+					if raw.get("weapon") is Dictionary:
+						var bk := str(raw["weapon"].get("blade", ""))
+						if bk.begins_with("blade_") and FORGE_REGION_MAT.has(bk.substr(6)):
+							clean["weapon"] = forge_fill("weapon", FORGE_REGION_MAT[bk.substr(6)])
+					if raw.get("armor") is Dictionary:
+						var pk := str(raw["armor"].get("plate", ""))
+						if pk.begins_with("plate_") and FORGE_REGION_MAT.has(pk.substr(6)):
+							clean["head"] = forge_fill("head", FORGE_REGION_MAT[pk.substr(6)])
+							clean["body"] = forge_fill("body", FORGE_REGION_MAT[pk.substr(6)])
+			forge_blueprints.append(clean)
+	_sync_forge_blueprints()
+	if fv == 0: # migrate legacy displays["forge*"] + refund leftover old gear stock
+		var sd = data.get("displays", {})
+		if sd is Dictionary and not forge_blueprints.is_empty():
+			for fid in sd:
+				if str(fid).begins_with("forge") and sd[fid] is Dictionary:
+					for b in sd[fid].get("blocks", []):
+						var bk := str(b.get("key", "")) if b is Dictionary else ""
+						if PRODUCTS.has(bk) and PRODUCTS[bk].has("gear"):
+							var t := clampi(int(PRODUCTS[bk]["gear_tier"]), 1, FORGE_REGION_ORDER.size())
+							var gp := str(PRODUCTS[bk]["gear"])
+							if gp in GEAR_PARTS and str(forge_blueprints[0][gp][0]) == "":
+								forge_blueprints[0][gp] = forge_fill(gp, FORGE_REGION_MAT[FORGE_REGION_ORDER[t - 1]])
+		for k in PRODUCTS:
+			if PRODUCTS[k].has("gear") and int(backroom.get(k, 0)) > 0:
+				wallet += int(backroom[k]) * int(PRODUCTS[k]["price"])
+				backroom[k] = 0
 	for m in mercs: # no growth but rank (2026-12-12 사용자): grown stats of old saves go back to the rank's own
 		_rank_stats(m)
 	_assign_roster()
 	var old_auto: Dictionary = data.get("auto_jobs", {}) # 길드 서기 days: those hunts start with [자동 게시] on
-	var extra_keys := ["urgent", "expire", "special", "supply", "supply_n", "supply_pref", "guard", "guard_pref", "stamina", "stamina_pref", "runs", "t0", "bounty_pref", "new", "paid", "party", "crew"]
+	var extra_keys := ["urgent", "expire", "special", "supply", "supply_n", "supply_pref", "guard", "guard_pref", "stamina", "stamina_pref", "runs", "t0", "bounty_pref", "new", "paid", "party", "crew", "set"]
+	var best_set := 0 # hunts saved before sets were picked per hunt: the strongest one
+	var set_score := func(bp): return GEAR_PARTS.reduce(func(t, p): return t + forge_item_score(forge_item_stats(p, bp[p])), 0)
+	for i in forge_blueprints.size():
+		if set_score.call(forge_blueprints[i]) > set_score.call(forge_blueprints[best_set]):
+			best_set = i
 	for o in data.get("job_offers", []):
 		if o is Dictionary and (MONSTERS.has(o.get("monster")) or TRADES.has(o.get("monster"))) and not o.get("urgent", false): # no more 긴급 의뢰
 			var no := {"id": int(o.get("id", 0)), "monster": o["monster"], "count": int(o.get("count", 1)),
@@ -6085,6 +6462,10 @@ func load_game() -> void:
 				seen_party[id] = true
 				clean.append(id)
 		q["party"] = clean
+	for j in jobs + job_offers:
+		j["set"] = int(j.get("set", best_set))
+		if j.get("supply_pref", "") in HAZARD.values() and j["supply_pref"] != hazard_item(j): # its region's 엘릭서, no longer the one for its hazard
+			j["supply_pref"] = POTION_TIERS[-1]
 	for j in jobs + job_offers: # bounties saved at older rates: snap to the same step (적음·중간·많음) at today's
 		var fee: float = 1.0 if data.has("fee_v") or TRADES.has(j["monster"]) else REGION_FEE.get(job_region(j), 1.0)
 		if fee < 1.0: # saved before 초원 got cheaper: same step, the new price
@@ -6126,13 +6507,20 @@ func load_game() -> void:
 	for r in mini(saved_rooms.size() if saved_rooms is Array else 0, inn_rooms.size()):
 		for b in (saved_rooms[r].get("blocks", []) if saved_rooms[r] is Dictionary else []):
 			var fk := str(b.get("key", "")) if b is Dictionary else ""
-			var bx := int(b.get("x", 0)) if b is Dictionary else 0
-			if bx == 3 and not data.has("inn6_v"): # 4×4 room → 6×6: the right wall moved from x 3 to x 5
-				bx = INN_GRID.x - 1
-			if FURNITURE.has(fk) and inn_fits(inn_rooms[r]["blocks"], fk, Vector2i(bx, int(b.get("y", 0)))) \
-					and not (FURNITURE[fk]["bed"] and room_beds(r) >= INN_BEDS):
-				inn_rooms[r]["blocks"].append({"key": fk, "x": bx, "y": int(b["y"])})
-			elif FURNITURE.has(fk): # no longer fits: back to the pile, never lost
+			if not FURNITURE.has(fk):
+				continue
+			var bx := int(b.get("x", 0))
+			var by := int(b.get("y", 0))
+			if not data.has("inn5_v"): # migrate 4×4 or 6×6 room -> 5×5 with beds in 4 corners
+				if FURNITURE[fk]["bed"]:
+					bx = 0 if bx == 0 else INN_GRID.x - 1
+					by = 0 if by == 0 else 3
+				else:
+					bx = clampi(bx, 0, INN_GRID.x - 1)
+					by = clampi(by, 0, INN_GRID.y - 1)
+			if inn_fits(inn_rooms[r]["blocks"], fk, Vector2i(bx, by)) and not (FURNITURE[fk]["bed"] and room_beds(r) >= INN_BEDS):
+				inn_rooms[r]["blocks"].append({"key": fk, "x": bx, "y": by})
+			else: # no longer fits: back to the pile, never lost
 				furniture[fk] = int(furniture.get(fk, 0)) + 1
 	var saved_mats: Dictionary = data.get("materials", {})
 	for k in MATERIALS:
@@ -6250,6 +6638,7 @@ func load_game() -> void:
 				shown[b["key"]] = true
 				keep.append(b)
 		displays[id]["blocks"] = keep
+	_sync_forge_blueprints()
 	_recount()
 	if not data.has("fac_v"): # 시설 등급이 업그레이드·공간을 엶 (2026-12-14): 예전 세이브는 지금 길드 등급에서, 가진 것은 그대로
 		upgrades["supplier"]["level"] = mini(maxi(lv("supplier"), rep_level()), upgrades["supplier"]["max"])

@@ -37,7 +37,7 @@ try {
         $main = [IO.File]::ReadAllText("$src\main.gd") + [IO.File]::ReadAllText("$src\tools\$Harness")
         [IO.File]::WriteAllText("$dst\main.gd", $main, (New-Object Text.UTF8Encoding $false))
         if ($fresh) { & $godot --headless --path $dst --import 2>$null | Out-Null }
-        Remove-Item "$env:APPDATA\Godot\app_userdata\CS Test $i\save.json" -ErrorAction SilentlyContinue
+        Remove-Item "$env:APPDATA\Godot\app_userdata\CS Test $i\save*.json" -ErrorAction SilentlyContinue
         $env:CS_EVERY = $Every[$i - 1]
         $env:CS_STYLE = $Styles[$i - 1]
         $procs += Start-Process $godot -ArgumentList "--headless", "--fixed-fps", "60", "--path", "`"$dst`"" -RedirectStandardOutput "$scratch\out$i.txt" -RedirectStandardError "$scratch\err$i.txt" -PassThru -WindowStyle Hidden

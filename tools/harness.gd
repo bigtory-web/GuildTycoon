@@ -97,7 +97,7 @@ func _physics_process(_d: float) -> void:
 		print("UPG ", " ".join(lv_s))
 		for m in mercs:
 			print("MERC %s rank=%s hp=%d atk=%d pw=%.0f wins=%d fails=%d spent=%d set=%s+%s uses=%s %s" % [m["name"], MERC_RANKS[m["rank"]], m["hp"], m["atk"],
-				merc_power(m), m.get("wins", 0), m.get("fails", 0), m.get("spent", 0), m.get("gear", {}), m.get("plus", 0), m.get("uses", 0), m["trait"]])
+				merc_power(m), m.get("wins", 0), m.get("fails", 0), m.get("spent", 0), [part_tier(m, "weapon"), part_tier(m, "head"), part_tier(m, "body")], m.get("plus", {}), m.get("uses", {}), m["trait"]])
 		var sold := []
 		for k in sold_all:
 			sold.append("%s:%d/%dG" % [k, sold_all[k][0], sold_all[k][1]])
@@ -230,14 +230,13 @@ func _bot() -> void:
 		if start_research(k):
 			_h_bought.append("res:" + k)
 			break
-	# --- dishes, crafting ---
+	# --- dishes, crafting, forge ---
 	if lv("workshop") > 0:
 		for k in craft_keys().filter(func(x): return made_on_sale(x)): # goods made as they sell (not furniture, not bought goods)
 			if unlocked(k):
-				var gear: bool = PRODUCTS[k].has("gear")
-				var wanted: bool = not gear or mercs.any(func(m): return gear_fits(k, m["rank"], part_tier(m, PRODUCTS[k].get("gear", ""))))
-				craft_settings[k]["auto"] = wanted
-				craft_settings[k]["prio"] = 4 if SUPPLY_BONUS.has(k) else 2 if gear else 3
+				craft_settings[k]["auto"] = true
+				craft_settings[k]["prio"] = 4 if SUPPLY_BONUS.has(k) else 3
+		_h_forge()
 
 	_h_inn()
 	# --- displays: every unlocked good gets a block; leftover cells get more blocks, round robin ---
@@ -246,11 +245,6 @@ func _bot() -> void:
 		var g: Vector2i = GRID[kind]
 		var blocks: Array = displays[id]["blocks"]
 		var choices := slot_choices(id)
-		if kind == "rack":
-			choices = choices.filter(func(k): return mercs.any(func(m): return gear_fits(k, m["rank"], part_tier(m, PRODUCTS[k].get("gear", "")))))
-			for i in range(blocks.size() - 1, -1, -1):
-				if not blocks[i]["key"] in choices and blocks[i]["units"] == 0:
-					remove_block(id, i)
 		var missing := choices.filter(func(k): return not displayed(k))
 		for k in missing:
 			if not _h_place(id, k, g):
@@ -263,7 +257,7 @@ func _bot() -> void:
 						remove_block(id, i)
 						break
 				_h_place(id, k, g)
-		if kind != "rack" and missing.is_empty() and not choices.is_empty():
+		if missing.is_empty() and not choices.is_empty():
 			var counts := {}
 			for k in choices:
 				counts[k] = 0
@@ -279,20 +273,34 @@ func _bot() -> void:
 
 
 
+func _h_forge() -> void:
+	_sync_forge_blueprints()
+	if forge_blueprints.is_empty():
+		return
+	var best := ""
+	for mk in FORGE_MATS:
+		if not forge_mat_open(mk):
+			continue
+		if best == "" or int(FORGE_MATS[mk]["tier"]) > int(FORGE_MATS[best]["tier"]) \
+				or (int(FORGE_MATS[mk]["tier"]) == int(FORGE_MATS[best]["tier"]) and int(materials.get(mk, 0)) > int(materials.get(best, 0))):
+			best = mk
+	if best == "":
+		return
+	var bp: Dictionary = forge_blueprints[0]
+	for kind in GEAR_PARTS:
+		for i in bp[kind].size():
+			if str(bp[kind][i]) != best:
+				forge_set_cell(0, kind, i, best)
+
+
 func _h_place(id: String, k: String, g: Vector2i) -> bool:
-	if slot_kind(id) == "forge": # fixed 마네킹 cells: try each
-		for y in g.y:
-			for x in g.x:
-				if place_block(id, k, Vector2i(x, y)):
-					return true
-		return false
 	var at := find_spot(displays[id]["blocks"], g, k) # one search, not place_block per cell (each re-checks slot_choices)
 	return not at.is_empty() and place_block(id, k, at[0], at[1])
 
 
-# Attic inn: 4 beds standing over the back two rows (top-down, 2026-12-11), 4 decorations in front; a better piece replaces a worse one, made when the smith is free.
-const H_INN_SPOTS := [[Vector2i(0, 0), true], [Vector2i(1, 0), true], [Vector2i(2, 0), true], [Vector2i(5, 0), true],
-	[Vector2i(0, 2), false], [Vector2i(1, 2), false], [Vector2i(2, 2), false], [Vector2i(3, 2), false]]
+# Attic inn (5×5): 4 corner beds + 4 floor decorations; a better piece replaces a worse one.
+const H_INN_SPOTS := [[Vector2i(0, 0), true], [Vector2i(4, 0), true], [Vector2i(0, 3), true], [Vector2i(4, 3), true],
+	[Vector2i(1, 0), false], [Vector2i(2, 0), false], [Vector2i(1, 2), false], [Vector2i(2, 2), false]]
 
 
 func _h_inn() -> void:

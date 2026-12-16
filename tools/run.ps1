@@ -12,7 +12,7 @@ robocopy $src $dst /E /XD build keycounter .claude tools /XF keycounter.exe CLAU
 $main = [IO.File]::ReadAllText("$src\main.gd") + "`n" + [IO.File]::ReadAllText($Harness)
 [IO.File]::WriteAllText("$dst\main.gd", $main, (New-Object Text.UTF8Encoding $false))
 if ($fresh) { & $godot --headless --path $dst --import 2>$null | Out-Null }
-Remove-Item "$env:APPDATA\Godot\app_userdata\$Name\save.json" -ErrorAction SilentlyContinue
+Remove-Item "$env:APPDATA\Godot\app_userdata\$Name\save*.json" -ErrorAction SilentlyContinue
 $args_ = @("--path", "`"$dst`"")
 if (-not $Window) { $args_ = @("--headless") + $args_ }
 $p = Start-Process $godot -ArgumentList $args_ -RedirectStandardOutput "$Scratch\out.txt" -RedirectStandardError "$Scratch\err.txt" -PassThru -WindowStyle Hidden
