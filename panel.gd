@@ -101,7 +101,7 @@ func _ready() -> void:
 	tabs = TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer.add_child(tabs)
-	tabs.tab_changed.connect(func(_i): order_sel = ""; map_pick_party = false) # 창고 opens on its first card
+	tabs.tab_changed.connect(func(_i): order_sel = ""; map_pick = "") # 창고 opens on its first card
 	tabs.add_child(_shelf_and_board()) # 진열 first
 	store_root = _order_tab() # no tab of its own (2026-12-15 사용자): 제작 [발주][식재료] and 관리 [재료][트로피] show it
 	var craft := _craft_tab()
@@ -364,7 +364,6 @@ func _refresh_order() -> void:
 	else:
 		p["where"].text = ""
 	p["auto"].set_pressed_no_signal(main.order_settings[k]["auto"])
-
 
 
 # Where a material drops: the first region whose loot has it ("" = none).
@@ -666,7 +665,6 @@ func _craft_rarity(k: String) -> int:
 	if S.FEST_PARTS.has(k):
 		return 0
 	return S.FURNITURE[k]["grade"] if S.FURNITURE.has(k) else S.product_rarity(k)
-
 
 
 func _craft_in_cat(k: String, cat: String = craft_cat) -> bool:
@@ -1171,7 +1169,6 @@ func show_offers() -> void:
 	main._chip_pressed("의뢰")
 
 
-
 # What 지도 lists: a posted one stays, to be changed on the same card. Season hunts come only from the poster.
 func _map_offers() -> Array:
 	return main.job_offers + main.jobs
@@ -1187,15 +1184,18 @@ func _refresh_map_list() -> void:
 	var ids: Array = offers.map(func(o): return o["id"])
 	if map_offer_mode and not offer_sel in ids:
 		map_offer_mode = false
-		map_pick_party = false
+		map_pick = ""
 	if not map_offer_mode:
-		map_pick_party = false
+		map_pick = ""
 	var pick_sig := ""
-	if map_pick_party:
+	if map_pick in ["red", "stamina"]: # only what can be picked; the counts are drawn live
+		var pr = main.find_request(offer_sel)
+		pick_sig = "|PICK|" + ",".join(_pick_tiers(pr).map(func(t): return str(main.have_unit(t) >= _pick_need(pr))))
+	elif map_pick == "party":
 		pick_sig = "|PICK|" + ",".join(main.mercs.map(func(m):
 			var mj = main.merc_job(m["id"])
 			return "%d:%d:%d:%d" % [m["id"], m["rank"], int(round(S.merc_power(m))), mj["id"] if mj != null else -1]))
-	var key := "%s|%s|%s|%s|%s|%s|%d|%s" % [str(map_fold), ",".join(main.deep_regions), ",".join(main.unlocked_regions), ",".join(ids.map(func(i): return str(i))), selected_region, map_offer_mode, offer_sel, map_pick_party]
+	var key := "%s|%s|%s|%s|%s|%s|%d|%s" % [str(map_fold), ",".join(main.deep_regions), ",".join(main.unlocked_regions), ",".join(ids.map(func(i): return str(i))), selected_region, map_offer_mode, offer_sel, map_pick]
 	key += "|" + ",".join(S.REGIONS.keys().map(func(k): return str(main.region_ready(k))))
 	key += "|%d%s" % [main.jobs_version, pick_sig]
 	mini_map.queue_redraw() # grades, fog and counts are drawn live
@@ -1204,8 +1204,12 @@ func _refresh_map_list() -> void:
 		for ch in map_list.get_children():
 			ch.queue_free()
 		map_rows.clear()
-		if map_pick_party:
-			_build_party_picker()
+		pick_cards = []
+		if map_pick != "":
+			if map_pick == "party":
+				_build_party_picker()
+			else:
+				_build_gear_picker()
 			return
 		for k in S.REGIONS:
 			var rk: String = k
@@ -1215,7 +1219,7 @@ func _refresh_map_list() -> void:
 					map_fold[rk] = not map_fold.get(rk, false) # tap again to fold
 				selected_region = rk
 				map_offer_mode = false
-				map_pick_party = false, not open and not main.region_ready(k))
+				map_pick = "", not open and not main.region_ready(k))
 			h.get_parent().custom_minimum_size.y = 40 # a region is a two-line row: told apart from its hunts
 			h.add_child(_ignore(_pic(_region_tex(k)))) # region | name, count | grade flag or lock | gauge (fixed columns on the right)
 			var nm := Label.new()
@@ -1258,7 +1262,9 @@ func _refresh_map_list() -> void:
 			if not open or not map_fold.get(k, false):
 				continue
 			_offer_rows(here, k) # the region's requests right under it (deep ones mixed in)
-	if map_pick_party:
+	if map_pick != "":
+		for b in pick_cards:
+			b.queue_redraw()
 		return
 	for k in map_rows: # live: grade and conquest bar
 		var r: Dictionary = map_rows[k]
@@ -1272,27 +1278,133 @@ func _refresh_map_list() -> void:
 		r["bar"].value = main.region_progress[k]["pct"]
 
 
-func _build_party_picker() -> void:
-	var req = main.find_request(offer_sel)
-	if req == null:
-		map_pick_party = false
-		return
-	var min_r: int = main.job_min_rank(req)
-	var cur_ids: Array = main.job_party(req)
-	var cap: int = S.party_cap(req)
+func _open_pick(what: String) -> void: # a tap on the card's cell; the same cell again goes back to the hunts
+	map_pick = "" if map_pick == what else what
+	refresh()
+
+
+func _pick_top(text: String) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
 	var back := _sub_button("의뢰 목록")
 	back.toggle_mode = false
-	back.pressed.connect(func():
-		map_pick_party = false
-		refresh())
+	back.pressed.connect(func(): _open_pick(""))
 	top.add_child(back)
-	var info := _dim("%s급+  %d/%d" % [S.MERC_RANKS[min_r], cur_ids.size(), cap])
+	var info := _dim(text)
 	info.add_theme_font_size_override("font_size", 11)
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(info)
 	map_list.add_child(top)
+
+
+func _pick_tiers(o) -> Array: # the potions of the open picker
+	if o == null:
+		return []
+	if map_pick == "stamina":
+		return S.STAMINA_TIERS
+	return S.POTION_TIERS + ([S.hazard_item(o)] if S.hazard_item(o) != "" else []) # 체력 1·2·3, then the 엘릭서 for this hunt's danger only
+
+
+func _pick_need(o) -> int:
+	return S.supply_count(o) if map_pick == "red" and o != null else 1
+
+
+# The right list while a potion or the set is picked for the hunt: tap a card and it is on, back to the hunts.
+func _build_gear_picker() -> void:
+	var id := offer_sel
+	var req = main.find_request(id)
+	if req == null:
+		map_pick = ""
+		return
+	if map_pick == "set":
+		_pick_top("장비 세트")
+		for i in main.forge_blueprints.size():
+			var at: int = i
+			var b := _card_button(map_list, func(cb): _draw_set_card(cb, at, req), func():
+				main.set_job_set(id, at)
+				_open_pick(""))
+			b.set_pressed_no_signal(main.job_set(req) == i)
+		return
+	var red := map_pick == "red"
+	var picks: Dictionary = offer_supply if red else offer_stamina
+	var need := _pick_need(req)
+	_pick_top(("체력 물약  %d개씩" if red else "스테미너 물약  %d개씩") % need)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	map_list.add_child(grid)
+	for t in [""] + _pick_tiers(req):
+		var tk: String = t
+		var off: bool = tk != "" and main.have_unit(tk) < need
+		var b := _card_button(grid, func(cb):
+			if tk == "":
+				cb.draw_style_box(_edge_box(Color(0.55, 0.42, 0.28)), Rect2(3, 3, 34, cb.size.y - 6))
+				cb.draw_string(get_theme_default_font(), Vector2(40, 25), "자동" if main.lv("auto_supply") > 0 else "없음", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+				return
+			_card_icon(cb, _icon(tk), _item_edge(tk))
+			cb.draw_string(get_theme_default_font(), Vector2(40, 16), S.PRODUCTS[tk]["name"].trim_suffix(" 물약"), HORIZONTAL_ALIGNMENT_LEFT, cb.size.x - 44, 12, Color.WHITE)
+			var held: int = main.have_unit(tk)
+			_draw_segs(cb, Vector2(40, 33), [["hp", "+%d%%" % int(round(S.potion_survive(tk) * 100)), Color(0.6, 0.95, 0.6)] if red else ["clock", "-%d%%" % int(round(S.STAMINA[tk] * 100)), Color(0.6, 0.95, 0.6)], ["box", "%d" % held, Color.WHITE if held >= need else EMPTY_COL]], cb.size.x - 4),
+			func():
+				picks[id] = tk
+				main.edit_job(id, offer_supply.get(id, ""), true, offer_stamina.get(id, ""))
+				_open_pick(""))
+		b.disabled = off
+		b.modulate.a = 0.5 if off else 1.0
+		b.set_pressed_no_signal(picks.get(id, "") == tk)
+		if tk != "":
+			_mark_item(b, _icon(tk), true)
+		pick_cards.append(b)
+
+
+# A 대장간 set on the picker: its three pieces, 체력·공격, and what it does against this hunt (대비 칸 · 특징).
+func _draw_set_card(b: Button, i: int, o: Dictionary) -> void:
+	var font := get_theme_default_font()
+	var bp: Dictionary = main.forge_blueprints[i]
+	var fake := {"gear_slots": {}, "gems": bp["gems"]}
+	var hp := 0
+	var atk := 0
+	var guard := 0
+	for n in S.GEAR_PARTS.size():
+		var part: String = S.GEAR_PARTS[n]
+		var key := str(bp.get(part, ""))
+		var r := Rect2(3 + n * 36, 3, 34, b.size.y - 6)
+		b.draw_style_box(_edge_box(_item_edge(key) if key != "" else Color(0.55, 0.42, 0.28)), r)
+		var st: Dictionary = S.gear_stats(key)
+		if not st["ok"]:
+			continue
+		fake["gear_slots"][part] = key
+		hp += int(st["hp"])
+		atk += int(st["atk"])
+		guard += int(st["guard"] == S.job_hazard(o))
+		var tex := _icon(key)
+		if tex:
+			var ts: Vector2 = tex.get_size() * maxi(1, floori(34.0 / maxf(tex.get_width(), tex.get_height())))
+			b.draw_texture_rect(tex, Rect2((r.get_center() - ts / 2.0).round(), ts), false)
+	b.draw_string(font, Vector2(116, 16), "세트 %d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+	_draw_segs(b, Vector2(116, 33), [["hp", "+%d" % hp, Color(0.6, 0.95, 0.6)], ["atk", "+%d" % atk, Color(1.0, 0.72, 0.45)]])
+	var tr: String = S.job_trait(o)
+	var marks := [[_hazard_tex(S.job_hazard(o)), guard]]
+	if tr != "":
+		marks.append([_trait_tex(tr), S.gear_bonus(fake)["power"][S.TRAIT_GEM[tr]]])
+	var x := 176.0
+	for mk in marks:
+		b.draw_texture_rect(mk[0], Rect2(x, 6, 12, 12), false)
+		b.draw_string(font, Vector2(x + 14, 16), str(mk[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE if mk[1] > 0 else EMPTY_COL)
+		x += 34.0
+
+
+func _build_party_picker() -> void:
+	var req = main.find_request(offer_sel)
+	if req == null:
+		map_pick = ""
+		return
+	var min_r: int = main.job_min_rank(req)
+	var cur_ids: Array = main.job_party(req)
+	var cap: int = S.party_cap(req)
+	_pick_top("%s급+  %d/%d" % [S.MERC_RANKS[min_r], cur_ids.size(), cap])
 	var ms: Array = main.mercs.duplicate()
 	ms.sort_custom(func(a, b):
 		var a_in: bool = a["id"] in cur_ids
@@ -1338,7 +1450,7 @@ func _build_party_picker() -> void:
 				elif main.assign_party(offer_sel, mid):
 					var updated = main.find_request(offer_sel)
 					if updated == null or main.job_party(updated).size() >= S.party_cap(updated):
-						map_pick_party = false
+						map_pick = ""
 				refresh())
 		b.disabled = off
 		b.set_pressed_no_signal(in_this)
@@ -1381,7 +1493,7 @@ func _offer_rows(list: Array, _k: String) -> void:
 		var oh := _list_row(1, "job", map_offer_mode and id == offer_sel, func():
 			offer_sel = id
 			map_offer_mode = true
-			map_pick_party = false
+			map_pick = ""
 			main.seen_job(id))
 		var face := _frame_cell(oh, _mon_tex(o["monster"]), S.RARITY_COLORS[TIER_EDGE[_orank(o)]], "", 22.0) # who is hunted (교역: what comes back), edged by tier
 		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1391,24 +1503,19 @@ func _offer_rows(list: Array, _k: String) -> void:
 		cl.clip_text = true
 		cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		oh.add_child(_ignore(cl))
-		if not S.is_trade(o):
-			var hz := _pic(_hazard_tex(S.job_hazard(o)))
-			hz.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			hz.custom_minimum_size = Vector2(12, 12)
-			hz.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			oh.add_child(_ignore(hz))
 		var st := HBoxContainer.new()
 		st.custom_minimum_size = Vector2(MAP_BAR_W + MAP_GRADE_W + 8, 0)
 		st.alignment = BoxContainer.ALIGNMENT_END
 		var pcnt: int = main.job_party(o).size()
 		var pcap: int = S.party_cap(o)
 		if pcnt > 0:
-			st.add_child(_ignore(_pic(_ui("member"))))
+			st.add_child(_ignore(_pic(_ui("party"))))
 			var pl := Label.new()
 			pl.text = "%d/%d" % [pcnt, pcap]
 			pl.add_theme_font_size_override("font_size", 11)
 			pl.add_theme_color_override("font_color", Color(0.7, 1.0, 0.7) if pcnt >= pcap else Color(1.0, 0.85, 0.5))
 			st.add_child(_ignore(pl))
+			st.modulate.a = 1.0 if o.get("go", false) else 0.45 # faint: not sent out
 		oh.add_child(_ignore(st))
 		oh.get_parent().tooltip_text = "%s · 파티 %d/%d" % [S.job_title(o), pcnt, pcap]
 
@@ -1419,7 +1526,7 @@ func _refresh_map_offers() -> void:
 	var host: VBoxContainer = map_offer_box
 	var on := map_offer_mode
 	map_offer_box.visible = on # empty, it would still take the height and push the rest down
-	var key := "%s|%d|%d|%s" % [on, offer_sel, main.jobs_version, map_pick_party]
+	var key := "%s|%d|%d|%s" % [on, offer_sel, main.jobs_version, map_pick]
 	if key == map_offers_seen:
 		return
 	map_offers_seen = key
@@ -2313,7 +2420,6 @@ func refresh() -> void:
 	var lv: int = main.rep_level()
 	guild_label.text = "다음 목표: " + main.next_goal()
 	_refresh_audit(lv)
-
 
 
 func _refresh_audit(lv: int) -> void:
@@ -3270,7 +3376,7 @@ func _refresh_menu() -> void:
 	menu_area.queue_redraw()
 
 
-# ---------- 대장간: 마네킹 + 보석 소켓 (docs/기획안_대장간.md) ----------
+# ---------- 대장간: 마네킹 + 보석 소켓 ----------
 
 var forge_area: Control
 var forge_pane := {}
@@ -3282,8 +3388,8 @@ var forge_marks: Array = [] # [[Rect2, tip]] of the numbers in the bottom band, 
 # art/ui/frame_forge.png holds four 96×96 cells (세트 1..4, 2×2); the rects below are in the first one.
 const FORGE_ORG := Vector2(12, 28)
 const FORGE_CELL := 96.0
-const FORGE_PIECES := {"head": Rect2(26, 35, 20, 24), "body": Rect2(26, 81, 20, 24), "weapon": Rect2(74, 49, 20, 48)}
-const FORGE_SOCKETS := {"head": Rect2(48, 39, 16, 16), "body": Rect2(57, 92, 16, 16), "weapon": Rect2(76, 99, 16, 16)}
+const FORGE_PIECES := {"head": Rect2(12, 28, 48, 48), "body": Rect2(12, 76, 48, 48), "weapon": Rect2(60, 28, 48, 96)} # 1 · 1 · 2 of the 4×4 board's cells, no gap
+const FORGE_SOCKETS := {"head": Rect2(41, 57, 16, 16), "body": Rect2(41, 105, 16, 16), "weapon": Rect2(89, 105, 16, 16)} # on the picture, bottom right
 
 
 func _forge_off(i: int) -> Vector2:
@@ -3437,7 +3543,9 @@ func _draw_forge() -> void:
 		var off := _forge_off(i)
 		var cell := Rect2(FORGE_ORG + off, Vector2(FORGE_CELL, FORGE_CELL))
 		if i >= open:
-			forge_area.draw_rect(cell.grow(-3), Color(0, 0, 0, 0.6))
+			for part in FORGE_PIECES:
+				_draw_cell_line(forge_area, Rect2(FORGE_PIECES[part].position + off, FORGE_PIECES[part].size).grow(-1))
+			forge_area.draw_rect(cell.grow(-1), Color(0, 0, 0, 0.6))
 			var lock := _lock_tex()
 			var mid := cell.get_center().round()
 			if lock:
@@ -3449,12 +3557,14 @@ func _draw_forge() -> void:
 			var r: Rect2 = FORGE_PIECES[part]
 			r.position += off
 			var key: String = bp.get(part, "")
-			var tex: Texture2D = _icon(key) if key != "" else null
+			var tex: Texture2D = _icon(key) if key != "" else null # empty: the picture's mannequin and hanger show (2026-12-16 사용자)
+			var on: bool = i == forge_set and forge_sel == part
+			_draw_cell_line(forge_area, r.grow(-1))
+			if key != "":
+				forge_area.draw_style_box(_flat(Color(0.05, 0.035, 0.025, 0.3), Color(1.0, 0.85, 0.3) if on else _item_edge(key), 2 if on else 1, 0), r.grow(-1)) # thin: the mannequin wears it
 			if tex:
-				var ts: Vector2 = tex.get_size() * 2
+				var ts: Vector2 = tex.get_size() * 3
 				forge_area.draw_texture_rect(tex, Rect2((r.get_center() - ts / 2.0).round(), ts), false, Color.WHITE if main.gear_can_make(key) else Color(1, 1, 1, 0.48))
-			if i == forge_set and forge_sel == part:
-				forge_area.draw_style_box(_flat(Color.TRANSPARENT, Color(1.0, 0.85, 0.3), 1, 0), r.grow(2))
 		for part in FORGE_SOCKETS:
 			var r: Rect2 = FORGE_SOCKETS[part]
 			r.position += off
@@ -3466,6 +3576,7 @@ func _draw_forge() -> void:
 			if gem != "":
 				forge_area.draw_texture(_gem_tex(gem), r.position + Vector2(2, 2))
 		forge_area.draw_string(font, cell.position + Vector2(5, 13), "%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.85, 0.3) if i == forge_set else Color(0.7, 0.62, 0.5, 0.7))
+	_draw_zones(forge_area)
 	# the tapped mannequin's 대비 and 특징, on the wooden band under the cells; what is 0 stays out
 	forge_marks = []
 	if forge_set >= open:
@@ -4051,9 +4162,9 @@ func _borigin() -> Vector2: # top-left of the cells
 
 
 var map_offer_box: VBoxContainer # 의뢰 tab: the picked request's choices
-var map_pick_party := false      # 의뢰 tab: right panel shows guild member picker for offer_sel
+var map_pick := "" # 의뢰 tab: what the right panel picks for offer_sel: "party" · "red" · "stamina" · "set", "" = the hunt list
+var pick_cards: Array = [] # its cards, redrawn live (counts)
 var map_offers_seen := ""
-var offer_pick := {}         # offer id -> bounty preset picked: 0 적음 / 1 중간 / 2 많음 (kept across rebuilds)
 var offer_supply := {}       # offer id -> potion sent along ("" = none)
 var offer_stamina := {}      # offer id -> 스테미너 물약 sent along ("" = none)
 const TIER_EDGE := [0, 0, 1, 1, 2, 2, 2] # tier -> rarity colour of the card's icon frame (F·E / D·C / B up)
@@ -4157,22 +4268,15 @@ func _ui2x(key: String) -> Texture2D:
 	return icons[k]
 
 
-# The picked request's choices: bounty, supplies, post or turn down. A posted job shows the same card and
+# The picked request's choices: supplies, post or turn down. A posted job shows the same card and
 # every tap changes it at once (main.edit_job); it only has 내리기 at the bottom.
 func _offer_side(parent: Control, o: Dictionary) -> void:
 	var id: int = o["id"]
 	var posted: bool = o.has("state")
-	var presets: Array = S.bounty_presets(o["reward"])
-	var cur := int(o.get("bounty_pref", o.get("bounty", presets[1]))) # what is set on the hunt, posted or not
-	var near := 0
-	for i in 3:
-		if absi(presets[i] - cur) < absi(presets[near] - cur):
-			near = i
-	offer_pick[id] = near
 	offer_supply[id] = o.get("supply_pref", "")
 	offer_stamina[id] = o.get("stamina_pref", "")
 	var apply := func():
-		main.edit_job(id, presets[offer_pick.get(id, 1)], offer_supply.get(id, ""), true, offer_stamina.get(id, ""))
+		main.edit_job(id, offer_supply.get(id, ""), true, offer_stamina.get(id, ""))
 	var box := _card(parent)
 	box.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4202,7 +4306,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var stats := HBoxContainer.new() # 전투력 | 생존, the name's second line, where the other panes have their price
 	stats.add_theme_constant_override("separation", 8)
 	named.add_child(stats)
-	var pwr := _chip(stats, "power", "파티 전투력 / 요구 전투력", 52)
+	var pwr := _chip(stats, "power", "파견 인원 / 필요 인원" if trade else "요구 전투력: 파티가 넘으면 초록", 52)
 	var cut := VSeparator.new()
 	cut.modulate = Color(1, 1, 1, 0.4)
 	stats.add_child(cut)
@@ -4257,7 +4361,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	if trade:
 		for k in S.TRADES[o["monster"]]["get"]:
 			gets[k] = _need_chip(rew, k, "받음: %s" % _got_name(k))
-	var haul := {} # material -> the number under its cell, at the picked bounty
+	var haul := {} # material -> the number under its cell
 	var loot_keys: Array = [] if trade else S.MONSTERS[o["monster"]].get("loot", S.REGIONS[region]["loot"]).keys()
 	if not trade and S.MONSTERS[o["monster"]].has("extra"):
 		loot_keys.append(S.MONSTERS[o["monster"]]["extra"])
@@ -4306,92 +4410,64 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 			_cell_style(slot_btn, S.RARITY_COLORS[TIER_EDGE[rk]])
 			slot_btn.icon = _portrait(m["sprite"]) if m != null else null
 			var eff: Vector2i = S.merc_eff(m) if m != null else Vector2i.ZERO
-			sub.text = "%s·%d" % [S.MERC_RANKS[rk], int(round(S.merc_power(m)))] if m != null else ""
+			sub.text = "%d" % int(round(S.merc_power(m))) if m != null else ""
 			sub.add_theme_color_override("font_color", Color(0.95, 0.9, 0.8))
 			subs.append(sub)
 			slot_btn.tooltip_text = "%s (%s급 · 전투력 %d · 체력 %d · 공격 %d)\n누르면 배치 해제" % [main.merc_label(m), S.MERC_RANKS[rk], int(round(S.merc_power(m))), eff.x, eff.y] if m != null else ""
 			slot_btn.pressed.connect(func():
 				main.unassign_party(id, mid)
-				map_pick_party = false
+				map_pick = ""
 				refresh())
 		else:
-			_cell_style(slot_btn, Color(1.0, 0.85, 0.3) if map_pick_party else Color(0.55, 0.42, 0.28))
+			_cell_style(slot_btn, Color(1.0, 0.85, 0.3) if map_pick == "party" else Color(0.55, 0.42, 0.28))
 			slot_btn.text = "+"
-			slot_btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4) if map_pick_party else Color(0.7, 0.6, 0.48))
+			slot_btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4) if map_pick == "party" else Color(0.7, 0.6, 0.48))
 			slot_btn.tooltip_text = "누르면 오른쪽에서 길드원 선택"
 			sub.text = " "
 			slot_btn.pressed.connect(func():
-				map_pick_party = not map_pick_party
-				refresh())
+				_open_pick("party"))
 		scol.add_child(slot_btn)
 		scol.add_child(sub)
 		prow.add_child(scol)
-	var sets := {} # < 세트 n >: which 대장간 set this hunt leaves in
+	var sets: Button = null # which 대장간 set this hunt leaves in: tapped, the list is on the right
 	if not trade and main.forge_blueprints.size() > 1:
 		var sgap := Control.new()
 		sgap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		prow.add_child(sgap)
-		var srow := HBoxContainer.new()
-		srow.add_theme_constant_override("separation", 2)
-		srow.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		var sl := Label.new()
-		sl.custom_minimum_size = Vector2(34, 36)
-		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		sl.add_theme_font_size_override("font_size", 11)
-		var sarrows := []
-		for step in [-1, 1]:
-			var sb := _step_arrow(step)
-			sb.pressed.connect(func():
-				var j = main.find_request(id)
-				if j != null:
-					main.set_job_set(id, main.job_set(j) + step)
-					refresh())
-			sarrows.append([sb, step])
-		srow.add_child(sarrows[0][0])
-		srow.add_child(sl)
-		srow.add_child(sarrows[1][0])
-		prow.add_child(srow)
-		sets = {"label": sl, "arrows": sarrows}
+		sets = _cell_button(Color(1.0, 0.85, 0.3) if map_pick == "set" else Color(0.55, 0.42, 0.28))
+		sets.toggle_mode = false
+		sets.custom_minimum_size.x = 52
+		sets.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		sets.add_theme_font_size_override("font_size", 11)
+		sets.tooltip_text = "누르면 오른쪽에서 장비 세트 선택"
+		sets.pressed.connect(_open_pick.bind("set"))
+		prow.add_child(sets)
 	box.add_child(prow)
 	var fill := Control.new() # info on top, the touch rows at the bottom
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(fill)
 	var lower := HBoxContainer.new() # one row: 현상금 at the left end, the potions at the right end
 	lower.add_theme_constant_override("separation", 2)
-	var bcells := HBoxContainer.new()
-	bcells.add_theme_constant_override("separation", 4)
-	lower.add_child(bcells)
-	var tiers_btn := [] # the bounty at the left end of the row, one cell per tier with its sum under it
-	var tiers_num := []
-	for t in 3:
-		var tcol := VBoxContainer.new()
-		tcol.add_theme_constant_override("separation", 0)
-		tcol.size_flags_vertical = Control.SIZE_SHRINK_END
-		var tier := _cell_button(Color(0.55, 0.42, 0.28))
-		tier.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		tier.icon = _ui("bounty_%d" % (t + 1)) # one coin, a pile, a sack: 16 px at 2×
-		tier.pressed.connect(func():
-			offer_pick[id] = t
-			apply.call())
-		tcol.add_child(tier)
-		var sum := HBoxContainer.new() # where the potion cells have their count
-		sum.alignment = BoxContainer.ALIGNMENT_CENTER
-		sum.add_theme_constant_override("separation", 1)
-		sum.mouse_filter = Control.MOUSE_FILTER_PASS
-		sum.tooltip_text = "현상금\n의뢰 수락 시 골드가 차감됩니다."
-		var coin := _pic(_ui("gold"))
-		coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		coin.custom_minimum_size = Vector2(10, 10)
-		coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		sum.add_child(coin)
-		var cnum := Label.new()
-		cnum.add_theme_font_size_override("font_size", 10)
-		sum.add_child(cnum)
-		tcol.add_child(sum)
-		bcells.add_child(tcol)
-		tiers_btn.append(tier)
-		tiers_num.append(cnum)
+	var cost := HBoxContainer.new() # what one trip costs: shown, nothing to pick (2026-12-16 사용자)
+	cost.add_theme_constant_override("separation", 3)
+	cost.mouse_filter = Control.MOUSE_FILTER_PASS
+	cost.add_child(_pic(_ui("gold")))
+	var cnum := Label.new()
+	cnum.add_theme_font_size_override("font_size", 12)
+	cost.add_child(cnum)
+	lower.add_child(cost)
+	var go := Button.new() # the party waits for this, then repeats by itself
+	go.focus_mode = Control.FOCUS_NONE
+	go.custom_minimum_size = Vector2(52, 28)
+	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	go.pressed.connect(func():
+		var now = main.find_request(id)
+		main.set_go(id, now != null and not now.get("go", false))
+		refresh())
+	var goair := Control.new()
+	goair.custom_minimum_size = Vector2(6, 0)
+	lower.add_child(goair)
+	lower.add_child(go)
 	var room := Control.new()
 	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lower.add_child(room)
@@ -4399,94 +4475,41 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	mid.add_theme_constant_override("separation", 6)
 	mid.modulate = Color(1, 1, 1, 0.4)
 	lower.add_child(mid)
-	var potrow := HBoxContainer.new() # [< 빨강 >] | [< 스테미너 >]: any number of tiers fits
-	var red: Array = S.POTION_TIERS.duplicate() # 체력 1·2·3, then the 엘릭서 for this hunt's danger only
-	if S.hazard_item(o) != "":
-		red.append(S.hazard_item(o))
-	potrow.add_theme_constant_override("separation", 3)
+	var potrow := HBoxContainer.new() # the two potion cells: tapped, the list is on the right
+	potrow.add_theme_constant_override("separation", 6)
 	var pots := []
-	var kinds := [[red, offer_supply, true, "체력"], [S.STAMINA_TIERS, offer_stamina, false, "스테미너"]]
-	for kind in kinds:
-		var ghost: bool = trade and kind[2] # nobody dies on a trade: the red one shows, faded and shut
-		var tiers: Array = [""] + kind[0] # the empty cell first: what is shown is what goes
-		var picks: Dictionary = kind[1]
-		if potrow.get_child_count() > 0:
-			var gsep := VSeparator.new()
-			gsep.add_theme_constant_override("separation", 6)
-			gsep.modulate = Color(1, 1, 1, 0.4)
-			potrow.add_child(gsep)
-		var memo := "%d:%s" % [id, kind[3]]
-		var need: int = S.supply_count(o) if kind[2] else 1
-		var arrows := []
-		for step in [-1, 1]: # a sent potion changes with them
-			var ab := _step_arrow(step)
-			ab.pressed.connect(func():
-				var next: int = clampi(_pot_tier(memo, tiers, picks.get(id, "")) + step, 0, tiers.size() - 1)
-				var tk: String = tiers[next]
-				pot_tiers[memo] = next
-				picks[id] = tk if tk == "" or main.have_unit(tk) >= need else "" # too few: shown faint, not sent
-				apply.call()
-				refresh())
-			arrows.append([ab, step])
+	for kind in ["red", "stamina"]:
+		var ghost: bool = trade and kind == "red" # nobody dies on a trade: the red one shows, faded and shut
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
 		var num := Label.new()
 		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		num.add_theme_font_size_override("font_size", 10)
-		var cell := _frame_cell(col, null, Color(0.55, 0.42, 0.28))
+		num.text = " "
+		var first: String = (S.POTION_TIERS if kind == "red" else S.STAMINA_TIERS)[0]
+		var cell := _frame_cell(col, _icon(first), Color(0.55, 0.42, 0.28))
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
 		col.add_child(num)
-		potrow.add_child(arrows[0][0])
 		potrow.add_child(col)
-		potrow.add_child(arrows[1][0])
 		if ghost:
-			for n in [arrows[0][0], col, arrows[1][0]]:
-				n.modulate.a = 0.35
-			for ar in arrows:
-				ar[0].disabled = true
-			var gpic: TextureRect = cell.get_child(0).get_child(0) # the red bottle, as _refresh paints an empty pick
-			gpic.texture = _icon(S.POTION_TIERS[0])
-			if gpic.texture:
-				gpic.custom_minimum_size = gpic.texture.get_size() * maxi(1, floori(32.0 / maxf(gpic.texture.get_width(), gpic.texture.get_height())))
+			col.modulate.a = 0.35
 			cell.tooltip_text = "교역은 다치지 않아서 체력 물약이 필요 없어요"
-			num.text = " "
-		else:
-			pots.append({"cell": cell, "num": num, "arrows": arrows, "tiers": tiers, "picks": picks, "potion": kind[2], "memo": memo})
+			continue
+		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		cell.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				_open_pick(kind))
+		pots.append({"cell": cell, "num": num, "first": first, "picks": offer_supply if kind == "red" else offer_stamina, "potion": kind == "red", "kind": kind})
 	potrow.size_flags_vertical = Control.SIZE_SHRINK_END # cells and the number line level with the 현상금 ones
 	lower.add_child(potrow)
 	box.add_child(lower)
-	side = {"id": id, "o": o, "trait": trait_box, "guard": guard, "subs": subs, "sets": sets, "pwr": pwr, "honor": honor, "pots": pots, "n": S.supply_count(o), "cost": tiers_btn, "cnum": tiers_num, "surv": surv, "span": span, "haul": haul, "give": give, "gets": gets}
-
-
-func _step_arrow(step: int) -> Button: # the card's small < >, as the left switch's
-	var ab := Button.new()
-	ab.focus_mode = Control.FOCUS_NONE
-	ab.text = "<" if step < 0 else ">"
-	ab.custom_minimum_size = Vector2(12, 36)
-	for st in ["normal", "hover", "pressed", "disabled"]: # the theme's look, without its side padding
-		var asb: StyleBox = get_theme_stylebox(st, "Button").duplicate()
-		asb.content_margin_left = 1
-		asb.content_margin_right = 1
-		ab.add_theme_stylebox_override(st, asb)
-	ab.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	ab.add_theme_font_size_override("font_size", 11)
-	return ab
-
-
-var pot_tiers := {} # "<hunt id>:<kind>" -> the step shown (0 = the empty cell); only a too-few one differs from what is sent
-
-
-# The step a potion cell shows: the one sent, else the one looked at last.
-func _pot_tier(memo: String, tiers: Array, cur: String) -> int:
-	if cur != "":
-		pot_tiers[memo] = maxi(0, tiers.find(cur))
-	return pot_tiers.get(memo, 0)
+	side = {"id": id, "o": o, "trait": trait_box, "guard": guard, "subs": subs, "sets": sets, "pwr": pwr, "honor": honor, "pots": pots, "n": S.supply_count(o), "cost": cost, "cnum": cnum, "go": go, "surv": surv, "span": span, "haul": haul, "give": give, "gets": gets}
 
 
 const NONE_LEFT := Color(0.45, 0.45, 0.45, 0.45) # a potion cell with none in the warehouse
 
 
-# A 36 px pick cell of the hunt card (현상금 coins, potions): a dark square, gold edge while picked.
+# A 36 px pick cell of the hunt card (party, potions): a dark square, gold edge while picked.
 func _cell_style(b: Button, edge: Color) -> void:
 	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var cs := StyleBoxFlat.new()
@@ -4579,60 +4602,47 @@ func _refresh_jobs() -> void:
 		var id: int = side["id"]
 		var live_o = main.find_request(id)
 		var o: Dictionary = live_o if live_o != null else side["o"]
-		var reward: int = o["reward"]
-		var at: int = offer_pick.get(id, 1)
-		var bounty: int = S.bounty_presets(reward)[at]
-		for t in 3: # the picked cell bright, the others faint like an unpicked potion
-			var sum: int = S.bounty_presets(reward)[t]
-			var tier: Button = side["cost"][t]
-			tier.set_pressed_no_signal(t == at)
-			tier.modulate = Color.WHITE if t == at else Color(1, 1, 1, 0.4)
-			tier.tooltip_text = "현상금 %dG\n출동 시 골드가 차감됩니다." % sum
-			side["cnum"][t].text = "-%d" % sum
-			side["cnum"][t].add_theme_color_override("font_color", Color.WHITE) # gold paid out: white (2026-12-14 사용자)
-		var preview := o.duplicate() # as it would be with the picked bounty, potion and set
+		var bounty: int = S.bounty_of(o)
+		side["cnum"].text = "-%d" % bounty
+		side["cnum"].add_theme_color_override("font_color", Color.WHITE if main.wallet >= bounty else Color(1.0, 0.45, 0.4)) # red: the party waits for gold
+		var going_on: bool = o.get("go", false)
+		side["go"].disabled = main.job_party(o).is_empty()
+		side["go"].text = "멈춤" if going_on and not side["go"].disabled else "출동"
+		side["go"].tooltip_text = "길드원을 먼저 넣어요" if side["go"].disabled else "돌아오면 쉬어요" if going_on else "떠나고, 돌아오면 알아서 반복해요"
+		side["cost"].tooltip_text = "현상금 %dG\n출동할 때마다 나가요" % bounty
+		var preview := o.duplicate() # as it would be with the picked potion and set
 		preview.erase("state") # the next trip's party, not the crew out now
 		var ms: Array = main.dressed_party(preview)
 		for si in mini(ms.size(), side["subs"].size()):
-			side["subs"][si].text = "%s·%d" % [S.MERC_RANKS[clampi(int(ms[si]["rank"]), 0, S.MERC_RANKS.size() - 1)], int(round(S.merc_power(ms[si])))]
-		if not side["sets"].is_empty():
-			var at_set: int = main.job_set(o)
-			side["sets"]["label"].text = "세트 %d" % (at_set + 1)
-			_switch_ends(side["sets"]["arrows"], at_set, main.forge_blueprints.size())
-			for ar in side["sets"]["arrows"]:
-				ar[0].modulate.a = 0.35 if ar[0].disabled else 1.0
+			side["subs"][si].text = "%d" % int(round(S.merc_power(ms[si])))
+		if side["sets"] != null:
+			side["sets"].text = "세트 %d" % (main.job_set(o) + 1)
 		if S.is_trade(o):
 			side["pwr"].text = "%d/%d" % [ms.size(), S.party_cap(o)]
 			side["pwr"].add_theme_color_override("font_color", Color(0.6, 0.95, 0.6) if not ms.is_empty() else Color(0.7, 0.7, 0.7))
 		else:
 			var cur_p: int = int(round(S.party_power(ms)))
 			var need_p: int = int(round(S.party_difficulty(o)))
-			side["pwr"].text = "%d/%d" % [cur_p, need_p]
+			side["pwr"].text = "%d" % need_p
 			side["pwr"].add_theme_color_override("font_color", Color(0.6, 0.95, 0.6) if cur_p >= need_p else Color(1.0, 0.78, 0.35) if cur_p > 0 else Color(0.7, 0.7, 0.7))
 		var going: Array = main.supply_pick(o) # what really goes along, 자동 보급 included
-		preview["bounty"] = bounty
 		preview["stamina"] = going[1]
-		for pt in side["pots"]: # one cell per kind, stepped with < >: the potion shown is the one sent; faint = too few
-			var tiers: Array = pt["tiers"]
-			var at_tier := _pot_tier(pt["memo"], tiers, pt["picks"].get(id, ""))
-			var tk: String = tiers[at_tier]
+		for pt in side["pots"]: # the potion shown is the one sent; faint = too few
+			var tk: String = pt["picks"].get(id, "")
 			if tk == "" and main.lv("auto_supply") > 0: # an empty cell shows what 자동 보급 puts there
 				tk = going[0 if pt["potion"] else 1]
-			_switch_ends(pt["arrows"], at_tier, tiers.size())
-			for ar in pt["arrows"]: # unlike the left switch's head, an end arrow stays, faint like a disabled one
-				ar[0].modulate.a = 0.35 if ar[0].disabled else 1.0
 			var cell: PanelContainer = pt["cell"]
-			var tex: Texture2D = _icon(tk if tk != "" else tiers[1]) # empty: a shade of the first bottle of its kind
+			var tex: Texture2D = _icon(tk if tk != "" else pt["first"]) # empty: a shade of the first bottle of its kind
 			var pic: TextureRect = cell.get_child(0).get_child(0)
 			pic.texture = tex
 			pic.self_modulate = Color.WHITE if tk != "" else Color(0.35, 0.3, 0.27)
 			pic.custom_minimum_size = tex.get_size() * maxi(1, floori(32.0 / maxf(tex.get_width(), tex.get_height()))) if tex else Vector2.ZERO # as _frame_cell
-			(cell.get_theme_stylebox("panel") as StyleBoxFlat).border_color = _item_edge(tk) if tk != "" else Color(0.55, 0.42, 0.28)
+			(cell.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(1.0, 0.85, 0.3) if map_pick == pt["kind"] else _item_edge(tk) if tk != "" else Color(0.55, 0.42, 0.28)
 			var held: int = main.have_unit(tk) if tk != "" else 0
 			pt["num"].text = str(held) if tk != "" else " "
 			cell.modulate = Color.WHITE if tk == "" else NONE_LEFT if held < (side["n"] if pt["potion"] else 1) else Color.WHITE
 			if tk == "":
-				cell.tooltip_text = "물약 없음"
+				cell.tooltip_text = "누르면 오른쪽에서 물약 선택"
 				continue
 			var effect := "소요 시간 -%d%%" % int(round(S.STAMINA[tk] * 100)) if not pt["potion"] else "생존률 +%d%%" % int(round(S.potion_survive(tk) * 100)) # the potion's own number, not the job's
 			var region = S.HAZARD.find_key(tk)
@@ -6016,7 +6026,6 @@ func _fx_upg_rect(k: String) -> Rect2:
 		"workshop": return Rect2(S.WORKSHOP_X + 2, S.WORKSHOP_FEET - 26, 46, 26)
 		"forge": return Rect2(S.WORKSHOP_X + 46, S.WORKSHOP_FEET - 20, 26, 20)
 		"pub": return Rect2(S.PUB_X + 4, f2 - 42, 52, 42)
-
 
 
 	return Rect2()

@@ -51,9 +51,9 @@ func _rules() -> void:
 		for b in displays[id]["blocks"]:
 			b["units"] = 0
 	_recount()
-	var tj := {"id": 9001, "monster": "tr_meadow_bed", "count": 1, "reward": trade_worth("tr_meadow_bed"), "party": [mercs[0]["id"]], "bounty_pref": 5}
+	var tj := {"id": 9001, "monster": "tr_meadow_bed", "count": 1, "reward": trade_worth("tr_meadow_bed"), "party": [mercs[0]["id"]]}
 	job_offers.append(tj)
-	var full := 5 + 8 * buy_cost("herb") + 6 * buy_cost("bread")
+	var full := bounty_of(tj) + 8 * buy_cost("herb") + 6 * buy_cost("bread")
 	wallet = full - 1.0
 	_dispatch_party(tj)
 	_rc(tj in job_offers and wallet == full - 1.0, "a trade it can't pay for stays")
@@ -92,6 +92,29 @@ func _rules() -> void:
 	assign_party(sl["id"], mercs[4]["id"])
 	revive(fallen.size() - 1, true)
 	_rc(job_party(sl).size() == party_cap(sl) and not v["id"] in job_party(sl), "a filled place stays filled")
+	# a party waits for [출동], then repeats; a new party waits again (2026-12-16)
+	var gj := {"id": 9050, "monster": "slime", "count": 4, "reward": 10, "party": []}
+	job_offers.append(gj)
+	wallet = 5000.0
+	mercs[5]["state"] = "idle"
+	_rc(assign_party(9050, mercs[5]["id"]), "a member joins")
+	for i in 40:
+		await get_tree().process_frame
+	_rc(gj in job_offers and not gj["go"], "no [출동], no trip")
+	mercs[5]["state"] = "idle" # may have gone shopping meanwhile
+	set_go(9050, true)
+	for i in 40:
+		mercs[5]["state"] = "idle" if gj in job_offers else mercs[5]["state"]
+		await get_tree().process_frame
+	_rc(not gj in job_offers and find_request(9050) != null, "[출동] sends the party")
+	var out_j: Dictionary = find_request(9050)
+	_return_to_offer(out_j)
+	_rc(find_request(9050)["go"], "back home, it goes again")
+	unassign_party(9050, mercs[5]["id"])
+	assign_party(9050, mercs[5]["id"])
+	_rc(not find_request(9050)["go"], "a new party waits")
+	job_offers.erase(find_request(9050))
+	mercs[5]["state"] = "idle"
 	# 의뢰마다 장비 세트: 위험 · 대비 칸 · 갈아입기 (2026-12-16)
 	upgrades["forge_size"]["level"] = 1
 	_sync_forge_blueprints()

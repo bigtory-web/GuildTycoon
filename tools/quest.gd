@@ -51,6 +51,7 @@ func _physics_process(_d: float) -> void:
 			if not job_offers.is_empty() and not mercs.is_empty():
 				for m in mercs:
 					if assign_party(job_offers[0]["id"], m["id"]):
+						set_go(job_offers[0]["id"], true)
 						break
 		5:
 			buy("pub")

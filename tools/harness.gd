@@ -13,7 +13,7 @@ var _h_bought: Array = []
 var _h_wallet_lo := 1e9
 var _h_every := float(OS.get_environment("CS_EVERY")) # game seconds between the bot's check-ins (0 = always there)
 var _h_next := 0.0
-# play style (CS_STYLE): spender = spends everything, high bounties / saver = keeps the next wage + 100 back, low bounties /
+# play style (CS_STYLE): spender = spends everything / saver = keeps the next wage + 100 back /
 # jobs = board and potions first, no ads / lazy = like spender but only checks in every CS_EVERY seconds
 var _h_style := OS.get_environment("CS_STYLE") if OS.get_environment("CS_STYLE") != "" else "spender"
 var _h_seed := int(OS.get_environment("CS_SEED")) if OS.get_environment("CS_SEED") != "" else 0
@@ -26,7 +26,6 @@ var _h_vis_t := 0.0
 var _h_act := {"shop": 0.0, "pub": 0.0, "board": 0.0, "sell": 0.0, "leave": 0.0}
 var _h_last_fallen := 0
 var _h_deaths_day := 0
-const H_BOUNTY := {"spender": 2, "saver": 0, "jobs": 1, "lazy": 1}
 
 
 func _physics_process(_d: float) -> void:
@@ -175,7 +174,7 @@ func _bot() -> void:
 			sup = hazard_item(o)
 		if _h_style == "saver" and wallet < reserve and job_party(o).is_empty():
 			continue
-		edit_job(o["id"], bounty_presets(o["reward"])[H_BOUNTY.get(_h_style, 1)], sup, true, "stamina3")
+		edit_job(o["id"], sup, true, "stamina3")
 		var cap := party_cap(o)
 		var cur := job_party(o)
 		if cur.size() < cap:
@@ -189,6 +188,8 @@ func _bot() -> void:
 				if job_party(o).size() >= cap:
 					break
 				assign_party(o["id"], m["id"])
+		if not job_party(o).is_empty() and not o.get("go", false):
+			set_go(o["id"], true)
 	# --- revive: a real player brings back the fallen before anything else (cheapest first) ---
 	if fallen.size() > 0 and mercs.size() < 3:
 		var best := -1
@@ -270,7 +271,6 @@ func _bot() -> void:
 			for k in order_k:
 				if _h_place(id, k, g):
 					break
-
 
 
 func _h_forge() -> void:

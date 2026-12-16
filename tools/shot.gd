@@ -53,6 +53,7 @@ func _physics_process(_d: float) -> void:
 		if job_offers.size() > 0:
 			for m in mercs.slice(0, 2): # a party on the first hunt: it leaves at once
 				assign_party(job_offers[0]["id"], m["id"])
+			set_go(job_offers[0]["id"], true)
 		if not panel.visible and _s_tabs[0] != "":
 			toggle_panel()
 	if _s_f == _s_start - 60 and OS.get_environment("CS_MENU") != "": # pub open, a few recipes on the 메뉴판 and this 데코 ("" = none)

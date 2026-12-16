@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lcjuwvyge2lf"
-path="res://.godot/imported/bounty_1.png-3761d24da3f0654418524f532c4e8209.ctex"
+uid="uid://bxbvpopoyn2t6"
+path="res://.godot/imported/party.png-b7d820df98185022a25a7efa2251d938.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/bounty_1.png"
-dest_files=["res://.godot/imported/bounty_1.png-3761d24da3f0654418524f532c4e8209.ctex"]
+source_file="res://art/ui/party.png"
+dest_files=["res://.godot/imported/party.png-b7d820df98185022a25a7efa2251d938.ctex"]
 
 [params]
 
