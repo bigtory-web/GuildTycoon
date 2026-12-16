@@ -277,20 +277,21 @@ func _h_forge() -> void:
 	_sync_forge_blueprints()
 	if forge_blueprints.is_empty():
 		return
-	var best := ""
-	for mk in FORGE_MATS:
-		if not forge_mat_open(mk):
-			continue
-		if best == "" or int(FORGE_MATS[mk]["tier"]) > int(FORGE_MATS[best]["tier"]) \
-				or (int(FORGE_MATS[mk]["tier"]) == int(FORGE_MATS[best]["tier"]) and int(materials.get(mk, 0)) > int(materials.get(best, 0))):
-			best = mk
-	if best == "":
-		return
 	var bp: Dictionary = forge_blueprints[0]
-	for kind in GEAR_PARTS:
-		for i in bp[kind].size():
-			if str(bp[kind][i]) != best:
-				forge_set_cell(0, kind, i, best)
+	for part in GEAR_PARTS:
+		for t in range(FORGE_REGION_ORDER.size(), 0, -1):
+			var k := part_key(part, t)
+			if unlocked(k):
+				if bp[part] != k:
+					forge_put(0, k)
+				break
+	for g in ["atk_1", "atk_2", "atk_3"]:
+		while gem_can_make(g):
+			gem_make(g)
+	for part in GEAR_PARTS:
+		for g in ["atk_3", "atk_2", "atk_1"]:
+			if str(bp["gems"].get(part, "")) < g and forge_gem(0, part, g):
+				break
 
 
 func _h_place(id: String, k: String, g: Vector2i) -> bool:

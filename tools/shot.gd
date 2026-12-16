@@ -249,9 +249,11 @@ func _physics_process(_d: float) -> void:
 	if _s_f == _s_start - 5 and OS.get_environment("CS_GEAR") != "": # blueprints on the 대장간 page, the first member wearing the set
 		unlocked_regions.assign(["meadow", "forest"])
 		for part in ["head", "body", "weapon"]:
-			forge_blueprints[0][part] = forge_fill(part, "ore")
+			forge_blueprints[0][part] = part_key(part, 3)
+		gems = {"spd_1": 2, "hit_2": 1, "crit_3": 4, "atk_1": 1}
+		forge_blueprints[0]["gems"] = {"weapon": "crit_3", "head": "hit_2"}
 		if not mercs.is_empty():
-			mercs[0]["gear_slots"] = {"head": forge_fill("head", "pelt"), "body": forge_fill("body", "pelt"), "weapon": forge_fill("weapon", "pelt")}
+			mercs[0]["gear_slots"] = {"head": "head_forest", "body": "body_forest", "weapon": "wpn_forest"}
 			mercs[0]["uses"] = {"head": 7, "body": 10, "weapon": 2}
 			mercs[0]["plus"] = {"weapon": 2}
 			mercs[0]["revealed"] = true
