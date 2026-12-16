@@ -68,46 +68,50 @@ const NIGHT_SPEED := 4.0     # 06-24 takes 225 real seconds, 00-06 only about 19
 const DAY_START_HOUR := 0.0  # a guild day (and its receipt) closes at 24:00 with the day's result card (2026-12-14 사용자)
 const MAX_RECEIPTS := 30
 # character sprites (art/<name>.png, 8 frames of 64x64 in a row)
-const TOWNSFOLK := ["vine", "horn", "coral", "spark", "rain", "song"] # customers only: never a mercenary's picture
-# 용병 명단 (2026-12-12 사용자: 고용 없음; 2026-12-15 사용자: 3배 확대 + 지역 등급 C·B·A·S 업마다 보충, 그림 16종 재사용·이름으로 구분).
+const TOWNSFOLK := ["wolf", "dancer", "boar", "fox", "drum", "squire", "batling", "valkyrie", "assassin", "demonlord"] # customers only (타이니 히어로즈 전사·암살자): never a member's picture
+# 용병 명단 (2026-12-12 사용자: 고용 없음; 2026-12-15: 지역 등급 C·B·A·S 업마다 보충; 2026-12-16: 그림은 타이니 히어로즈 영웅, 직업은 그림대로, 이름으로 구분).
 # [sprite, name, region, region grade it joins at (-1 = when the region opens), rank on joining, quirk]
 const MERC_ROSTER := [
-	# 초원 (시작 9명 + C/B/A/S 각 1명 = 13명)
-	["slinger", "레온", "meadow", -1, 0, "loyal"], ["monk", "미라", "meadow", -1, 0, "timid"], ["piper", "카일", "meadow", -1, 1, "shopper"],
-	["slinger", "민수", "meadow", -1, 0, "shopper"], ["monk", "지아", "meadow", -1, 0, "loyal"], ["piper", "하준", "meadow", -1, 1, "brag"],
-	["slinger", "서연", "meadow", -1, 0, "debt"], ["monk", "태오", "meadow", -1, 0, "timid"], ["piper", "유진", "meadow", -1, 1, "loyal"],
-	["merc_meadow2", "다인", "meadow", 1, 1, "shopper"], ["merc_meadow2", "세라", "meadow", 2, 1, "brag"],
-	["slinger", "로한", "meadow", 3, 2, "loyal"], ["piper", "엘라", "meadow", 4, 2, "debt"],
-	# 어둠의 숲 (해금 3 + C 1 + B 2 + A 1 + S 2 = 9명)
-	["ranger", "도윤", "forest", -1, 2, "loyal"], ["merc_forest2", "아린", "forest", -1, 2, "shopper"], ["merc_forest3", "마르코", "forest", -1, 2, "brag"],
-	["ranger", "수아", "forest", 1, 2, "timid"],
-	["merc_forest2", "에린", "forest", 2, 2, "debt"], ["ranger", "카이", "forest", 2, 2, "loyal"],
-	["merc_forest3", "레이", "forest", 3, 3, "shopper"],
-	["merc_forest3", "바크", "forest", 4, 3, "timid"], ["merc_forest2", "니나", "forest", 4, 3, "brag"],
-	# 버려진 광산 (해금 3 + C 1 + B 2 + A 1 + S 2 = 9명)
-	["cannon", "루나", "mine", -1, 3, "brag"], ["merc_mine2", "드렉", "mine", -1, 3, "loyal"], ["merc_mine3", "베라", "mine", -1, 3, "timid"],
-	["cannon", "토르", "mine", 1, 3, "debt"],
-	["merc_mine2", "가렌", "mine", 2, 3, "debt"], ["cannon", "이안", "mine", 2, 3, "shopper"],
-	["merc_mine3", "미아", "mine", 3, 4, "brag"],
-	["merc_mine3", "티아", "mine", 4, 4, "loyal"], ["merc_mine2", "제이", "mine", 4, 4, "timid"],
-	# 설산 (해금 3 + C 1 + B 2 + A 1 + S 2 = 9명)
-	["frost", "오웬", "snow", -1, 4, "shopper"], ["merc_snow2", "프레야", "snow", -1, 4, "loyal"], ["merc_snow3", "칼", "snow", -1, 4, "debt"],
-	["frost", "아이리스", "snow", 1, 4, "timid"],
-	["merc_snow2", "브람", "snow", 2, 4, "brag"], ["frost", "루카", "snow", 2, 4, "shopper"],
-	["merc_snow3", "세나", "snow", 3, 5, "loyal"],
-	["merc_snow3", "시엘", "snow", 4, 5, "timid"], ["merc_snow2", "에릭", "snow", 4, 5, "brag"],
-	# 용의 둥지 (해금 3 + C 1 + B 2 + A 1 + S 2 = 9명)
-	["blades", "케인", "dragon", -1, 5, "debt"], ["lion", "발키", "dragon", -1, 5, "brag"], ["seraph", "아벨", "dragon", -1, 5, "loyal"],
-	["blades", "클레어", "dragon", 1, 5, "timid"],
-	["lion", "노아", "dragon", 2, 5, "loyal"], ["blades", "단테", "dragon", 2, 5, "shopper"],
-	["seraph", "소라", "dragon", 3, 6, "brag"],
-	["seraph", "릴리", "dragon", 4, 6, "shopper"], ["lion", "볼크", "dragon", 4, 6, "debt"],
+	# 초원 (시작 9명: 기사 3 · 궁수 2 · 마법사 2 · 힐러 2, C/B/A/S 각 1명 = 13명)
+	["shield", "레온", "meadow", -1, 0, "loyal"], ["sprout", "미라", "meadow", -1, 0, "timid"], ["ranger", "카일", "meadow", -1, 1, "shopper"],
+	["shield", "민수", "meadow", -1, 0, "shopper"], ["candle", "지아", "meadow", -1, 0, "loyal"], ["ranger", "하준", "meadow", -1, 1, "brag"],
+	["shield", "서연", "meadow", -1, 0, "debt"], ["sprout", "태오", "meadow", -1, 0, "timid"], ["candle", "유진", "meadow", -1, 1, "loyal"],
+	["ranger", "다인", "meadow", 1, 1, "shopper"], ["candle", "세라", "meadow", 2, 1, "brag"],
+	["sprout", "로한", "meadow", 3, 2, "loyal"], ["shield", "엘라", "meadow", 4, 2, "debt"],
+	# 어둠의 숲 (해금 4: 직업마다 1명 + C 1 + B 2 + A 1 + S 2 = 10명; 다른 지역도 같다)
+	["windlord", "도윤", "forest", -1, 2, "loyal"], ["bat", "아린", "forest", -1, 2, "shopper"], ["bear", "마르코", "forest", -1, 2, "brag"], ["song", "윤슬", "forest", -1, 2, "timid"],
+	["bear", "수아", "forest", 1, 2, "timid"],
+	["windlord", "에린", "forest", 2, 2, "debt"], ["bat", "카이", "forest", 2, 2, "loyal"],
+	["song", "레이", "forest", 3, 3, "shopper"],
+	["bear", "바크", "forest", 4, 3, "timid"], ["windlord", "니나", "forest", 4, 3, "brag"],
+	# 버려진 광산
+	["cannon", "루나", "mine", -1, 3, "brag"], ["mudgolem", "드렉", "mine", -1, 3, "loyal"], ["thunderbird", "베라", "mine", -1, 3, "timid"], ["horn", "그론", "mine", -1, 3, "debt"],
+	["mudgolem", "토르", "mine", 1, 3, "debt"],
+	["cannon", "가렌", "mine", 2, 3, "debt"], ["thunderbird", "이안", "mine", 2, 3, "shopper"],
+	["horn", "미아", "mine", 3, 4, "brag"],
+	["mudgolem", "티아", "mine", 4, 4, "loyal"], ["cannon", "제이", "mine", 4, 4, "timid"],
+	# 설산
+	["knight", "오웬", "snow", -1, 4, "shopper"], ["gate", "프레야", "snow", -1, 4, "loyal"], ["warlock", "칼", "snow", -1, 4, "debt"], ["nun", "한별", "snow", -1, 4, "loyal"],
+	["knight", "아이리스", "snow", 1, 4, "timid"],
+	["gate", "브람", "snow", 2, 4, "brag"], ["warlock", "루카", "snow", 2, 4, "shopper"],
+	["nun", "세나", "snow", 3, 5, "loyal"],
+	["knight", "시엘", "snow", 4, 5, "timid"], ["gate", "에릭", "snow", 4, 5, "brag"],
+	# 용의 둥지
+	["kraken", "케인", "dragon", -1, 5, "debt"], ["shaman", "발키", "dragon", -1, 5, "brag"], ["succubus", "아벨", "dragon", -1, 5, "loyal"], ["necro", "이그니", "dragon", -1, 5, "shopper"],
+	["kraken", "클레어", "dragon", 1, 5, "timid"],
+	["shaman", "노아", "dragon", 2, 5, "loyal"], ["necro", "단테", "dragon", 2, 5, "shopper"],
+	["succubus", "소라", "dragon", 3, 6, "brag"],
+	["kraken", "릴리", "dragon", 4, 6, "shopper"], ["shaman", "볼크", "dragon", 4, 6, "debt"],
 ]
-const REGION_SPRITES := {"meadow": ["slinger", "monk", "piper", "merc_meadow2"], "forest": ["ranger", "merc_forest2", "merc_forest3"],
-	"mine": ["cannon", "merc_mine2", "merc_mine3"], "snow": ["frost", "merc_snow2", "merc_snow3"], "dragon": ["blades", "lion", "seraph"]} # = MERC_ROSTER by region
+# 직업 (2026-12-16 사용자): a member's job is their picture's. A party takes at most one of each; party slots and 마네킹 go in this order.
+const ROLES := ["기사", "궁수", "마법사", "힐러"]
+const ROLE_ICONS := ["role_knight", "role_archer", "role_mage", "role_healer"] # art/ui/<이름>.png, 12×12
+const REGION_SPRITES := {"meadow": ["shield", "ranger", "candle", "sprout"], "forest": ["bear", "windlord", "bat", "song"],
+	"mine": ["mudgolem", "cannon", "thunderbird", "horn"], "snow": ["knight", "gate", "warlock", "nun"],
+	"dragon": ["kraken", "shaman", "necro", "succubus"]} # = MERC_ROSTER by region, in ROLES order
 const CHEATS := ["+10,000G", "명예 +100,000", "연구 즉시 완료", "모든 연구·관리·지역 해금", "하루 마감 (06:00로)",
 	"시간 5배속 켜기/끄기", "재고 가득 채우기", "길드원 최고 티어"]
-const STAFF_SPRITES := ["archmage", "knight", "drum", "shadow", "ev_trader", "ev_cryshop", "shield", "ev_swampshop",
+const STAFF_SPRITES := ["ev_trader", "ev_cryshop", "ev_swampshop",
 	"npc_bartender", "alchemist", "npc_cook", "staff_bartender", "staff_smith", "staff_clerk"]
 const SLEEP_STAFF := ["ev_swampshop", "alchemist", "npc_researcher", "npc_bartender", "npc_cook", "ev_trader", "ev_cryshop",
 	"staff_bartender", "staff_smith", "staff_clerk", "staff_board", "staff_fest"] # staff_inn stays up: the inn works at night
@@ -184,38 +188,68 @@ const PRODUCTS := {
 		"shape": [Vector2i(0, 0)], "bundle": 2},
 	"lavabread": {"name": "용암 빵", "storage": "hot", "price": 45, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.4, 0.15),
 		"shape": [Vector2i(0, 0)], "bundle": 2},
-	# 장비 (2026-12-12 · 12-16 사용자): 지역마다 투구·갑옷·무기. 대장간 마네킹에 놓으면 길드원이 사 입음 (수치는 GEAR_STAT).
-	# 입을 수 있는 랭크 = gear_tier - 1 이상 (초원 F .. 용의 둥지 B).
+	# 장비 (2026-12-12 · 12-16 사용자): 지역마다 투구·갑옷·무기. 대장간 마네킹에 놓으면 길드가 제작·지급 (수치는 GEAR_STAT).
+	# 무기는 직업마다 하나씩 ("role" = ROLES 순서, 같은 지역이면 수치·값·재료가 같다). 투구·갑옷은 누구나, 착용 랭크 제한 없음.
 	"head_meadow": {"name": "견습 두건", "storage": "forge", "region": "meadow", "price": 15, "craft": true, "box_qty": 1, "box_cost": 0,
 		"color": Color(0.6, 0.42, 0.25), "shape": [Vector2i(0, 0)], "bundle": 1, "gear": "head", "gear_tier": 1},
 	"body_meadow": {"name": "견습 가죽옷", "storage": "forge", "region": "meadow", "price": 20, "craft": true, "box_qty": 1, "box_cost": 0,
 		"color": Color(0.6, 0.42, 0.25), "shape": [Vector2i(0, 0)], "bundle": 1, "gear": "body", "gear_tier": 1},
 	"wpn_meadow": {"name": "견습 단검", "storage": "forge", "region": "meadow", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0,
-		"color": Color(0.6, 0.42, 0.25), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 1},
+		"color": Color(0.6, 0.42, 0.25), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 1, "role": 0},
+	"wpn_meadow_a": {"name": "견습 활", "storage": "forge", "region": "meadow", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.6, 0.42, 0.25), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 1, "role": 1},
+	"wpn_meadow_m": {"name": "견습 지팡이", "storage": "forge", "region": "meadow", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.6, 0.42, 0.25), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 1, "role": 2},
+	"wpn_meadow_h": {"name": "견습 성물", "storage": "forge", "region": "meadow", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.6, 0.42, 0.25), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 1, "role": 3},
 	"head_forest": {"name": "사냥꾼 모자", "storage": "forge", "region": "forest", "price": 33, "craft": true, "box_qty": 1, "box_cost": 0,
 		"color": Color(0.35, 0.6, 0.3), "shape": [Vector2i(0, 0)], "bundle": 1, "gear": "head", "gear_tier": 2},
 	"body_forest": {"name": "사냥꾼 조끼", "storage": "forge", "region": "forest", "price": 44, "craft": true, "box_qty": 1, "box_cost": 0,
 		"color": Color(0.35, 0.6, 0.3), "shape": [Vector2i(0, 0)], "bundle": 1, "gear": "body", "gear_tier": 2},
 	"wpn_forest": {"name": "사냥꾼 활", "storage": "forge", "region": "forest", "price": 39, "craft": true, "box_qty": 1, "box_cost": 0,
-		"color": Color(0.35, 0.6, 0.3), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 2},
+		"color": Color(0.35, 0.6, 0.3), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 2, "role": 1},
+	"wpn_forest_k": {"name": "사냥꾼 검", "storage": "forge", "region": "forest", "price": 39, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.35, 0.6, 0.3), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 2, "role": 0},
+	"wpn_forest_m": {"name": "사냥꾼 지팡이", "storage": "forge", "region": "forest", "price": 39, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.35, 0.6, 0.3), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 2, "role": 2},
+	"wpn_forest_h": {"name": "사냥꾼 성물", "storage": "forge", "region": "forest", "price": 39, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.35, 0.6, 0.3), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 2, "role": 3},
 	"head_mine": {"name": "광부 안전모", "storage": "forge", "region": "mine", "price": 60, "craft": true, "box_qty": 1, "box_cost": 0,
 		"color": Color(0.6, 0.65, 0.75), "shape": [Vector2i(0, 0)], "bundle": 1, "gear": "head", "gear_tier": 3},
 	"body_mine": {"name": "광부 흉갑", "storage": "forge", "region": "mine", "price": 80, "craft": true, "box_qty": 1, "box_cost": 0,
 		"color": Color(0.6, 0.65, 0.75), "shape": [Vector2i(0, 0)], "bundle": 1, "gear": "body", "gear_tier": 3},
 	"wpn_mine": {"name": "광부 곡괭이", "storage": "forge", "region": "mine", "price": 70, "craft": true, "box_qty": 1, "box_cost": 0,
-		"color": Color(0.6, 0.65, 0.75), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 3},
+		"color": Color(0.6, 0.65, 0.75), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 3, "role": 0},
+	"wpn_mine_a": {"name": "광부 석궁", "storage": "forge", "region": "mine", "price": 70, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.6, 0.65, 0.75), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 3, "role": 1},
+	"wpn_mine_m": {"name": "광부 등불 지팡이", "storage": "forge", "region": "mine", "price": 70, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.6, 0.65, 0.75), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 3, "role": 2},
+	"wpn_mine_h": {"name": "광부 종", "storage": "forge", "region": "mine", "price": 70, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.6, 0.65, 0.75), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 3, "role": 3},
 	"head_snow": {"name": "설원 털모자", "storage": "forge", "region": "snow", "price": 99, "craft": true, "box_qty": 1, "box_cost": 0,
 		"color": Color(0.8, 0.9, 1.0), "shape": [Vector2i(0, 0)], "bundle": 1, "gear": "head", "gear_tier": 4},
 	"body_snow": {"name": "설원 털옷", "storage": "forge", "region": "snow", "price": 132, "craft": true, "box_qty": 1, "box_cost": 0,
 		"color": Color(0.8, 0.9, 1.0), "shape": [Vector2i(0, 0)], "bundle": 1, "gear": "body", "gear_tier": 4},
 	"wpn_snow": {"name": "설원 얼음창", "storage": "forge", "region": "snow", "price": 115, "craft": true, "box_qty": 1, "box_cost": 0,
-		"color": Color(0.8, 0.9, 1.0), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 4},
+		"color": Color(0.8, 0.9, 1.0), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 4, "role": 0},
+	"wpn_snow_a": {"name": "설원 얼음활", "storage": "forge", "region": "snow", "price": 115, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.8, 0.9, 1.0), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 4, "role": 1},
+	"wpn_snow_m": {"name": "설원 수정 지팡이", "storage": "forge", "region": "snow", "price": 115, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.8, 0.9, 1.0), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 4, "role": 2},
+	"wpn_snow_h": {"name": "설원 성배", "storage": "forge", "region": "snow", "price": 115, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.8, 0.9, 1.0), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 4, "role": 3},
 	"head_dragon": {"name": "용비늘 투구", "storage": "forge", "region": "dragon", "price": 156, "craft": true, "box_qty": 1, "box_cost": 0,
 		"color": Color(0.9, 0.3, 0.2), "shape": [Vector2i(0, 0)], "bundle": 1, "gear": "head", "gear_tier": 5},
 	"body_dragon": {"name": "용비늘 갑옷", "storage": "forge", "region": "dragon", "price": 208, "craft": true, "box_qty": 1, "box_cost": 0,
 		"color": Color(0.9, 0.3, 0.2), "shape": [Vector2i(0, 0)], "bundle": 1, "gear": "body", "gear_tier": 5},
 	"wpn_dragon": {"name": "용비늘 대검", "storage": "forge", "region": "dragon", "price": 182, "craft": true, "box_qty": 1, "box_cost": 0,
-		"color": Color(0.9, 0.3, 0.2), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 5},
+		"color": Color(0.9, 0.3, 0.2), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 5, "role": 0},
+	"wpn_dragon_a": {"name": "용뼈 활", "storage": "forge", "region": "dragon", "price": 182, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.9, 0.3, 0.2), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 5, "role": 1},
+	"wpn_dragon_m": {"name": "용의 불꽃 지팡이", "storage": "forge", "region": "dragon", "price": 182, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.9, 0.3, 0.2), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 5, "role": 2},
+	"wpn_dragon_h": {"name": "용의 눈 성물", "storage": "forge", "region": "dragon", "price": 182, "craft": true, "box_qty": 1, "box_cost": 0,
+		"color": Color(0.9, 0.3, 0.2), "shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 1, "gear": "weapon", "gear_tier": 5, "role": 3},
 	# pub supplies: ordered in boxes, kept in the warehouse, poured at the bar (never on a display)
 	"barley": {"name": "보리", "storage": "pub", "price": 1, "box_qty": 20, "box_cost": 20, "color": Color(0.85, 0.75, 0.4),
 		"shape": [Vector2i(0, 0)], "bundle": 1},
@@ -354,6 +388,7 @@ const UPGRADED := {
 }
 const FRAGS_NEEDED := 3
 const FRAG_CHANCE := 0.15     # per loot bundle
+const RECIPE_GOLD_COST := {"meadow": 200, "forest": 500, "mine": 1200, "snow": 2500, "dragon": 4000} # UPGRADED 해금 골드 (지역별)
 const SUBSTITUTE_BUY := 0.85  # a shopper after the basic item takes the upgraded one at this × the usual chance
 
 # display grids (cols x rows) per storage kind, one row per shelf board in the image; items lie flat (1 row tall)
@@ -373,6 +408,7 @@ const CUT_STYLE_COSTS := [150, 600, 2000] # 진열대 디자인 단계별 명예
 const CUT2_UPGRADES := {"ad": [30.0, 1.35], "board_appeal": [400.0, 2.5], "pub_tap": [200.0, 1.5]} # 수치만 올리던 것 (2026-12-14 사용자 삭제, cut2_v)
 const CUT3_UPGRADES := {"pub_bard": [2500.0, 1.0]} # 음유시인 (2026-12-14 사용자: 필요없어, cut3_v)
 const CUT4_UPGRADES := {"cleaner": [150.0, 2.0], "candle": [1200.0, 1.0], "toilet": [1500.0, 1.0]} # 청결 (2026-12-14 사용자: 의미없어, cut4_v)
+const CUT5_UPGRADES := {"auto_supply": [1500.0, 1.0]} # 자동 보급 (2026-12-16 사용자: 물약에서 자동 제거, cut5_v)
 const STORAGE_NAMES := {"pub": "호프", "shelf": "선반", "fridge": "연금실", "freezer": "얼음 상자", "forge": "대장간", "cold": "얼음 매대", "hot": "화염 매대"}
 const STORAGE_COLORS := {"shelf": Color(0.62, 0.45, 0.3), "fridge": Color(0.55, 0.45, 0.8), "freezer": Color(0.8, 0.92, 1.0),
 	"forge": Color(0.42, 0.34, 0.3), "cold": Color(0.6, 0.85, 1.0), "hot": Color(0.95, 0.45, 0.25)}
@@ -439,7 +475,7 @@ const UPGRADE_REP := {"pub": 1, "workshop": 1, "cold": 2, "hot": 3, "inn": 2}
 # key -> [시설, [단계마다 필요한 길드 등급 0 F · 1 E · 2 D · 3 C · 4 B]] (12-15: 시설 등급 없앰, 연구는 [길드] 한 묶음)
 const UPGRADE_FAC := {
 	"supplier": ["shop", [0, 1, 1, 2]], "auto_shelf": ["shop", [4]],
-	"fridge": ["board", [0]], "stamina_lab": ["board", [1]], "elixir_lab": ["board", [2]], "trade": ["board", [3]], "auto_supply": ["board", [4]],
+	"fridge": ["board", [0]], "stamina_lab": ["board", [1]], "elixir_lab": ["board", [2]], "trade": ["board", [3]],
 	"pub": ["pub", [0]],
 	"forge": ["forge", [0, 1, 2]], "auto_fit": ["forge", [3]],
 	"inn": ["inn", [0]],
@@ -489,19 +525,19 @@ const RECIPES := {
 	"frost_scale": {"ice": 1, "scale": 1}, # 설산 + 용
 	"head_meadow": {"fur": 1},
 	"body_meadow": {"fur": 2},
-	"wpn_meadow": {"fur": 1, "ore": 1}, # a weapon takes iron (12-14 사용자: 머리와 같은 재료면 안 됨)
-	"head_forest": {"pelt": 1, "silk": 1},
-	"body_forest": {"pelt": 2, "silk": 1},
-	"wpn_forest": {"silk": 1, "ore": 1},
-	"head_mine": {"ore": 1, "bone": 1},
-	"body_mine": {"ore": 2, "bone": 1},
-	"wpn_mine": {"ore": 2, "gem": 1},
-	"head_snow": {"pelt": 1, "ice": 1},
-	"body_snow": {"pelt": 1, "ice": 2, "ore": 1},
-	"wpn_snow": {"frost_crystal": 1, "ore": 1},
-	"head_dragon": {"scale": 1, "ore": 1},
-	"body_dragon": {"scale": 2, "ore": 2},
-	"wpn_dragon": {"scale": 2, "gem": 1},
+	"wpn_meadow": {"fur": 1, "ore": 1}, "wpn_meadow_a": {"fur": 1, "ore": 1}, "wpn_meadow_m": {"fur": 1, "ore": 1}, "wpn_meadow_h": {"fur": 1, "ore": 1}, # a weapon takes iron (12-14 사용자: 머리와 같은 재료면 안 됨)
+	"head_forest": {"fur": 2, "jelly": 1},
+	"body_forest": {"fur": 3, "jelly": 1},
+	"wpn_forest": {"fur": 2, "ore": 1}, "wpn_forest_k": {"fur": 2, "ore": 1}, "wpn_forest_m": {"fur": 2, "ore": 1}, "wpn_forest_h": {"fur": 2, "ore": 1},
+	"head_mine": {"pelt": 1, "silk": 1},
+	"body_mine": {"pelt": 2, "silk": 1},
+	"wpn_mine": {"silk": 1, "ore": 2}, "wpn_mine_a": {"silk": 1, "ore": 2}, "wpn_mine_m": {"silk": 1, "ore": 2}, "wpn_mine_h": {"silk": 1, "ore": 2},
+	"head_snow": {"ore": 1, "bone": 1},
+	"body_snow": {"ore": 2, "bone": 1},
+	"wpn_snow": {"ore": 2, "mushroom": 1}, "wpn_snow_a": {"ore": 2, "mushroom": 1}, "wpn_snow_m": {"ore": 2, "mushroom": 1}, "wpn_snow_h": {"ore": 2, "mushroom": 1},
+	"head_dragon": {"pelt": 1, "ice": 1},
+	"body_dragon": {"pelt": 1, "ice": 2, "ore": 1},
+	"wpn_dragon": {"frost_crystal": 2, "ore": 2}, "wpn_dragon_a": {"frost_crystal": 2, "ore": 2}, "wpn_dragon_m": {"frost_crystal": 2, "ore": 2}, "wpn_dragon_h": {"frost_crystal": 2, "ore": 2},
 	"deco_leaf": {"wildherb": 2},
 	"deco_fur": {"pelt": 1},
 	"deco_iron": {"ore": 2},
@@ -585,22 +621,22 @@ const REGION_FAR := {"meadow": 1.0, "forest": 1.1, "mine": 1.2, "snow": 1.35, "d
 const HAZARD := {"meadow": "elixir_meadow", "forest": "elixir_forest", "mine": "elixir_mine", "snow": "elixir_snow", "dragon": "elixir_dragon"}
 const HAZARD_NAMES := {"meadow": "독", "forest": "출혈", "mine": "어둠", "snow": "냉기", "dragon": "화염"}
 # 위험은 몬스터마다 하나 (2026-12-16 사용자): its region's own, but for these. The keys are HAZARD's.
-const MON_HAZARD := {"spider": "meadow", "skeleton": "forest", "golem": "forest", "cave_spider": "meadow",
-	"ice_spirit": "mine", "yeti": "forest", "mammoth": "forest", "imp": "mine", "wyvern": "meadow", "firefly": "mine", "giant_shroom": "meadow"}
+const MON_HAZARD := {"spider": "meadow", "skeleton": "forest", "cave_spider": "meadow",
+	"ice_spirit": "mine", "mammoth": "forest", "imp": "mine", "firefly": "mine", "giant_shroom": "meadow"}
 const GUARD_MAX := 3 # 대비 칸: one each for 무기 · 투구 · 갑옷
 const GUARD_LOSS := {"meadow": 0.06, "forest": 0.12, "mine": 0.14, "snow": 0.16, "dragon": 0.18} # 생존률 lost per empty 대비 칸, by the hunt's region
 # 특징은 몬스터마다 하나 (2026-12-16 사용자): the 보석 that answers it. 떼 → 공격속도, 재빠름 → 명중률, 단단함 → 치명타.
 const TRAIT_NAMES := {"swarm": "떼", "swift": "재빠름", "tough": "단단함"}
 const TRAIT_GEM := {"swarm": "spd", "swift": "hit", "tough": "crit"}
 const MON_TRAIT := {
-	"slime": "swarm", "rat": "swarm", "horn_rabbit": "swift", "boar": "tough", "giant_bee": "swift", "slime_king": "tough",
-	"wolf": "swarm", "goblin": "swarm", "spider": "swift", "wolf_alpha": "swift", "bear": "tough", "goblin_chief": "tough",
-	"kobold": "swarm", "bat": "swift", "skeleton": "tough", "golem": "tough", "cave_spider": "swift", "mine_wyrm": "tough",
-	"icewolf": "swarm", "snow_rabbit": "swift", "ice_spirit": "swift", "yeti": "tough", "mammoth": "tough", "frost_giant": "tough",
-	"salamander": "tough", "imp": "swift", "lava_slime": "swarm", "wyvern": "swift", "drake": "tough", "dragon": "tough",
+	"slime": "swarm", "horn_rabbit": "swift", "giant_bee": "swift", "slime_king": "tough",
+	"wolf": "swarm", "spider": "swift", "wolf_alpha": "swift", "goblin_chief": "tough",
+	"kobold": "swarm", "skeleton": "tough", "cave_spider": "swift", "mine_wyrm": "tough",
+	"icewolf": "swarm", "ice_spirit": "swift", "mammoth": "tough", "frost_giant": "tough",
+	"imp": "swift", "lava_slime": "swarm", "drake": "tough", "dragon": "tough",
 	"flower_sprite": "swift", "firefly": "swift", "giant_shroom": "tough", "snow_golem": "tough",
 }
-const TRAIT_NEED := {"meadow": 20, "forest": 30, "mine": 45, "snow": 60, "dragon": 90} # what a party member's three 보석 have to add up to
+const TRAIT_NEED := {"meadow": 10, "forest": 20, "mine": 30, "snow": 45, "dragon": 60} # what a party member's three 보석 have to add up to
 const TRAIT_LOSS := {"meadow": 0.06, "forest": 0.14, "mine": 0.18, "snow": 0.22, "dragon": 0.26} # 생존률 lost with none of it
 # A serious injury (critical) kills this often, by the potion sent along; 약제학 research makes potions save more.
 # bounty jobs: reward = power x count x REWARD_PER_POWER is the job's worth, what its 명예 is counted from. A trip costs no gold
@@ -610,13 +646,9 @@ const TRAIT_LOSS := {"meadow": 0.06, "forest": 0.14, "mine": 0.18, "snow": 0.22,
 # warehouse and brings the "get" goods back. No 명예, no region progress, no loot.
 const TRADES := {
 	"tr_meadow_bed": {"name": "초원 마을", "region": "meadow", "give": {"herb": 8, "bread": 6}, "get": {"bed_straw": 1}},
-	"tr_meadow_plant": {"name": "초원 꽃집", "region": "meadow", "give": {"herb": 6, "scroll": 3}, "get": {"deco_plant": 1}},
-	"tr_forest_candle": {"name": "숲 사냥꾼 야영지", "region": "forest", "give": {"torch": 6, "rope": 4}, "get": {"deco_candle": 1}},
 	"tr_forest_table": {"name": "숲 목공소", "region": "forest", "give": {"rope": 6, "antidote": 3}, "get": {"deco_table": 1}},
 	"tr_mine_bed": {"name": "광부 마을", "region": "mine", "give": {"rope": 6, "tent": 2}, "get": {"bed_wood": 1}},
-	"tr_mine_wardrobe": {"name": "광산 가구점", "region": "mine", "give": {"torch": 8, "map": 3}, "get": {"deco_wardrobe": 1}},
 	"tr_snow_bed": {"name": "설원 털가죽 상인", "region": "snow", "give": {"tent": 3, "icecandy": 4}, "get": {"bed_feather": 1}},
-	"tr_snow_lamp": {"name": "설원 수정 공방", "region": "snow", "give": {"coldflask": 3, "map": 4}, "get": {"deco_lamp": 1}},
 	"tr_dragon_bed": {"name": "용의 둥지 순례자", "region": "dragon", "give": {"skewer": 3, "tent": 4}, "get": {"bed_dragon": 1}},
 }
 const TRADE_GET := 2 # 받는 수 × the trade's "get"
@@ -653,35 +685,25 @@ static func trade_get(j: Dictionary) -> Dictionary: # what comes back
 # Each hunt brings its own material ("loot", the whole haul) and 0~2 of an "extra" (2026-12-14 사용자): what you want to make
 # picks the hunt. Seasonal monsters bring only their own.
 const MONSTERS := {
-	# 지역마다 일반 3 · 중간 2 ("mid": 지역 C급부터) · 보스 1 ("deep": 지역 B급부터) (2026-12-15 사용자)
+	# 지역마다 일반 2 · 중간 1 ("mid": 지역 C급부터) · 보스 1 ("deep": 지역 A급부터) (2026-12-16 사용자: 3·2·1에서 줄임)
 	"slime": {"name": "슬라임", "region": "meadow", "power": 1, "count": [20, 60], "loot": {"jelly": 1}, "extra": "wildherb"},
-	"rat": {"name": "들쥐", "region": "meadow", "power": 1, "count": [30, 100], "loot": {"wildherb": 1}, "extra": "ore"}, # 무기의 철 (12-14 사용자): rats drag scrap iron
-	"horn_rabbit": {"name": "뿔토끼", "region": "meadow", "power": 1, "count": [20, 60], "loot": {"fur": 1}, "extra": "jelly"},
-	"boar": {"name": "멧돼지", "region": "meadow", "power": 6, "count": [5, 20], "mid": true, "loot": {"meat": 1}, "extra": "gem"},
+	"horn_rabbit": {"name": "뿔토끼", "region": "meadow", "power": 1, "count": [20, 60], "loot": {"fur": 1}, "extra": "ore"}, # 무기의 철 (들쥐가 빠진 뒤, 12-16)
 	"giant_bee": {"name": "거대 벌", "region": "meadow", "power": 8, "count": [5, 15], "mid": true, "loot": {"wildherb": 1}, "extra": "jelly"},
 	"slime_king": {"name": "킹 슬라임", "region": "meadow", "power": 15, "count": [1, 3], "deep": true, "loot": {"jelly": 1}, "extra": "gem"},
 	"wolf": {"name": "늑대", "region": "forest", "power": 2, "count": [30, 100], "loot": {"pelt": 1}, "extra": "meat"},
-	"goblin": {"name": "고블린", "region": "forest", "power": 3, "count": [10, 50], "loot": {"meat": 1}, "extra": "ore"}, # goblins carry iron
 	"spider": {"name": "독거미", "region": "forest", "power": 3, "count": [10, 50], "loot": {"silk": 1}, "extra": "wildherb"},
 	"wolf_alpha": {"name": "늑대 우두머리", "region": "forest", "power": 25, "count": [1, 3], "mid": true, "loot": {"pelt": 1}, "extra": "gem"},
-	"bear": {"name": "숲 곰", "region": "forest", "power": 20, "count": [1, 4], "mid": true, "loot": {"meat": 1}, "extra": "pelt"},
 	"goblin_chief": {"name": "고블린 족장", "region": "forest", "power": 30, "count": [1, 2], "deep": true, "loot": {"meat": 1}, "extra": "gem"},
 	"kobold": {"name": "코볼트", "region": "mine", "power": 4, "count": [10, 40], "loot": {"mushroom": 1}, "extra": "ore"},
-	"bat": {"name": "박쥐", "region": "mine", "power": 4, "count": [10, 40], "loot": {"mushroom": 1}, "extra": "bone"},
 	"skeleton": {"name": "해골 광부", "region": "mine", "power": 5, "count": [10, 30], "loot": {"bone": 1}, "extra": "gem"},
-	"golem": {"name": "바위 골렘", "region": "mine", "power": 12, "count": [2, 8], "mid": true, "loot": {"ore": 1}, "extra": "gem"},
 	"cave_spider": {"name": "동굴 거미", "region": "mine", "power": 15, "count": [2, 8], "mid": true, "loot": {"mushroom": 1}, "extra": "silk"},
 	"mine_wyrm": {"name": "광산 웜", "region": "mine", "power": 40, "count": [1, 2], "deep": true, "loot": {"mushroom": 1}, "extra": "gem"},
 	"icewolf": {"name": "얼음 늑대", "region": "snow", "power": 6, "count": [10, 30], "loot": {"pelt": 1}, "extra": "ice"},
-	"snow_rabbit": {"name": "눈토끼", "region": "snow", "power": 5, "count": [10, 40], "loot": {"pelt": 1}, "extra": "ice"},
 	"ice_spirit": {"name": "얼음 정령", "region": "snow", "power": 7, "count": [10, 30], "loot": {"frost_crystal": 1}, "extra": "gem"},
-	"yeti": {"name": "설인", "region": "snow", "power": 20, "count": [2, 6], "mid": true, "loot": {"ice": 1}, "extra": "meat"},
 	"mammoth": {"name": "매머드", "region": "snow", "power": 30, "count": [1, 4], "mid": true, "loot": {"meat": 1}, "extra": "ice"},
 	"frost_giant": {"name": "서리 거인", "region": "snow", "power": 80, "count": [1, 2], "deep": true, "loot": {"ice": 1}, "extra": "gem"},
-	"salamander": {"name": "불도마뱀", "region": "dragon", "power": 30, "count": [5, 20], "loot": {"tail": 1}, "extra": "gem"},
 	"imp": {"name": "화염 임프", "region": "dragon", "power": 35, "count": [5, 15], "loot": {"sulfur": 1}, "extra": "tail"},
 	"lava_slime": {"name": "용암 슬라임", "region": "dragon", "power": 25, "count": [5, 20], "loot": {"sulfur": 1}, "extra": "scale"},
-	"wyvern": {"name": "와이번", "region": "dragon", "power": 60, "count": [1, 4], "mid": true, "loot": {"tail": 1}, "extra": "scale"},
 	"drake": {"name": "드레이크", "region": "dragon", "power": 100, "count": [1, 4], "mid": true, "loot": {"tail": 1}, "extra": "scale"},
 	"dragon": {"name": "레드 드래곤", "region": "dragon", "power": 400, "count": [1, 1], "deep": true, "loot": {"scale": 1}, "extra": "gem"},
 	# seasonal: posted any time, but members go out only in their season; each brings back its own material ("loot")
@@ -707,7 +729,7 @@ func mon_seen(m: String) -> bool: # its bounties can come (the region itself asi
 	return (r in deep_regions) if MONSTERS[m].get("deep", false) else region_grade(r) >= mon_grade(m) and mon_wait(m) == 0
 
 
-# Days until a 일반 몬스터's bounties come (12-15 사용자): a region's three come one a day from the day it opened, not
+# Days until a 일반 몬스터's bounties come (12-15 사용자): a region's two come one a day from the day it opened, not
 # all at once. 0 = now; a region opened before region_day was kept (old saves) has them all.
 func mon_wait(m: String) -> int:
 	var r: String = MONSTERS[m]["region"]
@@ -734,36 +756,26 @@ const SEASON_WEATHER := [{"sun": 5, "rain": 3, "wind": 1}, {"sun": 4, "rain": 2}
 # one or two lines of the client's story on each wanted poster (shown on the job card)
 const JOB_STORY := { # the client's own words, shown in quotes on the request card
 	"slime": "밭고랑마다 슬라임이 번져서 씨를 못 뿌려요. 좀 치워 주세요!",
-	"rat": "곡식 창고에 들쥐 떼가 들끓어요. 겨울 양식 좀 지켜 주세요!",
 	"flower_sprite": "봄만 되면 꽃 정령이 밭을 꽃밭으로 바꿔 버려요. 꽃잎은 가져가셔도 돼요!",
 	"firefly": "여름밤 숲길을 반딧불 정령이 홀려요. 길 잃는 사람이 늘었어요.",
 	"giant_shroom": "가을 갱도에 거대 버섯이 자라 길을 막았어요. 베어 주세요!",
 	"snow_golem": "겨울이면 눈 골렘이 산길을 막아요. 썰매가 못 다녀요!",
 	"slime_king": "슬라임들이 뭉쳐서 집채만 한 왕이 됐어요. 우물이 위험해요!",
 	"wolf": "숲길에 늑대 떼가 나와요. 길 좀 열어 주세요!",
-	"goblin": "고블린들이 오두막을 털어 갔어요. 혼쭐 좀 내 주세요!",
 	"wolf_alpha": "잿빛 우두머리만 잡으면 늑대 떼가 흩어질 거예요. 부탁해요!",
 	"goblin_chief": "고블린 족장이 마을을 칠 준비를 해요. 먼저 막아 주세요!",
 	"kobold": "갱도에 코볼트가 둥지를 틀었어요. 일을 할 수가 없어요!",
-	"golem": "바위 골렘이 갱도 입구를 막고 있어요. 치워 주세요!",
 	"mine_wyrm": "웜이 광산 굴을 무너뜨리고 있어요. 제발 도와주세요!",
 	"icewolf": "얼음 늑대들이 산길 수레를 습격해요. 호위 좀 해 주세요!",
-	"yeti": "설인 때문에 아무도 고개를 못 넘어요. 쫓아내 주세요!",
 	"frost_giant": "서리 거인 때문에 골짜기가 다 얼었어요. 살려 주세요!",
-	"wyvern": "와이번이 가축을 채 가요. 목장이 텅 비었어요!",
 	"dragon": "붉은 용이 깨어났어요. 왕국이 현상금을 걸었습니다!",
 	"horn_rabbit": "뿔토끼가 채소밭을 들이받고 다녀요. 울타리가 남아나질 않아요!",
-	"boar": "멧돼지가 밀밭을 다 파헤쳤어요. 수확을 지켜 주세요!",
 	"giant_bee": "벌통만 한 벌이 꽃밭을 차지했어요. 아이들이 못 나가요!",
 	"spider": "숲길마다 독거미 줄이 쳐졌어요. 나무꾼이 못 다녀요!",
-	"bear": "숲 곰이 꿀 창고를 부쉈어요. 겨울 전에 쫓아 주세요!",
-	"bat": "갱도에 박쥐 떼가 들끓어서 등불이 다 꺼져요!",
 	"skeleton": "옛 광부들의 해골이 아직도 곡괭이를 휘둘러요. 쉬게 해 주세요.",
 	"cave_spider": "동굴 거미가 갱도를 거미줄로 막았어요. 짐수레가 걸려요!",
-	"snow_rabbit": "눈토끼 떼가 마을 곳간을 갉아 먹어요!",
 	"ice_spirit": "얼음 정령이 우물을 꽁꽁 얼려 버렸어요. 물을 못 길어요!",
 	"mammoth": "매머드가 산길 다리를 밟아 부쉈어요. 길 좀 열어 주세요!",
-	"salamander": "불도마뱀이 마을 창고에 불을 놓아요. 큰일이에요!",
 	"imp": "화염 임프가 장작더미에 장난을 쳐요. 집이 탈 뻔했어요!",
 	"lava_slime": "용암 슬라임이 흘러내려 길을 녹여요. 막아 주세요!",
 	"drake": "드레이크가 화산 길목을 지켜요. 용사님들이 못 지나가요!",
@@ -788,12 +800,12 @@ const TROPHY_TIERS := ["동", "은", "금"]
 const TROPHY_BONUS := 0.05
 const RELIC_BONUS := 0.05 # per relic of a kind
 const RELIC_KINDS := {"visit": "손님 +5%", "pub": "호프 손님 +5%", "fee": "명예 +5%", "loot": "토벌 전리품 +5%"}
-const RELICS := {"slime": "pub", "rat": "visit", "slime_king": "fee", "wolf": "loot", "goblin": "visit", "wolf_alpha": "fee",
-	"goblin_chief": "pub", "kobold": "loot", "golem": "fee", "mine_wyrm": "visit", "icewolf": "pub", "yeti": "loot",
-	"frost_giant": "fee", "wyvern": "visit", "dragon": "fee",
-	"horn_rabbit": "loot", "boar": "pub", "giant_bee": "visit", "spider": "loot", "bear": "pub", "bat": "visit",
-	"skeleton": "fee", "cave_spider": "loot", "snow_rabbit": "visit", "ice_spirit": "fee", "mammoth": "pub",
-	"salamander": "loot", "imp": "visit", "lava_slime": "pub", "drake": "loot",
+const RELICS := {"slime": "pub", "slime_king": "fee", "wolf": "loot", "wolf_alpha": "fee",
+	"goblin_chief": "pub", "kobold": "loot", "mine_wyrm": "visit", "icewolf": "pub",
+	"frost_giant": "fee", "dragon": "fee",
+	"horn_rabbit": "loot", "giant_bee": "visit", "spider": "loot",
+	"skeleton": "fee", "cave_spider": "loot", "ice_spirit": "fee", "mammoth": "pub",
+	"imp": "visit", "lava_slime": "pub", "drake": "loot",
 	"flower_sprite": "visit", "firefly": "pub", "giant_shroom": "loot", "snow_golem": "fee"}
 # events no longer just happen: the guild pays to hold one, for a day; one at a time; price grows with the guild rank
 
@@ -815,7 +827,7 @@ const HONOR_RATE := 0.33 # 명예 from a job or exam: a third of its worth (2026
 const REGION_FEE := {"meadow": 0.3} # a region's job worth (so its bounties) × this; 명예 stays as before (2026-12-13 사용자: 초원 의뢰비 크게 낮춤)
 const CRAFT_RATE := 0.2 # making anything costs this share of its price in gold, on top of its materials (2026-12-16 사용자)
 const REVIVE_COST := [50, 150, 350, 750, 1500, 2500, 2500] # 골드, by the member's joining rank: back at once (else free after REVIVE_WAIT)
-const REVIVE_WAIT := DAY_LENGTH # a fallen member comes back by itself a day later, so an idle guild never runs dry
+const REVIVE_WAIT := DAY_LENGTH * 7.0 # a fallen member comes back by itself 7 days later (2026-12-16 사용자)
 const FORGE_STEP := 3         # reinforcement levels (+n) each forge level allows per piece
 const FORGE_HP := 12          # 대장간 +1 on 투구·갑옷: 체력 +12
 const FORGE_ATK := 2          # 대장간 +1 on 무기: 공격 +2
@@ -838,7 +850,7 @@ const GEMS := {
 	"hp": {"name": "체력", "hp": [25, 50, 80], "surv": [0.01, 0.03, 0.04]},
 }
 const GEM_LEVELS := 3
-const GEM_CUT := 3 # 원석 for a level 1 one; also how many of a level make the next
+const GEM_CUT := 2 # 원석 for a level 1 one; also how many of a level make the next
 const OLD_MAT_REGION := {"wildherb": "meadow", "jelly": "meadow", "fur": "meadow", "pelt": "forest", "silk": "forest", "ore": "mine", "bone": "mine", "mushroom": "mine",
 	"gem": "mine", "ice": "snow", "frost_crystal": "snow", "scale": "dragon", "sulfur": "dragon"} # saves from the 조합판 days (forge_v 2)
 const PER_MONSTER := 1         # one job per monster: "고블린 토벌"
@@ -892,7 +904,6 @@ var upgrades := {
 	"stamina_lab": {"label": "스테미너 물약", "desc": "연금술사가 스테미너 물약을 만듦", "base": 300.0, "mult": 1.0, "max": 1, "level": 0},
 	"elixir_lab": {"label": "지역 엘릭서", "desc": "연금술사가 지역 엘릭서를 만듦", "base": 600.0, "mult": 1.0, "max": 1, "level": 0},
 	"trade": {"label": "교역 의뢰", "desc": "열린 지역의 교역 의뢰가 들어옴", "base": 800.0, "mult": 1.0, "max": 1, "level": 0},
-	"auto_supply": {"label": "자동 보급", "desc": "보급 칸을 비워 두면 가진 것 중 가장 좋은 물약을 붙임", "base": 1500.0, "mult": 1.0, "max": 1, "level": 0},
 	"auto_fit": {"label": "자동 맞춤", "desc": "첫 마네킹의 빈 부위에 열린 지역 중 가장 높은 장비를 자동으로 놓음 (보석은 그대로)", "base": 1500.0, "mult": 1.0, "max": 1, "level": 0},
 	"pub": {"label": "호프 개장", "desc": "2층에 호프: 손님이 메뉴에서 골라 먹고 감, 맥주를 배움", "base": 0.0, "mult": 1.0, "max": 1, "level": 0},
 
@@ -903,7 +914,7 @@ var upgrades := {
 
 	"inn": {"label": "다락방", "desc": "2층 왼쪽에 여관: 하루 마감 때 침대마다 (8G + 방 매력도)를 받음", "base": 400.0, "mult": 1.0, "max": 1, "level": 0},
 	"inn_rooms": {"label": "여관 확장", "desc": "여관 방 +1 (방2 → 방3)", "base": 800.0, "mult": 2.5, "max": 2, "level": 0},
-	"forge": {"label": "대장간", "desc": "의뢰를 마친 길드원이 철광석으로 입은 세트를 강화하고 삯을 냄 (단계마다 +3강까지, 세트가 낡으면 같이 사라짐)", "base": 1500.0, "mult": 2.5, "max": 3, "level": 0},
+	"forge": {"label": "대장간", "desc": "의뢰를 마친 길드원의 입은 세트를 철광석과 골드로 강화 (단계마다 +3강까지, 세트가 낡으면 같이 사라짐)", "base": 1500.0, "mult": 2.5, "max": 3, "level": 0},
 }
 var wallet := START_WALLET:
 	set(v): # the day's receipt counts every gold in and out (today has the keys once a day has started)
@@ -985,7 +996,7 @@ var sprites := {}          # sprite name -> Texture2D
 var props := {}            # art/props/<name>.png and art/items/<product>.png (items may be missing) -> Texture2D
 var building := {}         # art/building/<name>.png: wall, floor, roof tiles and street scenery
 var displays := {}        # slot id ("shelf0", ...) -> {blocks: [{key, x, y, units, discount}], style}; only displayed goods sell
-var forge_blueprints := [] # 마네킹 1~4: [{"weapon": "wpn_mine", "head": "", "body": "", "gems": {"weapon": "spd_1"}}]
+var forge_blueprints := [] # 세트 1~4, each one 마네킹 per 직업 (ROLES order): [[{"weapon": "wpn_mine", "head": "", "body": "", "gems": {"weapon": "spd_1"}}, ...], ...]
 var gems := {}             # 보석 owned, the set ones too: {"spd_1": 2}
 var forge_version := 0     # UI refresh signal when forge_blueprints change
 
@@ -1220,8 +1231,15 @@ static func one_shelf(cells: Array, grid: Vector2i) -> bool:
 	return grid != GRID["shelf"] or cells.all(func(c): return (c.y < SHELF_SPLIT) == (cells[0].y < SHELF_SPLIT))
 
 
-static func empty_forge_set() -> Dictionary:
+static func empty_mannequin() -> Dictionary:
 	return {"weapon": "", "head": "", "body": "", "gems": {}}
+
+
+static func empty_forge_set() -> Array: # one 마네킹 per 직업
+	var out := []
+	for r in ROLES.size():
+		out.append(empty_mannequin())
+	return out
 
 
 func _sync_forge_blueprints() -> void:
@@ -1232,28 +1250,32 @@ func _sync_forge_blueprints() -> void:
 		forge_blueprints.resize(want)
 
 
-# A piece goes on its own part of a 마네킹 (the same piece may stand on several: each with its own 보석).
-func forge_put(set_i: int, key: String) -> bool:
+func _mannequin_ok(set_i: int, role: int) -> bool:
+	return set_i >= 0 and set_i < forge_blueprints.size() and role >= 0 and role < ROLES.size()
+
+
+# A piece goes on its own part of a 마네킹 (the same piece may stand on several: each with its own 보석). A weapon only on its own 직업's.
+func forge_put(set_i: int, role: int, key: String) -> bool:
 	_sync_forge_blueprints()
-	if game_over or set_i < 0 or set_i >= forge_blueprints.size() or not PRODUCTS.get(key, {}).has("gear") or not unlocked(key):
+	if game_over or not _mannequin_ok(set_i, role) or not PRODUCTS.get(key, {}).has("gear") or not unlocked(key) or not gear_role(key) in [-1, role]:
 		return false
-	forge_blueprints[set_i][PRODUCTS[key]["gear"]] = key
+	forge_blueprints[set_i][role][PRODUCTS[key]["gear"]] = key
 	_forge_changed()
 	return true
 
 
-func forge_take(set_i: int, part: String) -> void:
-	if game_over or set_i < 0 or set_i >= forge_blueprints.size() or not part in GEAR_PARTS:
+func forge_take(set_i: int, role: int, part: String) -> void:
+	if game_over or not _mannequin_ok(set_i, role) or not part in GEAR_PARTS:
 		return
-	forge_blueprints[set_i][part] = ""
+	forge_blueprints[set_i][role][part] = ""
 	_forge_changed()
 
 
 # Sets a 보석 in a socket ("" takes it out). One 보석 sits in one place only.
-func forge_gem(set_i: int, part: String, gem: String) -> bool:
-	if game_over or set_i < 0 or set_i >= forge_blueprints.size() or not part in GEAR_PARTS:
+func forge_gem(set_i: int, role: int, part: String, gem: String) -> bool:
+	if game_over or not _mannequin_ok(set_i, role) or not part in GEAR_PARTS:
 		return false
-	var sock: Dictionary = forge_blueprints[set_i]["gems"]
+	var sock: Dictionary = forge_blueprints[set_i][role]["gems"]
 	if gem == "":
 		sock.erase(part)
 	elif sock.get(part, "") == gem:
@@ -1286,8 +1308,9 @@ static func gem_name(gem: String) -> String:
 # 보석 owned and in no socket.
 func gem_free(gem: String) -> int:
 	var n := int(gems.get(gem, 0))
-	for bp in forge_blueprints:
-		n -= bp["gems"].values().count(gem)
+	for bset in forge_blueprints:
+		for mq in bset:
+			n -= mq["gems"].values().count(gem)
 	return n
 
 
@@ -1596,8 +1619,10 @@ static func buy_cost(k: String) -> int:
 	return p if PRODUCTS[k]["storage"] == "pub" else maxi(1, p - maxi(1, int(round(p * 0.1))))
 
 
-# The gold making one takes: CRAFT_RATE of its price. 가구·행사 부품·보석 have no price: of what goes into them.
+# The gold making one takes: CRAFT_RATE of its price (gear = full price, paid by the guild on equip). 가구·행사 부품·보석 have no price: of what goes into them.
 static func craft_cost(k: String) -> int:
+	if PRODUCTS.has(k) and PRODUCTS[k].has("gear"):
+		return int(PRODUCTS[k]["price"])
 	var worth := 0
 	if PRODUCTS.has(k):
 		worth = PRODUCTS[k]["price"]
@@ -1835,10 +1860,10 @@ func _ready() -> void:
 	var tb := gear_bonus(tm)
 	assert(tb["atk"] == 24 + 2 * FORGE_ATK + GEAR_SET_ATK + 3 and tb["hp"] == 100 + FORGE_HP + 175 + GEAR_SET_HP + 80 and tb["guards"] == {"mine": 2, "snow": 1})
 	assert(is_equal_approx(tb["surv"], 0.04) and tb["power"] == {"spd": 5, "hit": 5, "crit": 25})
-	assert(is_equal_approx(party_trait([tm], {"monster": "golem"}), 25.0 / 45.0) and party_trait([tm, {"hp": 1, "atk": 1}], {"monster": "boar"}) == 0.5)
+	assert(is_equal_approx(party_trait([tm], {"monster": "skeleton"}), 25.0 / 30.0) and party_trait([tm, {"hp": 1, "atk": 1}], {"monster": "slime_king"}) == 0.5)
 	assert(gear_bonus({"hp": 1, "atk": 1, "gems": {"head": "hp_3"}})["hp"] == 0) # a 보석 works through the piece it sits on
 	assert(MON_HAZARD.keys().all(func(k): return MONSTERS.has(k) and HAZARD.has(MON_HAZARD[k])) and MONSTERS.keys().all(func(k): return TRAIT_GEM.has(MON_TRAIT.get(k, ""))))
-	assert(is_equal_approx(party_guard([tm, {"hp": 100, "atk": 10}], {"monster": "bat", "guard": true}), 2.0) and party_guard([tm], {"monster": "slime"}) == 0.0)
+	assert(is_equal_approx(party_guard([tm, {"hp": 100, "atk": 10}], {"monster": "kobold", "guard": true}), 2.0) and party_guard([tm], {"monster": "slime"}) == 0.0)
 	assert(old_piece("body", ["ore", "bone", "ore", "fur", "fur", "scale"]) == "body_mine" and old_piece("head", ["ore", ""]) == "" and old_piece("head", "head_snow") == "head_snow" and old_piece("head", "wpn_snow") == "")
 	var rk := {"rank": 2, "hp": 999, "atk": 99}
 	_rank_stats(rk)
@@ -1852,9 +1877,14 @@ func _ready() -> void:
 	assert(survival("meadow", "", {"hp": 500, "atk": 10}) > survival("meadow", "", {"hp": 100, "atk": 10}) and survival("meadow", "potion3", {"hp": HP_MAX, "atk": 10}) <= 0.95)
 	assert(survival("meadow", "") > survival("dragon", "") and survival("dragon", "potion3") > survival("dragon", "") and job_time({"monster": "slime", "count": 40, "stamina": "stamina3"}) < job_time({"monster": "slime", "count": 40}))
 
-	assert(join_rank("slinger") == 0 and join_rank("ranger") == 2 and join_rank("nobody") == 0 and revive_cost({"sprite": "ranger"}) == REVIVE_COST[2])
+	assert(join_rank("shield") == 0 and join_rank("bear") == 2 and join_rank("nobody") == 0 and revive_cost({"sprite": "bear"}) == REVIVE_COST[2])
+	for r in REGIONS: # every region brings one of each 직업 when it opens, and has a weapon for each
+		assert(REGION_SPRITES[r].size() == ROLES.size() and range(ROLES.size()).all(func(ri): return MERC_ROSTER.any(func(e): return e[2] == r and e[3] == -1 and role_of(e[0]) == ri)), r)
+		assert(range(ROLES.size()).all(func(ri): return gear_role(part_key("weapon", FORGE_REGION_ORDER.find(r) + 1, ri)) == ri), r)
+	assert(role_weapon("wpn_forest", 0) == "wpn_forest_k" and role_weapon("head_mine", 2) == "head_mine" and role_weapon("", 1) == "" and role_of("bear") == 0 and role_of("wolf") == -1)
 	assert(MEMBER_CAP.size() == REP_NEED.size())
-	assert(craft_cost("herb_pouch") == 4 and gold_cost("salve") == 4 and craft_cost("hit_1") == 6 and craft_cost("hit_3") == 54 and craft_cost("bed_straw") == 3)
+	assert(craft_cost("herb_pouch") == 4 and gold_cost("salve") == 4 and craft_cost("hit_1") == 4 and craft_cost("hit_3") == 16 and craft_cost("bed_straw") == 3)
+	assert(craft_cost("head_meadow") == 15 and recipe_gold_cost("salve") == 200 and recipe_gold_cost("tent2") == 2500)
 	assert(PRODUCTS.keys().filter(func(k): return made_on_sale(k)).all(func(k): return gold_cost(k) <= discounted(PRODUCTS[k]["price"], DISCOUNTS[-1]))) # never sold under cost
 	assert(GUILD_RANKS.size() == REP_NEED.size() and DAY_GOALS.size() == REP_NEED.size() and UPGRADE_REP.values().all(func(l): return l < REP_NEED.size()))
 	for k in UPGRADE_REP:
@@ -2766,7 +2796,7 @@ func find_request(id: int) -> Variant:
 	return j if j != null else _find(job_offers, id)
 
 
-const PARTY_MAX := 3 # members on one request, whatever it is (2026-12-16 사용자)
+const PARTY_MAX := 4 # one of each 직업 at most, on any request (2026-12-16 사용자)
 
 
 # Alive member IDs currently assigned to a request's party.
@@ -2804,7 +2834,7 @@ func assign_party(job_id: int, merc_id: int) -> bool:
 	if game_over or j == null or m == null or m["rank"] < job_min_rank(j):
 		return false
 	var cur := job_party(j)
-	if merc_id in cur or cur.size() >= PARTY_MAX:
+	if merc_id in cur or cur.size() >= PARTY_MAX or not role_free(j, m):
 		return false
 	if cur.is_empty(): # a new party waits for [출동] (or its first member would leave alone)
 		j["go"] = false
@@ -2814,11 +2844,21 @@ func assign_party(job_id: int, merc_id: int) -> bool:
 		pp.erase(merc_id)
 		prev["party"] = pp
 	cur.append(merc_id)
-	j["party"] = cur
+	j["party"] = _by_role(cur)
 	j["new"] = false
 	jobs_version += 1
 	save_game()
 	return true
+
+
+func role_free(j: Dictionary, m: Dictionary) -> bool: # nobody of this member's 직업 in the party yet
+	var r := role_of(str(m["sprite"]))
+	return not job_party(j).any(func(pid): return role_of(str(merc_by_id(pid)["sprite"])) == r)
+
+
+func _by_role(ids: Array) -> Array: # party IDs in slot order: 기사, 궁수, 마법사, 힐러
+	ids.sort_custom(func(a, b): return role_of(str(merc_by_id(a)["sprite"])) < role_of(str(merc_by_id(b)["sprite"])))
+	return ids
 
 
 # [출동] / [멈춤] on the hunt card: on = the party leaves and keeps repeating, off = it rests once it is back.
@@ -2974,13 +3014,9 @@ func have_unit(key: String) -> int:
 # What would go along if it left now: [체력 물약 or 엘릭서, 스테미너 물약], "" = none. The hunt card shows the same.
 func supply_pick(j: Dictionary) -> Array:
 	var pref: String = j.get("supply_pref", "") if not is_trade(j) else "-" # a trade carries no 체력 물약 (nobody dies)
-	var auto := lv("auto_supply") > 0 # 자동 보급 (게시판 B): an empty slot takes the best there is
-	if auto and pref == "":
-		pref = POTION_TIERS[-1]
 	var sup := "" if pref == "-" else _best_tier(POTION_TIERS, pref, supply_count(j)) if pref in POTION_TIERS or pref == "" \
 		else (pref if pref == hazard_item(j) and have_unit(pref) >= supply_count(j) else "") # an elixir: only the one for its hazard, or none
-	var spref: String = j.get("stamina_pref", "")
-	return [sup, _best_tier(STAMINA_TIERS, STAMINA_TIERS[-1] if auto and spref == "" else spref, 1)]
+	return [sup, _best_tier(STAMINA_TIERS, j.get("stamina_pref", ""), 1)]
 
 
 func _resupply(j: Dictionary) -> void:
@@ -3179,9 +3215,9 @@ static func party_power(ms: Array) -> float:
 	return total
 
 
-static func party_difficulty(j: Dictionary) -> float: # a 일반 monster is still sized for two: the third makes it easier
+static func party_difficulty(j: Dictionary) -> float: # sized for a party: 일반 two, 중간 three, 보스 four (more members make it easier)
 	var m: Dictionary = mdef(j["monster"])
-	return job_difficulty(j) * (3 if m.get("deep", false) or m.get("mid", false) else 2)
+	return job_difficulty(j) * (4 if m.get("deep", false) else 3 if m.get("mid", false) else 2)
 
 
 # The HAZARD key this hunt's monster brings ("" for a trade).
@@ -3312,8 +3348,12 @@ func _assign_roster() -> void:
 		by_name[e[1]] = e
 	var used := {}
 	var loose := []
-	for f in fallen:
+	for f in fallen: # their picture follows the roster too (a revived member keeps it)
 		var fn := str(f.get("name", ""))
+		var fs: String = by_name[fn][0] if by_name.has(fn) else str(f.get("sprite", "")) if sprites.has(str(f.get("sprite", ""))) else REGION_SPRITES["meadow"][0]
+		f["sprite"] = fs
+		if f.get("merc") is Dictionary:
+			f["merc"]["sprite"] = fs
 		if by_name.has(fn):
 			used[fn] = true
 	for m in mercs:
@@ -3350,6 +3390,13 @@ func _reveal(m: Dictionary) -> void:
 	for c in customers.filter(func(c): return c.get("merc_id", -1) == m["id"]):
 		c["veiled"] = false
 	_celebrate(m["name"], "", "ui_member")
+
+
+static func role_of(sprite: String) -> int: # a member's 직업 (ROLES index) from their picture; -1 = not a member's picture
+	for r in REGION_SPRITES:
+		if sprite in REGION_SPRITES[r]:
+			return REGION_SPRITES[r].find(sprite)
+	return -1
 
 
 func member_cap() -> int: # no cap any more: the roster is the whole guild
@@ -3403,9 +3450,9 @@ func revive(i: int, free := false) -> bool:
 	m.erase("back_to")
 	if q != null and r >= job_min_rank(q):
 		var ids := job_party(q)
-		if ids.size() < PARTY_MAX:
+		if ids.size() < PARTY_MAX and role_free(q, m):
 			ids.append(int(m["id"]))
-			q["party"] = ids
+			q["party"] = _by_role(ids)
 	_celebrate(merc_label(m), "", "ui_member")
 	jobs_version += 1
 	save_game()
@@ -3483,20 +3530,21 @@ static func _wear_piece(m: Dictionary, kind: String, key: String, uses: int, plu
 	m["plus"][kind] = plus
 
 
-# Dresses m for set `si` (-1 = on no hunt: the strongest piece of any set), paying out of `mats`. Returns the stats of each piece made.
-# A part that can't be had (no materials, rank too low, bare 마네킹) stays as it is. A piece that matches the 마네킹's takes its 보석 along.
-func _dress(m: Dictionary, si: int, mats: Dictionary) -> Array:
+# Dresses m for set `si` (-1 = on no hunt: the strongest piece of any set), paying out of `mats` (and `budget` gold when >= 0). Returns the stats of each piece made.
+# A part that can't be had (no materials, no gold, rank too low, bare 마네킹) stays as it is. A piece that matches the 마네킹's takes its 보석 along.
+func _dress(m: Dictionary, si: int, mats: Dictionary, budget: int = -1) -> Array:
 	var made := []
-	if lv("workshop") == 0 or forge_blueprints.is_empty():
+	var role := role_of(str(m.get("sprite", ""))) # their own 직업's 마네킹
+	if lv("workshop") == 0 or forge_blueprints.is_empty() or role < 0:
 		return made
 	for kind in GEAR_PARTS:
 		var score := gear_score(gear_stats(worn(m, kind))) + part_plus(m, kind) * (FORGE_ATK * 10 if kind == "weapon" else FORGE_HP) # what its 강화 is worth, at the score's own rates
 		var st := {}
 		for i in forge_blueprints.size():
-			var bst := gear_stats(forge_blueprints[i][kind])
+			var bst := gear_stats(forge_blueprints[i][role][kind])
 			if not bst["ok"] or (si >= 0 and i != si) or (si < 0 and gear_score(bst) <= score):
 				continue
-			if si < 0 and (int(m["rank"]) < int(bst["tier"]) - 1 or not _has_mats(bst["mats"], mats)):
+			if si < 0 and (not _has_mats(bst["mats"], mats) or (budget >= 0 and budget < craft_cost(bst["key"]))):
 				continue
 			score = gear_score(bst)
 			st = bst
@@ -3506,17 +3554,19 @@ func _dress(m: Dictionary, si: int, mats: Dictionary) -> Array:
 			if not kept.is_empty():
 				bag.erase(kept[0])
 				_wear_piece(m, kind, st["key"], kept[0]["uses"], kept[0]["plus"])
-			elif int(m["rank"]) >= int(st["tier"]) - 1 and _has_mats(st["mats"], mats):
+			elif _has_mats(st["mats"], mats) and (budget < 0 or budget >= craft_cost(st["key"])):
 				for mk in st["mats"]:
 					mats[mk] -= int(st["mats"][mk])
+				if budget >= 0:
+					budget -= craft_cost(st["key"])
 				_wear_piece(m, kind, st["key"], SET_USES, 0)
 				made.append(st)
 		if part_tier(m, kind) == 0 and not bag.is_empty(): # bare: an old piece is better than none
 			var old: Dictionary = bag.pop_back()
 			_wear_piece(m, kind, old["key"], old["uses"], old["plus"])
 		if si >= 0: # on no hunt the 보석 don't matter
-			var on_set: bool = worn(m, kind) != "" and worn(m, kind) == forge_blueprints[si][kind]
-			m.get_or_add("gems", {})[kind] = forge_blueprints[si]["gems"].get(kind, "") if on_set else ""
+			var on_set: bool = worn(m, kind) != "" and worn(m, kind) == forge_blueprints[si][role][kind]
+			m.get_or_add("gems", {})[kind] = forge_blueprints[si][role]["gems"].get(kind, "") if on_set else ""
 	return made
 
 
@@ -3524,19 +3574,16 @@ static func _has_mats(need: Dictionary, mats: Dictionary) -> bool:
 	return need.keys().all(func(k): return int(mats.get(k, 0)) >= int(need[k]))
 
 
-# A member buys what they are to wear at the 2F forge: their hunt's set, or the strongest when on none.
+# The guild crafts and equips what a member wears at the 2F forge: their hunt's set, or the strongest when on none.
 func _merc_buy_gear(m: Dictionary) -> void:
 	var q = merc_job(m["id"])
-	for st in _dress(m, job_set(q) if q != null and not is_trade(q) else -1, materials):
-		var price: int = int(st["price"])
-		wallet += price
-		wallet -= craft_cost(st["key"]) # out of what the member just paid
-		stats["sales"] += price
-		m["spent"] = int(m.get("spent", 0)) + price
+	for st in _dress(m, job_set(q) if q != null and not is_trade(q) else -1, materials, int(wallet)):
+		var gcost := craft_cost(st["key"])
+		wallet -= gcost
 		records["craft"] = int(records.get("craft", 0)) + 1
 		staff_act["staff_smith"] = STAFF_ACT
-		_add_extra("대장간", price)
-		_pop("item_" + str(st["icon"]), "+%dG" % price, Vector2(FORGE_RECT.get_center().x, F2_FEET - 36), 1.8)
+		_add_extra("장비 지급", -gcost)
+		_pop("item_" + str(st["icon"]), "-%dG" % gcost, Vector2(FORGE_RECT.get_center().x, F2_FEET - 36), 1.8)
 
 
 # 남은 작업 탭(개발 메모): [묶음, 내용]. 끝난 것은 지운다.
@@ -3581,11 +3628,31 @@ static func product_rarity(key: String) -> int:
 	return 0 if p <= 8 else 1 if p <= 20 else 2
 
 
-static func part_key(part: String, tier: int) -> String: # the product for this part and tier ("" = none)
+static func part_key(part: String, tier: int, role := 0) -> String: # the product for this part and tier ("" = none); a weapon also by 직업
 	for k in PRODUCTS:
-		if PRODUCTS[k].get("gear", "") == part and PRODUCTS[k]["gear_tier"] == tier:
+		if PRODUCTS[k].get("gear", "") == part and PRODUCTS[k]["gear_tier"] == tier and int(PRODUCTS[k].get("role", role)) == role:
 			return k
 	return ""
+
+
+static func gear_role(key: String) -> int: # the 직업 a weapon is for (-1 = anyone's piece)
+	return int(PRODUCTS.get(key, {}).get("role", -1))
+
+
+static func role_weapon(key: String, role: int) -> String: # the same region's weapon for this 직업 (any other piece as it is)
+	if PRODUCTS.get(key, {}).get("gear", "") != "weapon":
+		return key
+	return part_key("weapon", int(PRODUCTS[key]["gear_tier"]), role)
+
+
+static func _fit_weapons(m: Dictionary) -> void: # a weapon from an older save becomes the same region's piece of the member's own 직업
+	var r := role_of(str(m.get("sprite", "")))
+	if r < 0:
+		return
+	if worn(m, "weapon") != "":
+		m["gear_slots"]["weapon"] = role_weapon(worn(m, "weapon"), r)
+	for b in m.get("bag", {}).get("weapon", []):
+		b["key"] = role_weapon(str(b["key"]), r)
 
 
 # A member's gear from an older save: the hiring days' pieces (weapon / armour / trinket tiers 0..3) or this morning's
@@ -3628,17 +3695,15 @@ func _forge(m: Dictionary) -> void:
 	if part == "":
 		return
 	var plus := part_plus(m, part)
-	if plus >= FORGE_STEP * lv("forge") or materials["ore"] < forge_ore(plus):
+	var st := gear_stats(worn(m, part))
+	var fee := maxi(1, int(int(st["price"]) * 0.5))
+	if plus >= FORGE_STEP * lv("forge") or materials["ore"] < forge_ore(plus) or wallet < fee:
 		return
 	materials["ore"] -= forge_ore(plus)
 	m["plus"][part] = plus + 1
-	var st := gear_stats(worn(m, part))
-	var fee := maxi(1, int(int(st["price"]) * 0.5))
-	wallet += fee
-	stats["sales"] += fee
-	m["spent"] = m.get("spent", 0) + fee
-	_add_extra("대장간", fee)
-	_pop("item_" + str(st["icon"]), "+%d  +%dG" % [plus + 1, fee], Vector2(WORKSHOP_X + 50, WORKSHOP_FEET - 50), 2.0)
+	wallet -= fee
+	_add_extra("장비 강화", -fee)
+	_pop("item_" + str(st["icon"]), "+%d  -%dG" % [plus + 1, fee], Vector2(WORKSHOP_X + 50, WORKSHOP_FEET - 50), 2.0)
 
 
 # The worn piece that stands for the whole outfit in a popup: body, else head, else weapon.
@@ -4609,19 +4674,34 @@ func furn_ready(key: String) -> bool:
 	return int(furniture.get(key, 0)) > 0 or piece_makeable(key)
 
 
-# A recipe fragment in a loot bundle: for an open region's unlearned recipe, this region's first.
+static func recipe_gold_cost(k: String) -> int:
+	return int(RECIPE_GOLD_COST.get(UPGRADED[k]["region"], 500))
+
+
+# Unlocks an UPGRADED good's recipe once 3 fragments are collected and gold is paid.
+func learn_recipe(k: String) -> bool:
+	if not UPGRADED.has(k) or k in learned_recipes:
+		return false
+	var gcost := recipe_gold_cost(k)
+	if int(recipe_frags.get(k, 0)) < FRAGS_NEEDED or wallet < gcost:
+		return false
+	wallet -= gcost
+	_add_extra("레시피", -gcost)
+	learned_recipes.append(k)
+	_celebrate("!", "", "item_" + k)
+	save_game()
+	return true
+
+
+# A recipe fragment in a loot bundle: for an open region's unlearned recipe (< FRAGS_NEEDED), this region's first.
 func _find_fragment(region: String) -> void:
-	var open := UPGRADED.keys().filter(func(k): return not k in learned_recipes and region_open(UPGRADED[k]["region"]))
+	var open := UPGRADED.keys().filter(func(k): return not k in learned_recipes and int(recipe_frags.get(k, 0)) < FRAGS_NEEDED and region_open(UPGRADED[k]["region"]))
 	if open.is_empty() or randf() >= FRAG_CHANCE:
 		return
 	var here := open.filter(func(k): return UPGRADED[k]["region"] == region)
 	var k: String = (here if not here.is_empty() else open).pick_random()
-	recipe_frags[k] = recipe_frags.get(k, 0) + 1
-	if recipe_frags[k] >= FRAGS_NEEDED:
-		learned_recipes.append(k)
-		_celebrate("!", "", "item_" + k)
-	else:
-		_pop("item_" + k, "%d/%d" % [recipe_frags[k], FRAGS_NEEDED], Vector2(140, 455), 2.0)
+	recipe_frags[k] = int(recipe_frags.get(k, 0)) + 1
+	_pop("item_" + k, "%d/%d" % [recipe_frags[k], FRAGS_NEEDED], Vector2(140, 455), 2.0)
 
 
 func recipe_text(k: String) -> String:
@@ -4965,19 +5045,20 @@ func _auto_shelf() -> void:
 				place_block(id, k, at[0], at[1])
 
 
-# 자동 맞춤 (대장간 C): the bare parts of the first 마네킹 get the furthest open region's piece.
+# 자동 맞춤 (대장간 C): the bare parts of 세트 1's 마네킹 get the furthest open region's piece.
 func _auto_fit() -> void:
 	_sync_forge_blueprints()
 	if forge_blueprints.is_empty():
 		return
-	for part in GEAR_PARTS:
-		if forge_blueprints[0][part] != "":
-			continue
-		for t in range(FORGE_REGION_ORDER.size(), 0, -1):
-			if unlocked(part_key(part, t)):
-				forge_blueprints[0][part] = part_key(part, t)
-				forge_version += 1
-				break
+	for r in ROLES.size():
+		for part in GEAR_PARTS:
+			if forge_blueprints[0][r][part] != "":
+				continue
+			for t in range(FORGE_REGION_ORDER.size(), 0, -1):
+				if unlocked(part_key(part, t, r)):
+					forge_blueprints[0][r][part] = part_key(part, t, r)
+					forge_version += 1
+					break
 
 
 # ---------- 1~3일차 퀘스트 (2026-12-13 사용자: 튜토리얼 대신, 직접 하고 퀘스트는 안내만) ----------
@@ -5107,6 +5188,7 @@ func _check_payment() -> void:
 		_go_bankrupt(amount)
 		return
 	wallet -= amount
+	_add_extra("주급", -amount)
 	missions_paid += 1
 	next_due_day += PAY_EVERY
 	_pop("ui_gold", "-%dG" % amount, Vector2(320, 390), 3.0)
@@ -5608,7 +5690,7 @@ func _draw_portal() -> void:
 func _visitor_sprite(type: String, region: String) -> String:
 	match type:
 		"quest": return REGION_SPRITES[region].pick_random()
-	return (TOWNSFOLK + ["archmage", "knight"]).pick_random() # shoppers: looks only
+	return TOWNSFOLK.pick_random() # shoppers: looks only
 
 
 # A box against the back wall, with a little top and side face for depth.
@@ -6087,7 +6169,7 @@ func save_game() -> void:
 		var ok := f.store_string(JSON.stringify({"wallet": wallet, "levels": levels, "backroom": back,
 			"orders": orders, "stats": stats, "game_time": game_time, "missions_paid": missions_paid,
 			"next_due_day": next_due_day, "research": research_lv, "researching": researching, "honor": honor, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "region_day": region_day, "learned_recipes": learned_recipes, "recipe_frags": recipe_frags,
-			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 3, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
+			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "cut5_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 4, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
 			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
 			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread}))
 		f.close()
@@ -6211,6 +6293,10 @@ func load_game() -> void:
 		for k in CUT4_UPGRADES:
 			for l in range(1 if k == "cleaner" else 0, clampi(int(levels.get(k, 0)), 0, 99)):
 				gift_refund += int(floor(CUT4_UPGRADES[k][0] * PRICE_SCALE * pow(CUT4_UPGRADES[k][1], l)))
+	if not data.has("cut5_v"): # 자동 보급을 없앰 (2026-12-16)
+		for k in CUT5_UPGRADES:
+			for l in clampi(int(levels.get(k, 0)), 0, 99):
+				gift_refund += int(floor(CUT5_UPGRADES[k][0] * PRICE_SCALE * pow(CUT5_UPGRADES[k][1], l)))
 	honor = int(data.get("honor", 0)) + scribe_refund + gift_refund
 	var stt: Dictionary = data.get("sold_total", {})
 	for k in stt:
@@ -6337,7 +6423,16 @@ func load_game() -> void:
 	var sbp = data.get("forge_blueprints", [])
 	if sbp is Array:
 		for raw in sbp:
-			var clean := empty_forge_set()
+			var bset := empty_forge_set()
+			if fv >= 4 and raw is Array: # one 마네킹 per 직업
+				for r in mini(raw.size(), ROLES.size()):
+					if raw[r] is Dictionary:
+						for kind in GEAR_PARTS:
+							bset[r][kind] = role_weapon(old_piece(kind, raw[r].get(kind)), r)
+						bset[r]["gems"] = _load_gems(raw[r].get("gems"))
+				forge_blueprints.append(bset)
+				continue
+			var clean := empty_mannequin()
 			if raw is Dictionary:
 				if fv >= 2:
 					for kind in GEAR_PARTS:
@@ -6353,7 +6448,11 @@ func load_game() -> void:
 						if pk.begins_with("plate_") and pk.substr(6) in FORGE_REGION_ORDER:
 							clean["head"] = old_region_piece("head", pk.substr(6))
 							clean["body"] = old_region_piece("body", pk.substr(6))
-			forge_blueprints.append(clean)
+			for r in ROLES.size(): # forge_v 3 and older: 마네킹 i → 세트 i, every 직업 in its pieces (the weapon their own); the 보석 stay on the 기사
+				for kind in GEAR_PARTS:
+					bset[r][kind] = role_weapon(clean[kind], r)
+			bset[0]["gems"] = clean["gems"]
+			forge_blueprints.append(bset)
 	_sync_forge_blueprints()
 	if fv == 0: # migrate legacy displays["forge*"] + refund leftover old gear stock
 		var sd = data.get("displays", {})
@@ -6364,8 +6463,9 @@ func load_game() -> void:
 						var bk := str(b.get("key", "")) if b is Dictionary else ""
 						if PRODUCTS.has(bk) and PRODUCTS[bk].has("gear"):
 							var gp := str(PRODUCTS[bk]["gear"])
-							if forge_blueprints[0][gp] == "":
-								forge_blueprints[0][gp] = bk
+							for r in ROLES.size():
+								if forge_blueprints[0][r][gp] == "":
+									forge_blueprints[0][r][gp] = role_weapon(bk, r)
 		for k in PRODUCTS:
 			if PRODUCTS[k].has("gear") and int(backroom.get(k, 0)) > 0:
 				wallet += int(backroom[k]) * int(PRODUCTS[k]["price"])
@@ -6373,10 +6473,12 @@ func load_game() -> void:
 	for m in mercs: # no growth but rank (2026-12-12 사용자): grown stats of old saves go back to the rank's own
 		_rank_stats(m)
 	_assign_roster()
+	for m in mercs: # weapons of older saves become the member's own 직업's
+		_fit_weapons(m)
 	var old_auto: Dictionary = data.get("auto_jobs", {}) # 길드 서기 days: those hunts start with [자동 게시] on
 	var extra_keys := ["urgent", "expire", "special", "supply", "supply_n", "supply_pref", "guard", "guard_pref", "stamina", "stamina_pref", "runs", "t0", "new", "party", "crew", "set", "go"]
 	var best_set := 0 # hunts saved before sets were picked per hunt: the strongest one
-	var set_score := func(bp): return GEAR_PARTS.reduce(func(t, p): return t + gear_score(gear_stats(bp[p])), 0)
+	var set_score := func(bs): return bs.reduce(func(t, mq): return t + GEAR_PARTS.reduce(func(t2, p): return t2 + gear_score(gear_stats(mq[p])), 0), 0)
 	for i in forge_blueprints.size():
 		if set_score.call(forge_blueprints[i]) > set_score.call(forge_blueprints[best_set]):
 			best_set = i
@@ -6410,16 +6512,24 @@ func load_game() -> void:
 				if not nj.has("crew") or not (nj["crew"] is Array) or nj["crew"].is_empty():
 					nj["crew"] = [nj["merc"]] if nj["merc"] >= 0 else []
 				jobs.append(nj)
+	var away := {} # a member out on a hunt that no longer exists (a monster taken out) is back home
+	for j in jobs:
+		for mid in j.get("crew", []):
+			away[int(mid)] = true
+	for m in mercs:
+		if m["state"] == "job" and not away.has(int(m["id"])):
+			m["state"] = "idle"
 	var seen_party := {} # sanitize party IDs across all requests: valid alive mercs, one request per member
 	for q in jobs + job_offers:
 		var clean := []
 		for mid in (q.get("party", []) if q.get("party", []) is Array else []):
 			var id := int(mid)
 			var mm = merc_by_id(id)
-			if mm != null and not seen_party.has(id) and mm["rank"] >= job_min_rank(q) and clean.size() < PARTY_MAX:
+			if mm != null and not seen_party.has(id) and mm["rank"] >= job_min_rank(q) and clean.size() < PARTY_MAX \
+					and not clean.any(func(c): return role_of(str(merc_by_id(c)["sprite"])) == role_of(str(mm["sprite"]))): # one of each 직업: the first stays
 				seen_party[id] = true
 				clean.append(id)
-		q["party"] = clean
+		q["party"] = _by_role(clean)
 		if not data.has("go_v"): # saved before [출동]: every party was already repeating
 			q["go"] = not clean.is_empty()
 	for j in jobs + job_offers:

@@ -6,7 +6,7 @@ const H_BUY := [
 	["pub", 1], ["supplier", 2], ["workshop", 1], ["fridge", 1], ["stamina_lab", 1],
 	["inn", 1], ["supplier", 4], ["elixir_lab", 1], ["trade", 1],
 	["forge", 1], ["forge", 3],
-	["auto_shelf", 1], ["auto_supply", 1], ["auto_fit", 1],
+	["auto_shelf", 1], ["auto_fit", 1],
 ]
 var _h_day := 0
 var _h_bought: Array = []
@@ -51,8 +51,8 @@ func _physics_process(_d: float) -> void:
 		for k in unlocked_regions:
 			reg.append("%s:%s%d" % [k.left(3), GRADES[region_grade(k)], int(region_progress[k]["pct"])])
 		var ranks := mercs.map(func(m): return MERC_RANKS[m["rank"]])
-		print("D%02d sales=%d/%d in=%d clean=%d rep=%d(%s) wallet=%d lo=%d served=%d missed=%d stolen=%d | shop %d, %s | %s | mercs %s | buy %s" % [
-			r["day"], r["sales"], r["goal"], r.get("income", 0), 0, reputation, rank_name(), wallet, _h_wallet_lo, r["served"], r["missed"], r["stolen"], shop, ", ".join(ex),
+		print("D%02d sales=%d/%d in=%d out=%d clean=%d rep=%d(%s) wallet=%d lo=%d served=%d missed=%d stolen=%d | shop %d, %s | %s | mercs %s | buy %s" % [
+			r["day"], r["sales"], r["goal"], r.get("income", 0), r.get("spend", 0), 0, reputation, rank_name(), wallet, _h_wallet_lo, r["served"], r["missed"], r["stolen"], shop, ", ".join(ex),
 			" ".join(reg), "".join(ranks), " ".join(_h_bought)])
 		var empty_pct := int(round(_h_empty_t / _h_open_t * 100.0)) if _h_open_t > 0.0 else 0
 		var avg_vis := _h_vis_t / _h_open_t if _h_open_t > 0.0 else 0.0
@@ -190,13 +190,13 @@ func _bot() -> void:
 				assign_party(o["id"], m["id"])
 		if not job_party(o).is_empty() and not o.get("go", false):
 			set_go(o["id"], true)
-	# --- revive: a real player brings back the fallen before anything else (cheapest first) ---
-	if fallen.size() > 0 and mercs.size() < 3:
+	# --- revive: a real player brings back the fallen when short-handed or with spare gold (cheapest first) ---
+	if fallen.size() > 0:
 		var best := -1
 		for i in fallen.size():
-			if fallen[i].has("merc") and (best < 0 or int(fallen[i]["rank"]) < int(fallen[best]["rank"])):
+			if fallen[i].has("merc") and (best < 0 or revive_cost(fallen[i]) < revive_cost(fallen[best])):
 				best = i
-		if best >= 0 and revive(best):
+		if best >= 0 and (mercs.size() < 8 or wallet >= reserve + revive_cost(fallen[best]) + 150.0) and revive(best):
 			_h_last_fallen = fallen.size()
 			_h_bought.append("REVIVE")
 	# --- regions ---
@@ -225,6 +225,11 @@ func _bot() -> void:
 				_h_bought.append("%s%d" % [uk, lv(uk)])
 				break
 	# --- research (recipes first) ---
+	for k in UPGRADED:
+		if not k in learned_recipes and int(recipe_frags.get(k, 0)) >= FRAGS_NEEDED and wallet >= recipe_gold_cost(k) + 200:
+			if learn_recipe(k):
+				_h_bought.append("rec:" + k)
+				break
 	var rk := RESEARCH.keys()
 	rk.sort_custom(func(p, q): return p.begins_with("r_") and not q.begins_with("r_"))
 	for k in (rk if saving > 1e8 else []):
@@ -277,21 +282,22 @@ func _h_forge() -> void:
 	_sync_forge_blueprints()
 	if forge_blueprints.is_empty():
 		return
-	var bp: Dictionary = forge_blueprints[0]
-	for part in GEAR_PARTS:
-		for t in range(FORGE_REGION_ORDER.size(), 0, -1):
-			var k := part_key(part, t)
-			if unlocked(k):
-				if bp[part] != k:
-					forge_put(0, k)
-				break
+	for r in ROLES.size():
+		for part in GEAR_PARTS:
+			for t in range(FORGE_REGION_ORDER.size(), 0, -1):
+				var k := part_key(part, t, r)
+				if unlocked(k):
+					if forge_blueprints[0][r][part] != k:
+						forge_put(0, r, k)
+					break
 	for g in ["atk_1", "atk_2", "atk_3"]:
 		while gem_can_make(g):
 			gem_make(g)
-	for part in GEAR_PARTS:
-		for g in ["atk_3", "atk_2", "atk_1"]:
-			if str(bp["gems"].get(part, "")) < g and forge_gem(0, part, g):
-				break
+	for r in ROLES.size():
+		for part in GEAR_PARTS:
+			for g in ["atk_3", "atk_2", "atk_1"]:
+				if str(forge_blueprints[0][r]["gems"].get(part, "")) < g and forge_gem(0, r, part, g):
+					break
 
 
 func _h_place(id: String, k: String, g: Vector2i) -> bool:

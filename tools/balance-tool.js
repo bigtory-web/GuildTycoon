@@ -22,8 +22,9 @@ const TROPHY_TIER = ['', '동', '은', '금'];
 const GUILD_RANKS_KO = ['F', 'E', 'D', 'C', 'B', 'A'];
 const AUDIT_GOLD_NEED = [0, 0, 600, 1500, 3000, 4500];
 const PROMO_KO = {
-  fac_shop: '매대 등급', fac_board: '게시판 등급', fac_forge: '대장간 등급',
-  fac_pub: '호프 세트 등급', fac_inn: '여관 등급', gold: '최고 일매출', dragon: '용의 둥지 S급'
+  fac_shop: '매대', fac_board: '게시판', fac_forge: '대장간',
+  fac_pub: '호프 세트', fac_inn: '여관', gold: '최고 일매출',
+  meadow: '초원', forest: '숲', mine: '광산', snow: '설산', dragon: '용의 둥지'
 };
 
 function loadLabelsFromMainGd() {
@@ -150,21 +151,21 @@ function parseOutText(text, errText = '', runIndex = 1) {
       if (m) mercs.push({ name: m[1], rank: m[2], hp: +m[3], atk: +m[4], pw: +m[5], w: +m[6], f: +m[7], sp: +m[8] });
       continue;
     }
-    const dm = l.match(/^D(\d+) sales=(\d+)\/(\d+) in=(\d+) clean=(\d+) rep=(\d+)\((\w)\) wallet=(\d+) lo=(\d+) served=(\d+) missed=(\d+) stolen=(\d+) \| (.*?) \| (.*?) \| mercs (\w*) \| buy (.*)$/);
+    const dm = l.match(/^D(\d+) sales=(\d+)\/(\d+) in=(\d+)(?: out=(\d+))? clean=(\d+) rep=(\d+)\((\w)\) wallet=(\d+) lo=(\d+) served=(\d+) missed=(\d+) stolen=(\d+) \| (.*?) \| (.*?) \| mercs (\w*) \| buy (.*)$/);
     if (dm) {
       const d = Number(dm[1]);
       const parts = {};
-      for (const p of dm[13].split(', ')) {
+      for (const p of dm[14].split(', ')) {
         const q = p.match(/^(.+?) (-?\d+)$/);
         if (q) parts[q[1]] = Number(q[2]);
       }
       const events = [];
-      if (dm[7] !== prevRank) {
-        if (!rankUp[dm[7]]) rankUp[dm[7]] = d;
-        if (prevRank) events.push(`길드 ${dm[7]}급`);
-        prevRank = dm[7];
+      if (dm[8] !== prevRank) {
+        if (!rankUp[dm[8]]) rankUp[dm[8]] = d;
+        if (prevRank) events.push(`길드 ${dm[8]}급`);
+        prevRank = dm[8];
       }
-      for (const r of dm[14].split(' ').filter(Boolean)) {
+      for (const r of dm[15].split(' ').filter(Boolean)) {
         const [k, v] = r.split(':');
         const g = v.replace(/\d+$/, '');
         if (!regUp[k]) regUp[k] = {};
@@ -173,7 +174,7 @@ function parseOutText(text, errText = '', runIndex = 1) {
         if (!prevReg[k] && k !== 'mea') events.push(`${regKo(k)} 해금`);
         prevReg[k] = g;
       }
-      const buyStr = dm[16].trim();
+      const buyStr = dm[17].trim();
       const seenRegionUnlock = new Set(events.filter(e => e.endsWith(' 해금')).map(e => e.slice(0, -3)));
       if (buyStr) {
         for (const tok of buyStr.split(/\s+/)) {
@@ -185,13 +186,23 @@ function parseOutText(text, errText = '', runIndex = 1) {
           }
         }
       }
+      const spendVal = dm[5] != null ? Number(dm[5]) : null;
+      const equipCost = Math.abs(Math.min(0, parts['장비 지급'] || 0));
+      const enhanceCost = Math.abs(Math.min(0, parts['장비 강화'] || 0));
+      const recipeCost = Math.abs(Math.min(0, parts['레시피'] || 0));
+      const reviveCost = Math.abs(Math.min(0, parts['부활'] || 0));
+      const wageCost = Math.abs(Math.min(0, parts['주급'] || 0));
+      const knownOut = equipCost + enhanceCost + recipeCost + reviveCost + wageCost;
+      const otherCost = spendVal != null ? Math.max(0, spendVal - knownOut) : 0;
       curDayObj = {
-        d, sales: +dm[2], goal: +dm[3], in: +dm[4], clean: +dm[5], rep: +dm[6], rank: dm[7],
-        w: +dm[8], lo: +dm[9], srv: +dm[10], miss: +dm[11], stolen: +dm[12],
+        d, sales: +dm[2], goal: +dm[3], in: +dm[4], out: spendVal, clean: +dm[6], rep: +dm[7], rank: dm[8],
+        w: +dm[9], lo: +dm[10], srv: +dm[11], miss: +dm[12], stolen: +dm[13],
         shop: parts['shop'] || 0, pub: parts['호프 매출'] || 0, cook: parts['요리 매출'] || 0,
         bounty: parts['의뢰비'] || 0, pot: parts['보급 물약'] || 0, revive: parts['부활'] || 0,
         tip: parts['팁'] || 0, inn: parts['여관'] || 0, forge: parts['대장간'] || 0,
-        reg: dm[14], mercs: dm[15], buy: buyStr,
+        forgeCost: equipCost + enhanceCost,
+        equipCost, enhanceCost, recipeCost, reviveCost, wageCost, otherCost,
+        reg: dm[15], mercs: dm[16], buy: buyStr,
         alive: null, rec: null, dRec: null, events
       };
       days.push(curDayObj);
@@ -302,11 +313,18 @@ function parseOutText(text, errText = '', runIndex = 1) {
   const lastDay = days[days.length - 1] || null;
   const lastRec = lastDay && lastDay.rec ? lastDay.rec : {};
   const gearSold = Object.entries(sold).filter(([k]) => /^(wpn|arm|ring)_/.test(k)).reduce((s, [, v]) => s + v[0], 0);
+  const forgeRevenue = days.reduce((s, d) => s + (d.forge || 0), 0);
   const setMatches = [...dishesRaw.matchAll(/"set_sold"\s*:\s*(\d+)/g)];
   const setSold = setMatches.reduce((s, m) => s + Number(m[1]), 0);
   const bountyTotal = days.reduce((s, d) => s + (d.bounty < 0 ? Math.abs(d.bounty) : 0), 0);
   const aliveJobsSum = aliveDays.reduce((s, d) => s + (d.alive.jobs || 0), 0);
   const jobsDone = aliveDays.some(d => d.alive.jobs != null) ? aliveJobsSum : (lastAudit?.jobs || 0);
+
+  const totalSales = days.reduce((s, d) => s + d.sales, 0);
+  const avgSales = days.length ? Math.round(totalSales / days.length) : 0;
+  const visitsAvg = aliveDays.length
+    ? Math.round((totalVisits / aliveDays.length) * 10) / 10
+    : (days.length ? Math.round(((totalServed + totalMissed) / days.length) * 10) / 10 : 0);
 
   // 승급 병목 요약 (PROMO 우선, 구버전 로그는 AUDIT 최고 일매출로 보완)
   const nextLv = Math.min(GUILD_RANKS_KO.length - 1, (lastAuditLv || 1) + 1);
@@ -316,10 +334,15 @@ function parseOutText(text, errText = '', runIndex = 1) {
   const promoItems = [];
   if (lastPromo && Object.keys(lastPromo).length) {
     for (const [k, pct] of Object.entries(lastPromo)) {
-      promoItems.push({ key: k, label: PROMO_KO[k] || k, pct });
+      const detail = (k === 'gold' && goldNeed > 0) ? `${goldHave.toLocaleString()} / ${goldNeed.toLocaleString()}G` : null;
+      promoItems.push({ key: k, label: PROMO_KO[k] || k, pct, detail });
     }
   } else if (nextRank && goldNeed > 0) {
-    promoItems.push({ key: 'gold', label: `최고 일매출 (${goldHave}/${goldNeed}G)`, pct: Math.min(100, Math.round(goldHave / goldNeed * 100)) });
+    promoItems.push({
+      key: 'gold', label: '최고 일매출',
+      pct: Math.min(100, Math.round(goldHave / goldNeed * 100)),
+      detail: `${goldHave.toLocaleString()} / ${goldNeed.toLocaleString()}G`
+    });
   }
   const promo = {
     nextRank, goldHave, goldNeed,
@@ -352,15 +375,16 @@ function parseOutText(text, errText = '', runIndex = 1) {
     rankUp,
     regUp,
     metrics: {
-      emptyAvg, visAvg, stayAvg, actAvg, missRate,
+      emptyAvg, visAvg, stayAvg, actAvg, missRate, visitsAvg,
       totalVisits, totalMissed, totalServed,
       deathsTotal, staleMax, staleRanges,
       minLoD3, lowCashDays, bountyTotal, jobsDone,
+      totalSales, avgSales,
       lastSales: lastDay ? lastDay.sales : 0,
       lastWallet: lastDay ? lastDay.w : 0,
       lastRank: lastDay ? lastDay.rank : '-',
       lastReg: lastDay ? lastDay.reg : '-',
-      gearSold, setSold, promo, checkpoints,
+      gearSold, forgeRevenue, setSold, promo, checkpoints,
       rec: lastRec
     },
     days,
@@ -374,44 +398,184 @@ function parseOutText(text, errText = '', runIndex = 1) {
 
 function buildAlerts(runs) {
   const alerts = [];
-  const errs = runs.filter(r => r.errors.length > 0 || !r.end);
-  if (errs.length) {
-    alerts.push({ level: 'err', title: '실행/스크립트 오류', text: errs.map(r => `${styleKo(r.style)}(${r.errors.length ? r.errors[0].slice(0, 60) : 'END 누락'})`).join(' · ') });
+  const scErrs = runs.filter(r => r.errors.length > 0);
+  if (scErrs.length) {
+    alerts.push({ level: 'err', title: '오류', text: scErrs.map(r => `${styleKo(r.style)}: ${r.errors[0].slice(0, 60)}`).join(' · ') });
+  }
+  const inc = runs.filter(r => !r.end && r.errors.length === 0);
+  if (inc.length) {
+    alerts.push({ level: 'warn', title: '미완료', text: inc.map(r => `${styleKo(r.style)}(${r.daysCount}일)`).join(' · ') + ' — 시간 초과' });
   }
   const sp = runs.find(r => r.style === 'spender');
   const lz = runs.find(r => r.style === 'lazy');
-  if (sp && lz && lz.metrics.lastSales > sp.metrics.lastSales * 1.15) {
+  if (sp && lz && sp.end && lz.end && lz.metrics.lastSales > sp.metrics.lastSales * 1.15) {
     const pct = Math.round((lz.metrics.lastSales / Math.max(1, sp.metrics.lastSales) - 1) * 100);
-    alerts.push({ level: 'err', title: '전략 역전 의심', text: `느긋함이 적극 투자보다 마지막 날 매출 +${pct}% (${lz.metrics.lastSales}G vs ${sp.metrics.lastSales}G) — 봇 조건 또는 현상금 효율 확인` });
+    alerts.push({ level: 'err', title: '역전', text: `느긋함이 적극 투자보다 매출 +${pct}% (${lz.metrics.lastSales}G vs ${sp.metrics.lastSales}G)` });
   }
   const staleBad = runs.filter(r => r.metrics.staleMax >= 3);
   if (staleBad.length) {
-    alerts.push({ level: 'warn', title: '정체 구간(3일+)', text: staleBad.map(r => `${styleKo(r.style)} 최대 ${r.metrics.staleMax}일(${r.metrics.staleRanges.join(', ')})`).join(' / ') });
+    alerts.push({ level: 'warn', title: '정체', text: staleBad.map(r => `${styleKo(r.style)} ${r.metrics.staleMax}일(${r.metrics.staleRanges.join(', ')})`).join(' · ') });
   }
   const deadList = [];
-  if (runs.every(r => r.metrics.gearSold === 0)) deadList.push('장비 판매 0건');
-  if (runs.every(r => r.metrics.setSold === 0)) deadList.push('요리 세트 0건');
-  if (runs.every(r => (r.metrics.rec.inn || 0) === 0)) deadList.push('여관 숙박 0건');
+  if (runs.every(r => r.metrics.gearSold === 0 && (r.metrics.forgeRevenue || 0) === 0 && r.days.every(d => (d.forgeCost || 0) === 0))) deadList.push('대장간·장비');
+  if (runs.every(r => (r.metrics.rec.inn || 0) === 0)) deadList.push('여관');
   if (deadList.length) {
-    alerts.push({ level: 'warn', title: '죽은 콘텐츠(전 성향 0건)', text: deadList.join(' · ') });
+    alerts.push({ level: 'warn', title: '미사용', text: deadList.join(' · ') + ' (0건)' });
   }
   const spamRuns = runs.filter(r => r.days.some(d => d.maxRepeat >= 5));
   if (spamRuns.length) {
     alerts.push({
       level: 'err',
-      title: '봇 중복 반복 이상',
+      title: '봇 반복',
       text: spamRuns.map(r => {
         const worst = r.days.reduce((a, b) => (b.maxRepeat > a.maxRepeat ? b : a), r.days[0]);
         const top = worst.eventGroups.find(g => g.count === worst.maxRepeat);
-        return `${styleKo(r.style)} ${worst.d}일차 "${tokKo(top.key)}" ×${top.count}`;
-      }).join(' · ') + ' (구매 실패 무한 반복)'
+        return `${styleKo(r.style)} ${worst.d}일 "${tokKo(top.key)}" ×${top.count}`;
+      }).join(' · ')
     });
   }
   const tight = runs.filter(r => r.metrics.lowCashDays >= 4);
   if (tight.length) {
-    alerts.push({ level: 'warn', title: '자금 경색 반복', text: tight.map(r => `${styleKo(r.style)} 3일차 이후 최저 10G 이하 ${r.metrics.lowCashDays}일`).join(' · ') });
+    alerts.push({ level: 'warn', title: '자금 바닥', text: tight.map(r => `${styleKo(r.style)} ${r.metrics.lowCashDays}일`).join(' · ') });
   }
   return alerts;
+}
+
+function buildAnalysis(runs) {
+  if (!runs.length) return [];
+  const items = [];
+  const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+
+  // 1. 골드 수지 (계속 돈이 남는지 vs 부족한지)
+  const dailySales = runs.map(r => r.metrics.avgSales || 0);
+  const dailySpend = runs.map(r => {
+    const sp = r.days.reduce((s, d) => s + (d.out != null ? Math.abs(d.out) : Math.abs((d.bounty || 0) + (d.revive || 0))), 0);
+    return r.days.length ? sp / r.days.length : 0;
+  });
+  const avgIn = Math.round(avg(dailySales));
+  const avgOut = Math.round(avg(dailySpend));
+  const avgNet = avgIn - avgOut;
+  const avgWallet = Math.round(avg(runs.map(r => r.metrics.lastWallet || 0)));
+  const avgLowDays = Math.round(avg(runs.map(r => r.metrics.lowCashDays || 0)) * 10) / 10;
+  if (avgNet > avgIn * 0.45 && avgWallet >= 500) {
+    items.push({
+      level: 'warn', topic: '골드 과잉 (계속 남음)',
+      finding: `일평균 매출 ${avgIn.toLocaleString()}G 대비 지출 ${avgOut.toLocaleString()}G로 하루 +${avgNet.toLocaleString()}G씩 순증하며 평균 잔액 ${avgWallet.toLocaleString()}G가 쌓입니다.`,
+      action: '제작비(CRAFT_RATE)·발주 원가·주급을 높이거나, 중반 이후 골드를 꾸준히 소모하는 요소(강화·장비 유지·고급 재료 매입 등)를 늘려 긴장감을 만드는 편이 좋습니다.'
+    });
+  } else if (avgLowDays >= 4) {
+    items.push({
+      level: 'warn', topic: '자금 압박 과다',
+      finding: `3일차 이후 잔액 10G 이하로 막힌 날이 평균 ${avgLowDays}일입니다 (평균 잔액 ${avgWallet.toLocaleString()}G).`,
+      action: '초반 발주 원가나 제작비 부담을 낮추고, 현금 흐름이 끊기지 않게 초반 수입(매대 기본가)을 소폭 보완하세요.'
+    });
+  } else {
+    items.push({
+      level: 'ok', topic: '골드 수지 균형',
+      finding: `일평균 매출 ${avgIn.toLocaleString()}G · 지출 ${avgOut.toLocaleString()}G · 마감 잔액 평균 ${avgWallet.toLocaleString()}G로 급격한 적체나 파산이 없습니다.`,
+      action: '현재 수입·지출 비율은 무난합니다. 28~40일 후반부에도 잔액이 폭증하지 않는지만 확인하세요.'
+    });
+  }
+
+  // 2. 성향 간 변별력 (어떤 전략을 써도 비슷한지)
+  const sp = runs.find(r => r.style === 'spender');
+  const lz = runs.find(r => r.style === 'lazy');
+  const maxAvg = Math.max(...dailySales);
+  const minAvg = Math.min(...dailySales);
+  const spreadPct = avgIn > 0 ? Math.round(((maxAvg - minAvg) / avgIn) * 100) : 0;
+  if (sp && lz && sp.end && lz.end && lz.metrics.avgSales > sp.metrics.avgSales * 1.1) {
+    items.push({
+      level: 'err', topic: '전략 역전 (방치가 적극을 이김)',
+      finding: `느긋함(일평균 ${lz.metrics.avgSales.toLocaleString()}G)이 적극 투자(${sp.metrics.avgSales.toLocaleString()}G)보다 더 잘 벌고 있습니다.`,
+      action: '적극적 투자·관리가 손해 보지 않도록 과다 지출 지점을 찾거나, 자주 관리할 때의 보너스(진열 교체·상위 제작·장비 맞춤)를 강화하세요.'
+    });
+  } else if (spreadPct < 20) {
+    items.push({
+      level: 'warn', topic: '성향별 차이 미미',
+      finding: `4성향 일평균 매출 범위가 ${minAvg.toLocaleString()}~${maxAvg.toLocaleString()}G(격차 ${spreadPct}%)로, 어떤 전략을 선택해도 결과가 거의 비슷합니다.`,
+      action: '플레이 스타일(절약 vs 적극 투자 vs 의뢰 집중)에 따라 뚜렷한 장단점이 갈리도록 업그레이드·제작 효율·리스크 차이를 키우는 것이 좋습니다.'
+    });
+  } else {
+    items.push({
+      level: 'ok', topic: '성향 변별력 양호',
+      finding: `4성향 일평균 매출이 ${minAvg.toLocaleString()}~${maxAvg.toLocaleString()}G(격차 ${spreadPct}%)로 플레이 방식에 따른 차이가 드러납니다.`,
+      action: '현재 격차를 유지하면서 각 성향이 의도한 강점(절약=안정, 의뢰=빠른 해금)대로 나오는지 점검하세요.'
+    });
+  }
+
+  // 3. 수입원 비중 (상점 · 호프·요리 · 대장간 · 보급 물약 · 여관)
+  const rev = { shop: 0, pubCook: 0, forge: 0, pot: 0, inn: 0 };
+  for (const r of runs) {
+    for (const d of r.days) {
+      rev.shop += d.shop || 0;
+      rev.pubCook += (d.pub || 0) + (d.cook || 0);
+      rev.forge += d.forge || 0;
+      rev.pot += d.pot || 0;
+      rev.inn += (d.inn || 0) + (d.tip || 0);
+    }
+  }
+  const revTot = Math.max(1, rev.shop + rev.pubCook + rev.forge + rev.pot + rev.inn);
+  const pct = k => Math.round((rev[k] / revTot) * 100);
+  const partsDesc = `상점 ${pct('shop')}% · 호프·요리 ${pct('pubCook')}% · 대장간 ${pct('forge')}% · 보급 물약 ${pct('pot')}% · 여관 ${pct('inn')}%`;
+  if (pct('shop') >= 70) {
+    items.push({
+      level: 'warn', topic: '수입원 상점 편중',
+      finding: `전체 수입의 ${pct('shop')}%가 상점에 몰려 있습니다 (${partsDesc}).`,
+      action: '호프·요리·대장간·여관의 단가나 회전율을 올려 후반 시설 해금의 체감 보상을 키우세요.'
+    });
+  } else if (pct('forge') >= 35) {
+    items.push({
+      level: 'warn', topic: '대장간 수입 비중 과대',
+      finding: `대장간이 전체 매출의 ${pct('forge')}%를 차지합니다 (${partsDesc}).`,
+      action: '장비 판매/강화 수익이 상점·요리를 압도하면 운영 밸런스가 무너질 수 있으니 장비 가격·강화 삯 비중을 점검하세요.'
+    });
+  } else {
+    items.push({
+      level: 'ok', topic: '수입원 분포',
+      finding: partsDesc,
+      action: pct('inn') === 0 ? '여관 수입이 0%입니다. 여관 해금 시점이나 침대 숙박비를 확인해 보세요.' : '주 수입원이 고르게 분산되어 있습니다.'
+    });
+  }
+
+  // 4. 용병 사망 · 생존 밸런스
+  const deathsPerDay = avg(runs.map(r => r.daysCount ? r.metrics.deathsTotal / r.daysCount : 0));
+  const dpd = Math.round(deathsPerDay * 10) / 10;
+  if (dpd >= 2.0) {
+    items.push({
+      level: 'err', topic: '용병 사망 과다',
+      finding: `하루 평균 ${dpd}명(4성향 합 ${runs.reduce((s, r) => s + r.metrics.deathsTotal, 0)}회)이 사망합니다.`,
+      action: '몬스터 위험·특징 대비 미충족 패널티나 지역 기본 생존률을 완화하거나, 봇/플레이어가 장비·보석 대비를 더 쉽게 맞출 수 있게 조정하세요.'
+    });
+  } else if (dpd === 0) {
+    items.push({
+      level: 'warn', topic: '사망 0회 (긴장감 부족)',
+      finding: '전 기간 동안 용병 사망이 한 번도 발생하지 않았습니다.',
+      action: '체력 물약·장비 대비·부활 시스템의 존재감이 약해지므로 상위 지역 난이도나 위험 패널티를 소폭 올리는 것을 검토하세요.'
+    });
+  } else {
+    items.push({
+      level: 'ok', topic: '용병 사망 적정',
+      finding: `하루 평균 ${dpd}명 사망으로 위기감과 회복 순환이 유지됩니다.`,
+      action: '특정 지역에서 사망이 몰리는지만 일별 원본 탭에서 확인하세요.'
+    });
+  }
+
+  // 5. 승급·콘텐츠 가동
+  const maxStale = Math.max(...runs.map(r => r.metrics.staleMax || 0));
+  const blockers = runs.flatMap(r => (r.metrics.promo?.blockers || []).map(b => b.label));
+  const topBlocker = blockers.length ? [...new Set(blockers)].slice(0, 3).join(', ') : '없음';
+  const unused = [];
+  if (runs.every(r => (r.metrics.rec.inn || 0) === 0)) unused.push('여관');
+  if (runs.every(r => (r.metrics.forgeRevenue || 0) === 0 && r.metrics.gearSold === 0)) unused.push('대장간');
+  if (maxStale >= 3 || unused.length) {
+    items.push({
+      level: 'warn', topic: '진행 정체 / 미사용 콘텐츠',
+      finding: `최대 변화 없는 날 ${maxStale}일 · 다음 승급 주요 병목: ${topBlocker}${unused.length ? ` · 미사용: ${unused.join(', ')}` : ''}.`,
+      action: unused.length ? `${unused.join(', ')}의 해금 시점(등급·명예 비용)을 앞당기거나 조건을 낮춰 테스트 기간 내 체험되게 조정하세요.` : '정체 구간에 중간 목표(연구·지역 해금)가 닿도록 명예 획득량 또는 해금 비용을 조정하세요.'
+    });
+  }
+
+  return items;
 }
 
 function parseRunDir(dirPath, id) {
@@ -436,6 +600,7 @@ function parseRunDir(dirPath, id) {
   const overview = {
     emptyAvg: avgNum(runs.map(r => r.metrics.emptyAvg)),
     visAvg: avgNum(runs.map(r => r.metrics.visAvg)),
+    visitsAvg: avgNum(runs.map(r => r.metrics.visitsAvg)),
     stayAvg: avgNum(runs.map(r => r.metrics.stayAvg)),
     missRate: avgNum(runs.map(r => r.metrics.missRate)),
     staleMax: runs.length ? Math.max(...runs.map(r => r.metrics.staleMax)) : 0,
@@ -453,6 +618,7 @@ function parseRunDir(dirPath, id) {
     labels: LABELS,
     overview,
     alerts: buildAlerts(runs),
+    analysis: buildAnalysis(runs),
     runs
   };
 }
@@ -489,6 +655,8 @@ function aggregateBatch(ids) {
       stale: mm(rs.map(r => r.metrics.staleMax)),
       deaths: mm(rs.map(r => r.metrics.deathsTotal)),
       sales: mm(rs.map(r => r.metrics.lastSales)),
+      totalSales: mm(rs.map(r => r.metrics.totalSales)),
+      avgSales: mm(rs.map(r => r.metrics.avgSales)),
       wallet: mm(rs.map(r => r.metrics.lastWallet)),
       lowCash: mm(rs.map(r => r.metrics.lowCashDays)),
       bountyTotal: mm(rs.map(r => r.metrics.bountyTotal)),
@@ -652,6 +820,8 @@ function runSelfTest() {
   assert.strictEqual(p.metrics.emptyAvg, 28.8);
   assert.strictEqual(p.metrics.missRate, 7.1); // 2 / 28
   assert.strictEqual(p.metrics.jobsDone, 9);
+  assert.strictEqual(p.metrics.totalSales, 520);
+  assert.strictEqual(p.metrics.avgSales, 130);
   assert.strictEqual(p.metrics.promo.nextRank, 'D');
   assert.strictEqual(p.metrics.promo.blockers.length, 2);
   assert.strictEqual(LABELS.products.herb, '약초');

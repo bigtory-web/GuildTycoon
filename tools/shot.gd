@@ -83,8 +83,8 @@ func _physics_process(_d: float) -> void:
 		panel.map_offer_mode = true
 		panel.refresh()
 	if _s_f == _s_start - 4 and OS.get_environment("CS_TRADE") != "": # a meadow trade picked on the 의뢰 tab
-		var tkeys := ["tr_meadow_bed", "tr_meadow_plant"]
-		for i in 2:
+		var tkeys := ["tr_meadow_bed"]
+		for i in 1:
 			job_offers.append({"id": 960 + i, "monster": tkeys[i], "count": 1, "reward": trade_worth(tkeys[i])})
 		jobs_version += 1
 		panel.selected_region = "meadow"
@@ -96,7 +96,7 @@ func _physics_process(_d: float) -> void:
 		records = {"sold": 2400, "pub": 374, "dish": 12, "craft": 0, "inn": 25}
 		trophies = ["shop_1", "shop_2", "inn_1", "rank_1"]
 		relics = ["slime"]
-		hunts = {"slime": 15, "rat": 7}
+		hunts = {"slime": 15, "horn_rabbit": 7}
 	if _s_f == _s_start + 1 and OS.get_environment("CS_HAND") != "": # 진열: this good in hand, turned once, ghost at (4,2) (crosses the plank: red)
 		panel.refresh()
 		panel.palette_key = OS.get_environment("CS_HAND") # after refresh: a good not unlocked here would be dropped
@@ -249,12 +249,13 @@ func _physics_process(_d: float) -> void:
 		craft_settings["potion2"]["auto"] = true
 	if _s_f == _s_start - 5 and OS.get_environment("CS_GEAR") != "": # blueprints on the 대장간 page, the first member wearing the set
 		unlocked_regions.assign(["meadow", "forest"])
-		for part in ["head", "body", "weapon"]:
-			forge_blueprints[0][part] = part_key(part, 3)
+		for r in ROLES.size():
+			for part in ["head", "body", "weapon"]:
+				forge_blueprints[0][r][part] = part_key(part, 3, r)
 		gems = {"spd_1": 2, "hit_2": 1, "crit_3": 4, "atk_1": 1}
-		forge_blueprints[0]["gems"] = {"weapon": "crit_3", "head": "hit_2"}
+		forge_blueprints[0][0]["gems"] = {"weapon": "crit_3", "head": "hit_2"}
 		if not mercs.is_empty():
-			mercs[0]["gear_slots"] = {"head": "head_forest", "body": "body_forest", "weapon": "wpn_forest"}
+			mercs[0]["gear_slots"] = {"head": "head_forest", "body": "body_forest", "weapon": role_weapon("wpn_forest", role_of(mercs[0]["sprite"]))}
 			mercs[0]["uses"] = {"head": 7, "body": 10, "weapon": 2}
 			mercs[0]["plus"] = {"weapon": 2}
 			mercs[0]["revealed"] = true
