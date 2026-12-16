@@ -23,7 +23,7 @@ func _physics_process(_d: float) -> void:
 ```
 - 이미 `_physics_process`가 main.gd에 있으면 이름이 겹치니 먼저 grep으로 확인한다.
 - 반드시 `get_tree().quit()`로 끝낸다(안 끝나면 타임아웃까지 기다린다).
-- 람다 매개변수가 바깥 변수를 가리지 않게, `load`·`trait` 이름 금지(CLAUDE.md GDScript 주의).
+- 람다 매개변수가 바깥 변수를 가리지 않게, `load`·`trait` 이름 금지(`docs/코드.md` GDScript 주의).
 
 ## 2. 실행 (프로젝트 폴더에서, PowerShell)
 ```powershell
