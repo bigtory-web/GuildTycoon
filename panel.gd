@@ -1551,6 +1551,7 @@ func _offer_rows(list: Array, _k: String) -> void:
 		cl.clip_text = true
 		cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		oh.add_child(_ignore(cl))
+		_trip(oh, id)
 		var st := HBoxContainer.new()
 		st.custom_minimum_size = Vector2(MAP_BAR_W + MAP_GRADE_W + 8, 0)
 		st.alignment = BoxContainer.ALIGNMENT_END
@@ -1566,6 +1567,45 @@ func _offer_rows(list: Array, _k: String) -> void:
 			st.modulate.a = 1.0 if o.get("go", false) else 0.45 # faint: not sent out
 		oh.add_child(_ignore(st))
 		oh.get_parent().tooltip_text = "%s · 파티 %d/%d" % [S.job_title(o), pcnt, pcap]
+
+
+var trips: Array = [] # bars of requests that may be out, on the list rows and on the card
+
+# How far a party that is out has come and the game hours left; invisible but keeping its room while it is home.
+func _trip(parent: Control, id: int) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 3)
+	h.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.max_value = 1.0
+	bar.step = 0.0
+	bar.custom_minimum_size = Vector2(MAP_BAR_W, 10)
+	_gauge_skin(bar)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(bar)
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", 10)
+	l.custom_minimum_size.x = 30 # "15시간": the digits must not move things
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(l)
+	h.modulate.a = 0.0
+	parent.add_child(_ignore(h))
+	_ignore(bar)
+	_ignore(l)
+	trips.append({"id": id, "box": h, "bar": bar, "l": l})
+
+
+func _refresh_trips() -> void:
+	trips = trips.filter(func(t): return is_instance_valid(t["box"]))
+	for t in trips:
+		var j = main.find_request(t["id"])
+		var out: bool = j != null and j.get("state", "") == "taken"
+		t["box"].modulate.a = 1.0 if out else 0.0
+		if out:
+			var t0: float = j["t0"] if j.has("t0") else S.job_time(j)
+			t["bar"].value = 1.0 - float(j["t"]) / maxf(t0, 0.001)
+			t["l"].text = "%d시간" % maxi(1, S.game_hours(j["t"]))
 
 
 # Left side: the picked request's choices (rebuilt when the pick or party changes), or the picked region's details.
@@ -4589,8 +4629,9 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		main.set_go(id, now != null and not now.get("go", false))
 		refresh())
 	lower.add_child(go)
-	var room := Control.new()
+	var room := CenterContainer.new()
 	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_trip(room, id)
 	lower.add_child(room)
 	var mid := VSeparator.new()
 	mid.add_theme_constant_override("separation", 6)
@@ -4719,6 +4760,7 @@ func _refresh_jobs() -> void:
 	if main.jobs_version != jobs_seen:
 		_rebuild_jobs()
 	_refresh_map_offers()
+	_refresh_trips()
 	if not side.is_empty():
 		var id: int = side["id"]
 		var live_o = main.find_request(id)
