@@ -2125,6 +2125,9 @@ func _update_chips() -> void:
 		list.append(["tab_post", "의뢰 %d" % jobs.size(), Color(0.7, 0.6, 0.45), "의뢰"])
 	if receipts_unread > 0:
 		list.append(["tab_receipt", "영수증 %d" % receipts_unread, Color(0.95, 0.8, 0.35), "영수증"])
+	var down := fallen.filter(func(f): return f.has("merc")).size() # 부활을 기다리는 길드원 (12-17 사용자: 하단 HUD에)
+	if down > 0:
+		list.append(["ghost", "부활 %d" % down, Color(0.75, 0.7, 0.95), "부활"])
 	var sig := str(list)
 	if sig == chip_sig:
 		return
@@ -2158,6 +2161,9 @@ func _chip_pressed(act: String) -> void:
 		_show_letter()
 		return
 	panel.visible = true
+	if act == "부활": # 관리 탭의 [길드원]: 쓰러진 사람이 흐리게, 골라서 부활
+		act = "관리"
+		panel._store_go("관리", "merc")
 	for i in panel.tabs.get_tab_count():
 		if panel.tabs.get_tab_title(i) == act:
 			panel.tabs.current_tab = i
