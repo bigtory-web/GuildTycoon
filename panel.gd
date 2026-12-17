@@ -2587,7 +2587,7 @@ func _draw_shape_box(c: Control, cells: Array, edge: Color, picked: bool) -> voi
 				c.draw_rect(Rect2(cx, cy, w, w), ink)
 
 
-# A shelf good's picture in its block shape (art/shelf/<key>.png, 10×10 px a cell), or null.
+# A shelf good's picture in its block shape (art/shelf/<key>.png, 24×24 px a cell), or null.
 func _shelf_art(key: String) -> Texture2D:
 	if not icons.has("shelf:" + key):
 		var path := "res://art/shelf/%s.png" % key
@@ -3987,7 +3987,7 @@ func _draw_grid() -> void:
 			_draw_block_art(ghost, hover["key"], hold_r, 0.75)
 
 
-# One picture over a block's whole shape (art/shelf, 10 px a cell), turned by r; false if the good has none.
+# One picture over a block's whole shape (art/shelf, 24 px a cell), turned by r; false if the good has none.
 func _draw_block_art(cells: Array, key: String, r: int, a: float) -> bool:
 	var art := _shelf_art(key)
 	if not art:
@@ -3995,7 +3995,7 @@ func _draw_block_art(cells: Array, key: String, r: int, a: float) -> bool:
 	var box := Rect2()
 	for c in cells:
 		box = _cell_rect(c) if box.size == Vector2.ZERO else box.merge(_cell_rect(c))
-	var sz: Vector2 = art.get_size() * _cell_rect(cells[0]).size.x / 10.0
+	var sz: Vector2 = art.get_size() * _cell_rect(cells[0]).size.x / 24.0
 	grid_area.draw_set_transform(box.get_center(), r * PI / 2.0)
 	grid_area.draw_texture_rect(art, Rect2(-sz / 2.0, sz), false, Color(1, 1, 1, a))
 	grid_area.draw_set_transform(Vector2.ZERO)
