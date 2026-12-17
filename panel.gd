@@ -13,7 +13,7 @@ var selected_upgrade := "fridge"
 var stat := {}            # 정보 tab: name -> the number's Label
 var audit_ui := {}        # 영수증 승급: "head" and one text per goal toward the next guild rank (all full = promoted at once)
 const RARITY_FILL := Color(0.0, 0.0, 0.0, 0.38) # inside a rarity frame: a bit darker than around it
-const AUDIT_ITEMS := [["gold", "최고 일매출", "최고 일매출 (승급 뒤 하루에 가장 많이 번 골드)"], ["meadow", "초원", "초원 지역 등급"], ["forest", "어둠의 숲", "어둠의 숲 지역 등급"], ["mine", "버려진 광산", "버려진 광산 지역 등급"], ["dragon", "용의 둥지", "용의 둥지 지역 등급"]] # [key, short name, tip]
+const AUDIT_ITEMS := [["gold", "최고 일매출", "최고 일매출 (승급 뒤 하루에 가장 많이 번 골드)"], ["sold", "매대 판매", "매대 판매 수 (승급 뒤 판 물건 개수)"], ["pub", "호프 판매", "호프 판매 수 (승급 뒤 낸 요리·술 개수)"], ["meadow", "초원", "초원 지역 등급"], ["forest", "어둠의 숲", "어둠의 숲 지역 등급"], ["mine", "버려진 광산", "버려진 광산 지역 등급"], ["dragon", "용의 둥지", "용의 둥지 지역 등급"]] # [key, short name, tip]
 var top_cells: Array = [] # 영수증 많이 팔린 것: {cell, pic, n, frame}
 var guild_label: Label
 var guild_cards := []     # 영수증: the 승급 and 기록 cards, shown with today only
@@ -36,7 +36,7 @@ const ITEM_DESC := { # the hover / long-press tip of an item
 	"herb_pouch": "약초를 담는 질긴 가죽 주머니", "jelly_jerky": "젤리를 발라 말린 고기", "jelly_polish": "장비를 반짝이게 닦아요",
 	"shroom_pie": "버섯과 고기를 넣은 파이", "jelly_balm": "얼지 않는 젤리 연고", "ice_necklace": "원석과 얼음으로 엮은 목걸이",
 	"scale_charm": "용 비늘에 약초를 꿴 부적", "frost_scale": "서리가 내려앉은 비늘 장식",
-	"frost": "녹지 않는 얼음 결정", "icecandy": "차갑고 달콤한 얼음 사탕", "coldflask": "늘 차가운 냉기 물병", "skewer": "불에 구운 고기 꼬치", "emberstone": "식지 않는 불씨 돌", "lavabread": "뜨끈한 용암 빵", "head_meadow": "새내기의 가죽 두건", "body_meadow": "가볍고 질긴 가죽옷", "wpn_meadow": "허리춤에 차는 단검",
+	"frost": "녹지 않는 얼음 결정", "icecandy": "차갑고 달콤한 얼음 사탕", "coldflask": "늘 차가운 냉기 물병", "skewer": "불에 구운 고기 꼬치", "emberstone": "식지 않는 불씨 돌", "lavabread": "뜨끈한 용암 빵", "ice_jelly": "탱글탱글 차가운 젤리", "frost_shroom": "서리에 절인 아삭한 버섯", "ice_arrows": "맞으면 얼어붙는 화살 묶음", "frost_fan": "부치면 찬바람이 부는 부채", "ice_statue": "녹지 않는 얼음 조각", "sulfur_candle": "노란 불꽃이 오래 타는 초", "lava_shroom": "용암에 구운 쫄깃한 버섯", "fire_pot": "식지 않는 무쇠 냄비", "scale_brazier": "용 비늘로 두른 화로", "tail_bbq": "육즙 가득한 용꼬리 구이", "head_meadow": "새내기의 가죽 두건", "body_meadow": "가볍고 질긴 가죽옷", "wpn_meadow": "허리춤에 차는 단검",
 	"head_forest": "숲에 녹아드는 모자", "body_forest": "나뭇잎 빛깔 조끼", "wpn_forest": "멀리 쏘는 사냥 활",
 	"head_mine": "갱도에서 머리를 지켜요", "body_mine": "묵직한 강철 가슴받이", "wpn_mine": "바위도 쪼개는 도끼",
 	"head_snow": "귀까지 덮는 털모자", "body_snow": "눈보라를 견디는 털옷", "wpn_snow": "얼음을 벼린 창",

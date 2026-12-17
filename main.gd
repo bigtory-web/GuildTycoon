@@ -168,7 +168,7 @@ const PRODUCTS := {
 		"shape": [Vector2i(0, 0)], "bundle": 2, "grade": 2},
 	"frost": {"name": "서리 결정", "storage": "cold", # 얼음 매대에만 (2026-12-12 사용자)
 		 "price": 22, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.92, 1.0),
-		"shape": [Vector2i(0, 0)], "bundle": 2},
+		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 2},
 	"icecandy": {"name": "얼음 사탕", "storage": "cold", "price": 16, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.8, 1.0),
 		"shape": [Vector2i(0, 0)], "bundle": 3},
 	# seasonal goods: made any time, bought only in their season ("season" 0 봄 … 3 겨울)
@@ -181,13 +181,34 @@ const PRODUCTS := {
 	"cloak": {"name": "겨울 망토", "storage": "shelf", "price": 60, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.2, 0.2),
 		"shape": [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)], "bundle": 1, "season": 3},
 	"coldflask": {"name": "냉기 물병", "storage": "cold", "price": 26, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.95, 1.0),
-		"shape": [Vector2i(0, 0)], "bundle": 2},
+		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 2},
 	"skewer": {"name": "화염 고기 꼬치", "storage": "hot", "price": 50, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.35, 0.2),
-		"shape": [Vector2i(0, 0)], "bundle": 2},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 2},
 	"emberstone": {"name": "불씨 돌", "storage": "hot", "price": 66, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(1.0, 0.55, 0.15),
 		"shape": [Vector2i(0, 0)], "bundle": 2},
 	"lavabread": {"name": "용암 빵", "storage": "hot", "price": 45, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.4, 0.15),
-		"shape": [Vector2i(0, 0)], "bundle": 2},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 2},
+	# 얼음·화염 매대 새 상품 (2026-12-17 사용자: 6×6이 된 만큼 매대마다 8종). Open with the display, like the three above.
+	"ice_jelly": {"name": "얼음 젤리", "storage": "cold", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.9, 0.95),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 3},
+	"frost_shroom": {"name": "서리 버섯 절임", "storage": "cold", "price": 24, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.75, 0.95),
+		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 2},
+	"ice_arrows": {"name": "얼음 화살 묶음", "storage": "cold", "price": 30, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.9, 1.0),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 2},
+	"frost_fan": {"name": "냉기 부채", "storage": "cold", "price": 32, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.95, 1.0),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)], "bundle": 2},
+	"ice_statue": {"name": "얼음 조각상", "storage": "cold", "price": 40, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.65, 0.88, 1.0),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 1},
+	"sulfur_candle": {"name": "유황 초", "storage": "hot", "price": 48, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.95, 0.8, 0.25),
+		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 3},
+	"lava_shroom": {"name": "용암 버섯 구이", "storage": "hot", "price": 52, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.45, 0.2),
+		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 2},
+	"fire_pot": {"name": "불꽃 무쇠 냄비", "storage": "hot", "price": 58, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.45, 0.4, 0.4),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 2},
+	"scale_brazier": {"name": "비늘 화로", "storage": "hot", "price": 80, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.3, 0.15),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 1},
+	"tail_bbq": {"name": "용꼬리 바비큐", "storage": "hot", "price": 90, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.35, 0.2),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)], "bundle": 1},
 	# 장비 (2026-12-12 · 12-16 사용자): 지역마다 투구·갑옷·무기. 대장간 마네킹에 놓으면 길드가 제작·지급 (수치는 GEAR_STAT).
 	# 무기는 직업마다 하나씩 ("role" = ROLES 순서, 같은 지역이면 수치·값·재료가 같다). 투구·갑옷은 누구나, 착용 랭크 제한 없음.
 	"head_meadow": {"name": "견습 두건", "storage": "forge", "region": "meadow", "price": 15, "craft": true, "box_qty": 1, "box_cost": 0,
@@ -393,7 +414,7 @@ const SUBSTITUTE_BUY := 0.85  # a shopper after the basic item takes the upgrade
 
 # display grids (cols x rows) per storage kind, one row per shelf board in the image; items lie flat (1 row tall)
 const SHELF_SPLIT := 3 # 매대 = 윗칸 3줄 + 아랫칸 3줄; a block can't cross the plank between (2026-12-15 사용자)
-const GRID := {"shelf": Vector2i(6, 6), "fridge": Vector2i(4, 4), "freezer": Vector2i(4, 4), "forge": Vector2i(4, 4), "cold": Vector2i(4, 4), "hot": Vector2i(4, 4)} # every placing board is 4×4 (진열·게시·여관)
+const GRID := {"shelf": Vector2i(6, 6), "fridge": Vector2i(4, 4), "freezer": Vector2i(4, 4), "forge": Vector2i(4, 4), "cold": Vector2i(6, 6), "hot": Vector2i(6, 6)} # 4×4 boards (게시·여관); the 매대·얼음·화염 are 6×6 with a plank (12-17 사용자)
 const ROW_FLOORS := [14.0, 24.0, 34.0, 42.0] # y of each shelf board inside a 28x44 display image (2026-12-13 사용자: 낮게) (rows top to bottom)
 const SHELF_FLOORS := [24.0, 42.0] # the 매대 picture has two boards only: upper rows on the first, lower on the bottom (12-15 사용자)
 
@@ -489,9 +510,10 @@ const AUDIT_EVERY := 3 # days between the guild inspector's visits
 # [5] = B->A, the game's goal: "dragon" is the region grade (index in GRADES) the last region must have reached (S)
 # counts keep it climbing day by day, 매출액 (gold in) makes the big steps
 # Next rank: the best day's takings and a region's grade (GRADES index: 2 = B, 4 = S). 시설 등급 없앰 (2026-12-15 사용자).
-const AUDIT_NEED := [{}, {}, {"gold": 600, "meadow": 2},
-	{"gold": 1500, "forest": 2}, {"gold": 3000, "mine": 2},
-	{"gold": 4500, "dragon": 4}]
+# sold = 매대 판매 수, pub = 호프 판매 수 since the last rank (12-17 사용자: 한 번에 채우는 조건만 있어서). 봇 12-17: 지역 B쯤에 차게
+const AUDIT_NEED := [{}, {}, {"gold": 600, "meadow": 2, "sold": 200, "pub": 10},
+	{"gold": 1500, "forest": 2, "sold": 600, "pub": 35}, {"gold": 3000, "mine": 2, "sold": 800, "pub": 50},
+	{"gold": 4500, "dragon": 4, "sold": 1500, "pub": 100}]
 const REP_NEED := [0, 10, 35, 70, 115, 170] # guild reputation points (sum of daily stars) for Lv0..4; each level opens a supplier tier
 const RECIPES := {
 	"potion": {"wildherb": 2},
@@ -515,6 +537,16 @@ const RECIPES := {
 	"skewer": {"tail": 1, "meat": 1},
 	"emberstone": {"sulfur": 1, "ore": 1},
 	"lavabread": {"tail": 1, "sulfur": 1},
+	"ice_jelly": {"ice": 1, "jelly": 2},
+	"frost_shroom": {"mushroom": 2, "ice": 1},
+	"ice_arrows": {"ice": 1, "bone": 2},
+	"frost_fan": {"frost_crystal": 1, "silk": 2},
+	"ice_statue": {"ice": 3, "frost_crystal": 1},
+	"sulfur_candle": {"sulfur": 1, "bone": 1},
+	"lava_shroom": {"mushroom": 2, "sulfur": 1},
+	"fire_pot": {"ore": 2, "sulfur": 1},
+	"scale_brazier": {"scale": 1, "ore": 2},
+	"tail_bbq": {"tail": 2, "meat": 1, "sulfur": 1},
 	"herb_pouch": {"wildherb": 2, "pelt": 1}, # 초원 + 숲
 	"jelly_jerky": {"jelly": 1, "meat": 1}, # 초원 + 숲
 	"jelly_polish": {"jelly": 2, "ore": 1}, # 초원 + 광산
@@ -2142,7 +2174,7 @@ func audit_amount(k: String) -> String:
 	return "%d/%d" % [int(audit.get(k, 0)), need]
 
 
-const AUDIT_ICONS := {"gold": "gold", "meadow": "region_meadow", "forest": "region_forest", "mine": "region_mine", "dragon": "region_dragon"}
+const AUDIT_ICONS := {"gold": "gold", "sold": "shelf", "pub": "mug", "meadow": "region_meadow", "forest": "region_forest", "mine": "region_mine", "dragon": "region_dragon"}
 var rank_card: Control # the 승급 card: opens from the guild name or its "?", any tap closes it
 
 
@@ -3918,7 +3950,6 @@ func _try_pub(c: Dictionary) -> bool:
 	if not dish_open("beer") or inside >= PUB_MAX or is_night(): # no pub guests before 맥주 is learned
 		return false
 	c["state"] = "to_pub"
-	audit["pub"] += 1
 	records["pub"] += 1
 	c["stops"] = randi_range(1, 2)
 	_go(c, Vector2(pub_spot(), F2_FEET))
@@ -4304,6 +4335,7 @@ func _serve_order(o: Dictionary) -> void:
 	stats["sales"] += g
 	_add_extra("요리 매출", g)
 	_merc_use(c, g)
+	audit["pub"] += 1 # 호프 판매 수: each dish or drink served (승급 조건, 12-17)
 	_served({"guest": c, "icon": "dish_" + o["key"], "text": "+%dG" % g}) # no carrying (2026-12-14 사용자)
 	c["served"] = true
 	c["orders"] = int(c.get("orders", 1)) - 1
@@ -6653,9 +6685,9 @@ func load_game() -> void:
 				var k: String = str(b.get("key", "")) if b is Dictionary else ""
 				var cell := Vector2i(int(b.get("x", 0)), int(b.get("y", 0))) + off if k != "" else Vector2i()
 				var rot := posmod(int(b.get("r", 0)), 4) if k != "" else 0
-				if PRODUCTS.has(k) and PRODUCTS[k]["storage"] == slot_kind(id) and old4 and slot_kind(id) == "shelf" \
-						and not fits(displays[id]["blocks"], GRID["shelf"], k, cell, -1, rot):
-					var at := find_spot(displays[id]["blocks"], GRID["shelf"], k) # new shapes: wherever it fits
+				if PRODUCTS.has(k) and PRODUCTS[k]["storage"] == slot_kind(id) \
+						and not fits(displays[id]["blocks"], GRID[slot_kind(id)], k, cell, -1, rot):
+					var at := find_spot(displays[id]["blocks"], GRID[slot_kind(id)], k) # new shapes (매대 12-15, 얼음·화염 12-17): wherever it fits
 					if not at.is_empty():
 						cell = at[0]
 						rot = at[1]
