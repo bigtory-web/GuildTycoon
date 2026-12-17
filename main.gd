@@ -6145,6 +6145,9 @@ func _draw_side_feed(font: Font) -> void:
 # ---------- input / lifecycle ----------
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.ctrl_pressed and e.keycode == KEY_C and not WEB:
+		copy_shot()
+		return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		var p: Vector2 = to_local(e.position) # the layout is shifted down on tall (browser) screens
 		hold_t = 0.0 if e.pressed else -1.0
@@ -6180,6 +6183,20 @@ func _unhandled_input(e: InputEvent) -> void:
 		drag_offset = DisplayServer.mouse_get_position() - get_window().position
 	elif e is InputEventMouseMotion and dragging:
 		get_window().position = DisplayServer.mouse_get_position() - drag_offset
+
+
+# Ctrl+C: the game alone, transparent around it and cropped to what is drawn, onto the clipboard (2026-12-18 사용자)
+func copy_shot() -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var r := img.get_used_rect()
+	if r.size == Vector2i.ZERO:
+		return
+	var path := OS.get_temp_dir().path_join("guild_shot.png")
+	img.get_region(r).save_png(path)
+	# Godot can't put an image on the clipboard: PowerShell puts the PNG (keeps transparency) and a plain bitmap
+	OS.create_process("powershell.exe", ["-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command",
+		"Add-Type -A System.Windows.Forms,System.Drawing; $b=[IO.File]::ReadAllBytes('%s'); $d=New-Object Windows.Forms.DataObject; $d.SetData('PNG',(New-Object IO.MemoryStream(,$b))); $d.SetImage([Drawing.Image]::FromStream((New-Object IO.MemoryStream(,$b)))); [Windows.Forms.Clipboard]::SetDataObject($d,$true)" % path])
 
 
 func _notification(what: int) -> void:
