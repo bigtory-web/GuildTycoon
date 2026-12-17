@@ -830,6 +830,9 @@ const TROPHY_KINDS := {
 }
 const TROPHY_TIERS := ["동", "은", "금"]
 const TROPHY_BONUS := 0.05
+# Trophies and relics are hidden and give nothing for now (2026-12-18 사용자: they unlock on their own anyway; maybe out-of-game
+# achievements later). Records and what was earned stay in the save.
+const ACHIEVEMENTS_ON := false
 const RELIC_BONUS := 0.05 # per relic of a kind
 const RELIC_KINDS := {"visit": "손님 +5%", "pub": "호프 손님 +5%", "fee": "명예 +5%", "loot": "토벌 전리품 +5%"}
 const RELICS := {"slime": "pub", "slime_king": "fee", "wolf": "loot", "wolf_alpha": "fee",
@@ -3628,6 +3631,7 @@ func _merc_buy_gear(m: Dictionary) -> void:
 const TODO := [
 	["사용자 고민 중", "길드원 등급 이름 (7단계 유지, T1~T5 같은 표기로 바꿀지)"],
 	["사용자 고민 중", "여관 세트처럼 돈을 올려 주는 보너스, 침대·장식 소모품 여부"],
+	["사용자 고민 중", "트로피·유물: 화면에서 숨기고 효과도 끔(12-18). 아웃게임 업적으로 옮길지"],
 	["확정, 아직 안 만듦", "다국어: 글자를 아이콘·숫자로 줄여 둔 상태, 번역은 시작 전"],
 	["밸런스", "목표 속도(초원 A급 7일, 숲 A급 14일)가 맞는지: 직접 플레이로 확인"],
 	["밸런스", "제작 비용(판매가 20%)이 맞는지, 현상금을 없앤 뒤 골드가 너무 쌓이지 않는지"],
@@ -4899,6 +4903,8 @@ func _browse_decide(c: Dictionary) -> void:
 # ---------- hall of fame ----------
 
 func trophy_n(kind: String) -> int:
+	if not ACHIEVEMENTS_ON:
+		return 0
 	return trophies.filter(func(t): return t.begins_with(kind + "_")).size()
 
 
@@ -4942,10 +4948,12 @@ func _check_trophies(quiet := false) -> void:
 		var p := trophy_progress(id)
 		if p.x >= p.y:
 			trophies.append(id)
-			if not quiet and not id.begins_with("rank"): # a rank-up already has its own toast
+			if ACHIEVEMENTS_ON and not quiet and not id.begins_with("rank"): # a rank-up already has its own toast
 				_celebrate(trophy_name(id), "", "ui_trophy_" + id.get_slice("_", 0))
 
 func relic_n(kind: String) -> int:
+	if not ACHIEVEMENTS_ON:
+		return 0
 	var n := 0
 	for m in relics.filter(func(x): return RELICS.get(x, "") == kind):
 		n += 1
@@ -4965,7 +4973,8 @@ func _count_hunt(j: Dictionary) -> bool:
 	if m in relics or hunts[m] < RELIC_HUNTS or region_grade(MONSTERS[m]["region"]) < GRADES.size() - 1:
 		return false
 	relics.append(m) # the hunt itself goes on: the monster keeps coming back
-	_celebrate(MONSTERS[m]["name"], "", "mon_" + m)
+	if ACHIEVEMENTS_ON:
+		_celebrate(MONSTERS[m]["name"], "", "mon_" + m)
 	return true
 
 

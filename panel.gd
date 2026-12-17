@@ -231,7 +231,7 @@ func _order_tab() -> Control:
 	var inv := _std_tab(box)
 	order_pane = inv
 	mat_pane = inv
-	for c in CRAFT_CATS + [["pub", "식재료"], ["merc", "길드원"], ["mat", "재료"], ["trophy", "트로피"]]:
+	for c in CRAFT_CATS + [["pub", "식재료"], ["merc", "길드원"], ["mat", "재료"]] + ([["trophy", "트로피"]] if main.ACHIEVEMENTS_ON else []):
 		var cat: String = c[0]
 		var cb := _sub_button(c[1])
 		cb.set_meta("kind", cat)
@@ -4864,7 +4864,7 @@ func _merc_tab() -> Control:
 	merc_box.name = "관리" # 길드원 + the 창고's 재료·트로피 (2026-12-15 사용자)
 	var inv := _std_tab(merc_box) # the 진열 frame: info card left, card bag right with its groups on top
 	merc_pane = inv
-	for c in [["merc", "길드원"], ["mat", "재료"], ["trophy", "트로피"]]:
+	for c in [["merc", "길드원"], ["mat", "재료"]] + ([["trophy", "트로피"]] if main.ACHIEVEMENTS_ON else []):
 		var mb := _sub_button(c[1])
 		var kind: String = c[0]
 		mb.set_meta("kind", kind)
