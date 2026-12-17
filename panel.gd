@@ -1614,7 +1614,7 @@ func _refresh_map_offers() -> void:
 	var host: VBoxContainer = map_offer_box
 	var on := map_offer_mode
 	map_offer_box.visible = on # empty, it would still take the height and push the rest down
-	var key := "%s|%d|%d|%s%d" % [on, offer_sel, main.jobs_version, map_pick, pick_role]
+	var key := "%s|%d|%d|%s%d|%d" % [on, offer_sel, main.jobs_version, map_pick, pick_role, main.fallen.size()]
 	if key == map_offers_seen:
 		return
 	map_offers_seen = key
@@ -4590,7 +4590,13 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		else:
 			var picking: bool = map_pick == "party" and pick_role == i
 			_cell_style(slot_btn, Color(1.0, 0.85, 0.3) if picking else Color(0.55, 0.42, 0.28))
-			slot_btn.draw.connect(func(): _draw_role(slot_btn, ((slot_btn.size - Vector2(12, 12)) / 2.0).round(), i, 0.85 if picking else 0.4))
+			var lost: Array = main.fallen.filter(func(f): return f.has("merc") and int(f["merc"].get("back_to", -1)) == id and S.role_of(str(f["sprite"])) == i)
+			if lost.is_empty():
+				slot_btn.draw.connect(func(): _draw_role(slot_btn, ((slot_btn.size - Vector2(12, 12)) / 2.0).round(), i, 0.85 if picking else 0.4))
+			else: # the one who fell here keeps the place, faded as on 관리, until a 부활 or someone else
+				slot_btn.icon = _portrait(lost[0]["sprite"])
+				for c in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]:
+					slot_btn.add_theme_color_override(c, Color(0.55, 0.55, 0.6, 0.7))
 			slot_btn.tooltip_text = "%s: 누르면 오른쪽에서 길드원 선택" % S.ROLES[i]
 			sub.text = " "
 			slot_btn.pressed.connect(func():
