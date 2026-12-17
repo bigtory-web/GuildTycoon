@@ -2628,6 +2628,27 @@ func _ui(key: String) -> Texture2D: # 12x12 status icons: gold, hp, atk, power, 
 	return icons[k]
 
 
+# The pixel box an item picture stands for. The 24 px redraws (12-17) show as big as the art they replaced:
+# 12x12 icons at double density, weapons as tall as before and 10 wide inside their clear sides.
+func _item_box(tex: Texture2D) -> Vector2:
+	var f := tex.resource_path.get_file().get_basename()
+	if tex.get_size() != Vector2(24, 24) or not tex.resource_path.contains("art/items/"):
+		return tex.get_size()
+	if f.begins_with("wpn_"):
+		return Vector2(10, 24)
+	for pre in ["head_", "body_", "gear_", "deco_", "bed_", "fdeco_", "fad_"]:
+		if f.begins_with(pre):
+			return Vector2(12, 12)
+	return Vector2(12, 12) if f in ["beer", "mead", "icewine", "firebrew", "flowertea", "firefly_ade", "cocoa"] else tex.get_size()
+
+
+# The size to draw tex at: the biggest whole step of its _item_box that fits in room.
+func _item_size(tex: Texture2D, room: Vector2) -> Vector2:
+	var box := _item_box(tex)
+	var sc := maxi(1, floori(minf(room.x / box.x, room.y / box.y)))
+	return tex.get_size() * (box.y * sc / tex.get_height())
+
+
 # A picture at a whole-number scale (pixel art stays crisp), as its own little control.
 func _pic(tex: Texture2D, scale := 1) -> TextureRect:
 	var tr := TextureRect.new()
@@ -3035,7 +3056,7 @@ func _draw_floor_piece(b: Dictionary, picked: bool) -> void:
 	var at := _inn_rect(b)
 	_draw_piece_box(inn_area, at.grow(-2), S.RARITY_COLORS[S.FURNITURE[k]["grade"]], picked)
 	var tex := _top_tex(k, _furn_tex(k))
-	if tex.get_size() != Vector2(_furn_size(k)) * 16.0: # no _top art: the icon keeps a margin
+	if tex.get_size() != Vector2(_furn_size(k)) * 32.0 and tex.get_size() != Vector2(_furn_size(k)) * 16.0: # no _top art: the icon keeps a margin
 		at = at.grow(-5)
 	var sc := maxi(1, floori(minf(at.size.x / tex.get_width(), at.size.y / tex.get_height())))
 	inn_area.draw_texture_rect(tex, Rect2((at.get_center() - tex.get_size() * sc / 2.0).round(), tex.get_size() * sc), false)
@@ -3219,8 +3240,7 @@ func _draw_fest() -> void:
 				tex = wide
 			if tex:
 				var room := r.size - Vector2(4, 4) if wide else Vector2.ONE * (minf(r.size.x, r.size.y) - 10.0)
-				var up := maxi(1, floori(minf(room.x / tex.get_width(), room.y / tex.get_height())))
-				var size := tex.get_size() * up
+				var size := _item_size(tex, room)
 				fest_area.draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).round(), size), false)
 		if fest_key != "" and not _fest_fits(fest_key, zone): # dim where it can't go
 			fest_area.draw_rect(r, Color(0, 0, 0, 0.35))
@@ -3393,8 +3413,8 @@ func _draw_menu() -> void:
 		if plate:
 			menu_area.draw_texture(plate, (r.get_center() - plate.get_size() / 2.0).round())
 		if tex:
-			var up := 1 if big else maxi(1, floori((minf(minf(r.size.x, r.size.y), MENU_CELL * 2.0) - 8.0) / maxf(tex.get_width(), tex.get_height())))
-			menu_area.draw_texture_rect(tex, Rect2((r.get_center() - tex.get_size() * up / 2.0).round(), tex.get_size() * up), false, Color(1, 1, 1, (0.18 if k == "" else 0.4) if dim else 1.0))
+			var ms: Vector2 = tex.get_size() if big else _item_size(tex, Vector2.ONE * (minf(minf(r.size.x, r.size.y), MENU_CELL * 2.0) - 8.0))
+			menu_area.draw_texture_rect(tex, Rect2((r.get_center() - ms / 2.0).round(), ms), false, Color(1, 1, 1, (0.18 if k == "" else 0.4) if dim else 1.0))
 		if i == menu_sel:
 			menu_area.draw_style_box(_flat(Color(0, 0, 0, 0), Color(1.0, 0.85, 0.3), 2, 0), r.grow(-2))
 		var hold: String = menu_key if menu_key != "" else (main.menu_board[menu_sel] if menu_sel >= 0 else "")
@@ -3664,7 +3684,7 @@ func _draw_forge() -> void:
 			if key != "":
 				forge_area.draw_style_box(_flat(Color(0.05, 0.035, 0.025, 0.3), Color(1.0, 0.85, 0.3) if on else _item_edge(key), 2 if on else 1, 0), r.grow(-1)) # thin: the mannequin wears it
 			if tex:
-				var ts: Vector2 = tex.get_size() * 3
+				var ts: Vector2 = tex.get_size() * (3.0 * _item_box(tex).y / tex.get_height())
 				forge_area.draw_texture_rect(tex, Rect2((r.get_center() - ts / 2.0).round(), ts), false, Color.WHITE if main.gear_can_make(key) else Color(1, 1, 1, 0.48))
 		for part in FORGE_SOCKETS:
 			var r: Rect2 = FORGE_SOCKETS[part]
@@ -3953,8 +3973,8 @@ func _draw_grid() -> void:
 			continue
 		if itex: # whole-number scale, centred
 			var ts: Vector2 = itex.get_size()
-			var sc := maxi(1, floori(minf(mid.size.y / ts.y, mid.size.x / ts.x)))
-			grid_area.draw_texture_rect(itex, Rect2((mid.get_center() - ts * sc / 2.0).round(), ts * sc), false, Color(1, 1, 1, a))
+			ts = _item_size(itex, mid.size)
+			grid_area.draw_texture_rect(itex, Rect2((mid.get_center() - ts / 2.0).round(), ts), false, Color(1, 1, 1, a))
 		else:
 			grid_area.draw_rect(Rect2(mid.get_center() - Vector2(8, 8), Vector2(16, 16)), Color(col, a))
 
@@ -5430,7 +5450,9 @@ func _frame_cell(parent: Control, tex: Texture2D, edge: Color, tip := "", px := 
 	if tex:
 		var room := px - 4.0
 		var big := maxf(tex.get_width(), tex.get_height())
-		pic.custom_minimum_size = (tex.get_size() * (room / big)).floor() if big > room else tex.get_size() * maxi(1, floori(room / big))
+		var box := _item_box(tex)
+		big = maxf(box.x, box.y)
+		pic.custom_minimum_size = (tex.get_size() * (room / big)).floor() if big > room else _item_size(tex, Vector2(room if box.x == box.y else INF, room))
 	pic.modulate = Color.WHITE if known else Color(0, 0, 0, 0.8)
 	cc.add_child(pic)
 	pc.add_child(cc)

@@ -6032,7 +6032,9 @@ func _draw() -> void:
 			for c in [Vector2i(b["x"], b["y"])] if g.x > 4 else block_cells(b): # 6×6 매대: one icon per block (cells are too small)
 				var pos := r.position + Vector2(4.0 + c.x * cw + (cw - 6.0) / 2.0, row_floor(g, c.y) - 8.0)
 				if props.has("item_" + b["key"]):
-					draw_texture_rect(props["item_" + b["key"]], Rect2(pos, Vector2(6, 8)), false, Color(1, 1, 1, a))
+					var it: Texture2D = props["item_" + b["key"]]
+					var isz := it.get_size() * minf(7.0 / it.get_width(), 8.0 / it.get_height()) # keep the picture's shape (24×24 since 12-17)
+					draw_texture_rect(it, Rect2(pos + Vector2(3.0 - isz.x / 2.0, 8.0 - isz.y), isz), false, Color(1, 1, 1, a))
 				else:
 					draw_rect(Rect2(pos, Vector2(6, 8)), Color(PRODUCTS[b["key"]]["color"], a))
 			if b["discount"] > 0: # red sale tag on the block's first cell
