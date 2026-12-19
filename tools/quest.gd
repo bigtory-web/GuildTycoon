@@ -34,9 +34,8 @@ func _physics_process(_d: float) -> void:
 		print("Q ", quest, " day ", day_of(game_time), " ", t)
 		if quest >= 0:
 			_qcheck(("의뢰" in t) == (quest >= 2), "의뢰 tab from quest 2")
-			_qcheck(("연구" in t) == (quest >= 5), "연구 tab from quest 5")
-
-			_qcheck(has_f2() == (quest >= 5), "2층 from E급 (quest 5)")
+			_qcheck(("연구" in t) == (quest >= 6), "연구 tab from quest 6")
+			_qcheck(has_f2() or quest < 6, "2층 by E급 (quest 6); 판매 명예로 더 일찍 올 수 있음 (고용을 기다리면 하루가 넘어감)")
 			if QUEST_TAB[quest] != "":
 				_quest_go()
 				_qcheck(panel.tabs.get_tab_title(panel.tabs.current_tab) in [QUEST_TAB[quest], "진열"], "tapping the line opens its tab")
@@ -48,14 +47,16 @@ func _physics_process(_d: float) -> void:
 					place_block(slot_ids()[0], k, Vector2i(c % 4, c / 4))
 	match quest:
 		2:
+			if not applicants.is_empty() and hire_merc(str(applicants[0]["name"])):
+				print("HIRED day ", day_of(game_time), " wallet ", wallet)
+		3:
 			if not job_offers.is_empty() and not mercs.is_empty():
-				for m in mercs:
+				for m in mercs: # everyone at home, as a player would
 					if assign_party(job_offers[0]["id"], m["id"]):
 						set_go(job_offers[0]["id"], true)
-						break
-		5:
-			buy("pub")
 		6:
+			buy("pub")
+		7:
 			start_research("r_beer")
 		9:
 			honor = maxi(honor, research_cost("r_pudding")) # shortcut: the bot does not wait for 명예 from jobs
@@ -69,5 +70,5 @@ func _physics_process(_d: float) -> void:
 		print("QUEST_OK day ", day_of(game_time))
 		get_tree().quit()
 	elif day_of(game_time) > 6:
-		print("QUEST_FAIL stuck at quest %d on day %d" % [quest, day_of(game_time)])
+		print("QUEST_FAIL stuck at quest %d on day %d (wallet %d, mercs %d, pudding %s)" % [quest, day_of(game_time), wallet, mercs.size(), dishes.get("pudding", {})])
 		get_tree().quit()

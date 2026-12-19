@@ -331,11 +331,28 @@ function parseOutText(text, errText = '', runIndex = 1) {
   const nextRank = lastAuditLv >= GUILD_RANKS_KO.length - 1 ? null : GUILD_RANKS_KO[nextLv];
   const goldNeed = nextRank ? (AUDIT_GOLD_NEED[nextLv] || 0) : 0;
   const goldHave = lastAudit?.gold || (days.length ? Math.max(...days.map(d => d.sales)) : 0);
+  const regGrades = {};
+  if (lastDay && lastDay.reg) {
+    for (const tok of lastDay.reg.split(/\s+/)) {
+      const m = tok.match(/^([a-z]+):([A-Z])/);
+      if (m) regGrades[m[1]] = m[2];
+    }
+  }
+  const REG_PRE = { meadow: 'mea', forest: 'for', mine: 'min', snow: 'sno', dragon: 'dra' };
   const promoItems = [];
   if (lastPromo && Object.keys(lastPromo).length) {
     for (const [k, pct] of Object.entries(lastPromo)) {
-      const detail = (k === 'gold' && goldNeed > 0) ? `${goldHave.toLocaleString()} / ${goldNeed.toLocaleString()}G` : null;
-      promoItems.push({ key: k, label: PROMO_KO[k] || k, pct, detail });
+      let label = PROMO_KO[k] || k;
+      let detail = null;
+      if (k === 'gold' && goldNeed > 0) {
+        detail = `${goldHave.toLocaleString()} / ${goldNeed.toLocaleString()}G`;
+      } else if (REG_PRE[k]) {
+        label = `${PROMO_KO[k] || k} 등급`;
+        const haveG = regGrades[REG_PRE[k]] || '-';
+        const needG = k === 'dragon' ? 'S' : 'B';
+        detail = `${haveG} / ${needG}`;
+      }
+      promoItems.push({ key: k, label, pct, detail });
     }
   } else if (nextRank && goldNeed > 0) {
     promoItems.push({
@@ -457,23 +474,46 @@ function buildAnalysis(runs) {
   const avgNet = avgIn - avgOut;
   const avgWallet = Math.round(avg(runs.map(r => r.metrics.lastWallet || 0)));
   const avgLowDays = Math.round(avg(runs.map(r => r.metrics.lowCashDays || 0)) * 10) / 10;
+  const avgEquip = Math.round(avg(runs.map(r => r.days.reduce((s, d) => s + (d.equipCost || 0) + (d.enhanceCost || 0), 0))));
+  const avgRevive = Math.round(avg(runs.map(r => r.days.reduce((s, d) => s + (d.reviveCost || 0), 0))));
+  const avgOther = Math.round(avg(runs.map(r => r.days.reduce((s, d) => s + (d.otherCost || 0), 0))));
+  const avgDays = Math.max(1, Math.round(avg(runs.map(r => r.daysCount || 1))));
+  const spendPct = avgIn > 0 ? Math.round((avgOut / avgIn) * 100) : 0;
+
   if (avgNet > avgIn * 0.45 && avgWallet >= 500) {
+    const addCraftDay = Math.round((avgOther / avgDays) * 0.35);
+    const addEquipDay = Math.round((avgEquip / avgDays) * 0.5) || Math.round(avgIn * 0.15);
     items.push({
       level: 'warn', topic: '골드 과잉 (계속 남음)',
-      finding: `일평균 매출 ${avgIn.toLocaleString()}G 대비 지출 ${avgOut.toLocaleString()}G로 하루 +${avgNet.toLocaleString()}G씩 순증하며 평균 잔액 ${avgWallet.toLocaleString()}G가 쌓입니다.`,
-      action: '제작비(CRAFT_RATE)·발주 원가·주급을 높이거나, 중반 이후 골드를 꾸준히 소모하는 요소(강화·장비 유지·고급 재료 매입 등)를 늘려 긴장감을 만드는 편이 좋습니다.'
+      finding: `일평균 매출 ${avgIn.toLocaleString()}G 대비 지출 ${avgOut.toLocaleString()}G(${spendPct}%)로 하루 +${avgNet.toLocaleString()}G씩 쌓여 평균 잔액 ${avgWallet.toLocaleString()}G입니다.`,
+      action: '고정 운영비를 올리거나 중반 이후 선택형 골드 소비처를 늘려 지출률을 75~90% 선으로 맞추세요.',
+      options: [
+        { name: '방안 A · 제작비율(CRAFT_RATE) +10%p 상향', predict: `일 지출 약 +${addCraftDay}G → 지출률 ${spendPct}% → ${Math.min(99, Math.round((avgOut + addCraftDay) / Math.max(1, avgIn) * 100))}%`, tradeoff: '강제 지출이라 초반 잔고가 얇을 때 제작이 막힐 수 있음' },
+        { name: '방안 B · 장비 지급·강화 비용 +50% 상향', predict: `일 지출 약 +${addEquipDay}G → 중후반 잔액 증가 폭 완화`, tradeoff: '사망 시 장비 손실 부담이 커져 생존률 밸런스와 같이 봐야 함' },
+        { name: '방안 C · 레시피·지역 해금에 골드 추가', predict: '구간별 목돈 소비로 중반 적체 해소, 평소 운영은 멈추지 않음', tradeoff: '해금이 다 끝난 후반부에는 다시 골드가 쌓일 수 있음' }
+      ]
     });
   } else if (avgLowDays >= 4) {
+    const equipSave = Math.round((avgEquip / avgDays) * 0.3);
+    const revSave = Math.round((avgRevive / avgDays) * 0.5);
     items.push({
-      level: 'warn', topic: '자금 압박 과다',
-      finding: `3일차 이후 잔액 10G 이하로 막힌 날이 평균 ${avgLowDays}일입니다 (평균 잔액 ${avgWallet.toLocaleString()}G).`,
-      action: '초반 발주 원가나 제작비 부담을 낮추고, 현금 흐름이 끊기지 않게 초반 수입(매대 기본가)을 소폭 보완하세요.'
+      level: 'warn', topic: '자금 압박 과다 (0G 데드락 위험)',
+      finding: `3일차 이후 잔액 10G 이하로 막힌 날이 평균 ${avgLowDays}일입니다 (평균 잔액 ${avgWallet.toLocaleString()}G · 장비 ${avgEquip.toLocaleString()}G · 부활 ${avgRevive.toLocaleString()}G).`,
+      action: '자동 지출(장비 지급·부활)이 지갑 마지막 1G까지 쓰지 않도록 안전선을 두거나 핵심 지출처를 낮추세요.',
+      options: [
+        { name: '방안 A · 자동 장비 지급·강화에 최소 운영자금 50G 안전선', predict: `0G 정체 일수 ${avgLowDays}일 → 0~1일로 즉시 해소 (매출 흐름 복구)`, tradeoff: '잔고가 50~90G일 때 저가 장비 교체가 잠깐 미뤄짐' },
+        { name: '방안 B · 장비 제작비 100% → 70% 완화', predict: `일 지출 약 -${equipSave}G 절감 (지출률 ${spendPct}% → ${Math.max(0, Math.round((avgOut - equipSave) / Math.max(1, avgIn) * 100))}%)`, tradeoff: '장비 손실에 대한 긴장감이 소폭 줄어듦' },
+        { name: '방안 C · 부활비 50% 완화 또는 무료 대기 7일 → 3~4일', predict: `부활 지출 약 -${revSave}G/일 절감 → 레시피·장비 투자 여력 확보`, tradeoff: '사망 페널티 체감이 약해질 수 있음' }
+      ]
     });
   } else {
     items.push({
       level: 'ok', topic: '골드 수지 균형',
-      finding: `일평균 매출 ${avgIn.toLocaleString()}G · 지출 ${avgOut.toLocaleString()}G · 마감 잔액 평균 ${avgWallet.toLocaleString()}G로 급격한 적체나 파산이 없습니다.`,
-      action: '현재 수입·지출 비율은 무난합니다. 28~40일 후반부에도 잔액이 폭증하지 않는지만 확인하세요.'
+      finding: `일평균 매출 ${avgIn.toLocaleString()}G · 지출 ${avgOut.toLocaleString()}G(${spendPct}%) · 마감 잔액 평균 ${avgWallet.toLocaleString()}G로 급격한 적체나 파산이 없습니다.`,
+      action: '현재 수입·지출 비율은 무난합니다. 28~40일 후반부에도 잔액이 폭증하지 않는지만 확인하세요.',
+      options: [
+        { name: '검증 A · 28일 장기 테스트 실행', predict: '설산·용의 둥지 구간에서 지출률 유지 여부 확인', tradeoff: '실행 시간 약 10~12분 소요' }
+      ]
     });
   }
 
@@ -484,16 +524,25 @@ function buildAnalysis(runs) {
   const minAvg = Math.min(...dailySales);
   const spreadPct = avgIn > 0 ? Math.round(((maxAvg - minAvg) / avgIn) * 100) : 0;
   if (sp && lz && sp.end && lz.end && lz.metrics.avgSales > sp.metrics.avgSales * 1.1) {
+    const gap = lz.metrics.avgSales - sp.metrics.avgSales;
     items.push({
       level: 'err', topic: '전략 역전 (방치가 적극을 이김)',
-      finding: `느긋함(일평균 ${lz.metrics.avgSales.toLocaleString()}G)이 적극 투자(${sp.metrics.avgSales.toLocaleString()}G)보다 더 잘 벌고 있습니다.`,
-      action: '적극적 투자·관리가 손해 보지 않도록 과다 지출 지점을 찾거나, 자주 관리할 때의 보너스(진열 교체·상위 제작·장비 맞춤)를 강화하세요.'
+      finding: `느긋함(일평균 ${lz.metrics.avgSales.toLocaleString()}G)이 적극 투자(${sp.metrics.avgSales.toLocaleString()}G)보다 +${gap.toLocaleString()}G 더 잘 벌고 있습니다.`,
+      action: '적극 투자가 빠른 지출 때문에 0G에 걸리지 않도록 안전선을 두고, 자주 관리할 때의 보상을 키우세요.',
+      options: [
+        { name: '방안 A · 자동 지출(장비·부활) 최소 운영자금 안전선 추가', predict: `적극 투자의 0G 정체 해소 → 일매출 ${sp.metrics.avgSales.toLocaleString()}G → ${Math.round(lz.metrics.avgSales * 1.05).toLocaleString()}G 이상 회복 예상`, tradeoff: '적극/절약 간 지출 리스크 차이는 별도로 조절 필요' },
+        { name: '방안 B · 상위 제작 상품(UPGRADED) 마진 +20% 상향', predict: '레시피를 빨리 여는 적극 투자의 중반 매출이 느긋함 대비 +15~20% 우위', tradeoff: '전체 일매출이 올라 승급 기준(AUDIT_NEED)과 함께 점검 필요' }
+      ]
     });
   } else if (spreadPct < 20) {
     items.push({
       level: 'warn', topic: '성향별 차이 미미',
       finding: `4성향 일평균 매출 범위가 ${minAvg.toLocaleString()}~${maxAvg.toLocaleString()}G(격차 ${spreadPct}%)로, 어떤 전략을 선택해도 결과가 거의 비슷합니다.`,
-      action: '플레이 스타일(절약 vs 적극 투자 vs 의뢰 집중)에 따라 뚜렷한 장단점이 갈리도록 업그레이드·제작 효율·리스크 차이를 키우는 것이 좋습니다.'
+      action: '플레이 스타일(절약 vs 적극 투자 vs 의뢰 집중)에 따라 뚜렷한 장단점이 갈리도록 효율·리스크 차이를 키우세요.',
+      options: [
+        { name: '방안 A · 상위 상품/레시피 수익 격차 확대', predict: `적극 투자 매출 +10~20% → 성향 격차 ${spreadPct}% → 25~35% 확대`, tradeoff: '방치형(느긋함) 플레이어의 초반 체감 속도가 상대적으로 느려질 수 있음' },
+        { name: '방안 B · 의뢰 보상(전리품 묶음·명예) +20% 상향', predict: '의뢰 집중 성향의 지역 해금·상위 상품 전환 속도 가속', tradeoff: '재료 과잉으로 창고가 남을 수 있음' }
+      ]
     });
   } else {
     items.push({
@@ -518,10 +567,23 @@ function buildAnalysis(runs) {
   const pct = k => Math.round((rev[k] / revTot) * 100);
   const partsDesc = `상점 ${pct('shop')}% · 호프·요리 ${pct('pubCook')}% · 대장간 ${pct('forge')}% · 보급 물약 ${pct('pot')}% · 여관 ${pct('inn')}%`;
   if (pct('shop') >= 70) {
+    const pubAdd = Math.round(rev.pubCook * 0.4);
+    const pubPctA = Math.round(((rev.pubCook + pubAdd) / (revTot + pubAdd)) * 100);
+    const shopPctA = Math.round((rev.shop / (revTot + pubAdd)) * 100);
+    const dayAddA = Math.round(pubAdd / (runs.length * avgDays));
+    const pubShift = Math.round(rev.pubCook * 0.5);
+    const shopShift = Math.round(rev.shop * 0.08);
+    const pubPctB = Math.round(((rev.pubCook + pubShift) / Math.max(1, revTot + pubShift - shopShift)) * 100);
+    const shopPctB = Math.round(((rev.shop - shopShift) / Math.max(1, revTot + pubShift - shopShift)) * 100);
     items.push({
       level: 'warn', topic: '수입원 상점 편중',
       finding: `전체 수입의 ${pct('shop')}%가 상점에 몰려 있습니다 (${partsDesc}).`,
-      action: '호프·요리·대장간·여관의 단가나 회전율을 올려 후반 시설 해금의 체감 보상을 키우세요.'
+      action: '호프·요리·여관의 단가나 회전율을 올려 후반 시설 해금의 체감 보상을 키우세요.',
+      options: [
+        { name: '방안 A · 호프·요리 단가 +40% (DISH_PRICE_RATE 0.8→1.1)', predict: `호프·요리 ${pct('pubCook')}% → ${pubPctA}%, 상점 ${pct('shop')}% → ${shopPctA}% (일매출 약 +${dayAddA}G)`, tradeoff: '호프가 주 수입원보다 커지지 않게 상한 확인 필요' },
+        { name: '방안 B · 호프 입장률 30% → 45% (PUB_CHANCE)', predict: `호프·요리 ${pct('pubCook')}% → ${pubPctB}%, 상점 ${pct('shop')}% → ${shopPctB}%`, tradeoff: '1층 상점 방문 손님이 일부 줄어 매대 회전율 소폭 감소' },
+        { name: '방안 C · 여관 해금 앞당김(D급→E급) 또는 침대 숙박비 +50%', predict: `여관 ${pct('inn')}% → 5~10% 구간 형성 (고정 일매출 확보)`, tradeoff: '초반 골드 수급이 빨라져 지출 균형 재확인 필요' }
+      ]
     });
   } else if (pct('forge') >= 35) {
     items.push({
@@ -540,11 +602,21 @@ function buildAnalysis(runs) {
   // 4. 용병 사망 · 생존 밸런스
   const deathsPerDay = avg(runs.map(r => r.daysCount ? r.metrics.deathsTotal / r.daysCount : 0));
   const dpd = Math.round(deathsPerDay * 10) / 10;
+  const totDeaths = runs.reduce((s, r) => s + r.metrics.deathsTotal, 0);
+  const totJobs = Math.max(1, runs.reduce((s, r) => s + (r.metrics.jobsDone || 0), 0));
+  const deathRate = Math.round((totDeaths / totJobs) * 100);
   if (dpd >= 2.0) {
+    const revDropA = Math.round(avgRevive * 0.3);
+    const revDropB = Math.round(avgRevive * 0.4);
     items.push({
       level: 'err', topic: '용병 사망 과다',
-      finding: `하루 평균 ${dpd}명(4성향 합 ${runs.reduce((s, r) => s + r.metrics.deathsTotal, 0)}회)이 사망합니다.`,
-      action: '몬스터 위험·특징 대비 미충족 패널티나 지역 기본 생존률을 완화하거나, 봇/플레이어가 장비·보석 대비를 더 쉽게 맞출 수 있게 조정하세요.'
+      finding: `하루 평균 ${dpd}명(4성향 합 ${totDeaths}회 · 의뢰당 사망률 약 ${deathRate}%)이 사망하며 부활비 평균 ${avgRevive.toLocaleString()}G가 빠집니다.`,
+      action: '기본 생존률 또는 대비 페널티를 완화하거나, 봇/플레이어의 세트·보석 매칭을 개선하세요.',
+      options: [
+        { name: '방안 A · 지역 기본 생존률 +10%p (REGION_SURVIVE)', predict: `의뢰당 사망률 ${deathRate}% → 약 ${Math.max(5, deathRate - 10)}% · 부활비 약 -${revDropA.toLocaleString()}G 절감`, tradeoff: '초반~중반 전체가 쉬워져 물약·보석 세팅 체감이 다소 완화' },
+        { name: '방안 B · 대비·보석 미충족 페널티(GUARD_LOSS/TRAIT_LOSS) 30% 완화', predict: `세팅 미완 구간 사망률 약 -${Math.round(deathRate * 0.35)}%p · 부활비 약 -${revDropB.toLocaleString()}G 절감`, tradeoff: '맞춤 세트를 안 챙겨도 버틸 수 있어 세트 교체 동기 약화 우려' },
+        { name: '방안 C · 봇 세트 2~3개 분리(지역별 위험 맞춤 + 맞는 보석)', predict: '게임 수치 변경 없이 실제 숙련 플레이어 기준 사망률(15~20%대) 확인', tradeoff: '초보 플레이어(세트 1개만 쓰는 경우)의 체감 난이도는 그대로 남음' }
+      ]
     });
   } else if (dpd === 0) {
     items.push({
@@ -555,7 +627,7 @@ function buildAnalysis(runs) {
   } else {
     items.push({
       level: 'ok', topic: '용병 사망 적정',
-      finding: `하루 평균 ${dpd}명 사망으로 위기감과 회복 순환이 유지됩니다.`,
+      finding: `하루 평균 ${dpd}명 사망(의뢰당 약 ${deathRate}%)으로 위기감과 회복 순환이 유지됩니다.`,
       action: '특정 지역에서 사망이 몰리는지만 일별 원본 탭에서 확인하세요.'
     });
   }
@@ -566,12 +638,18 @@ function buildAnalysis(runs) {
   const topBlocker = blockers.length ? [...new Set(blockers)].slice(0, 3).join(', ') : '없음';
   const unused = [];
   if (runs.every(r => (r.metrics.rec.inn || 0) === 0)) unused.push('여관');
-  if (runs.every(r => (r.metrics.forgeRevenue || 0) === 0 && r.metrics.gearSold === 0)) unused.push('대장간');
+  if (runs.every(r => (r.metrics.forgeRevenue || 0) === 0 && r.metrics.gearSold === 0 && r.days.every(d => (d.forgeCost || 0) === 0))) unused.push('대장간');
   if (maxStale >= 3 || unused.length) {
     items.push({
       level: 'warn', topic: '진행 정체 / 미사용 콘텐츠',
       finding: `최대 변화 없는 날 ${maxStale}일 · 다음 승급 주요 병목: ${topBlocker}${unused.length ? ` · 미사용: ${unused.join(', ')}` : ''}.`,
-      action: unused.length ? `${unused.join(', ')}의 해금 시점(등급·명예 비용)을 앞당기거나 조건을 낮춰 테스트 기간 내 체험되게 조정하세요.` : '정체 구간에 중간 목표(연구·지역 해금)가 닿도록 명예 획득량 또는 해금 비용을 조정하세요.'
+      action: unused.length ? `${unused.join(', ')}의 해금 시점(등급·명예 비용)을 앞당기거나 조건을 낮춰 테스트 기간 내 체험되게 조정하세요.` : '정체 구간에 중간 목표(연구·지역 해금)가 닿도록 명예 획득량 또는 해금 비용을 조정하세요.',
+      options: unused.length ? [
+        { name: `방안 A · ${unused.join(', ')} 해금 등급 1단계 앞당기기`, predict: `14일 테스트 구간 내 ${unused.join(', ')} 가동 시작`, tradeoff: '초반에 열린 콘텐츠가 많아져 UI 학습 부담 증가 가능' },
+        { name: '방안 B · 테스트 기간 14일 → 28일로 확장 확인', predict: '게임 수치 변경 없이 후반 콘텐츠 자연 해금 시점 검증', tradeoff: '14일 플레이 기준 체험 누락은 그대로 남음' }
+      ] : [
+        { name: '방안 A · 승급 최고 일매출 조건(AUDIT_NEED) 15~20% 하향', predict: `${topBlocker} 병목 해소 → 승급 시점 2~4일 단축`, tradeoff: '전체 게임 클리어(A급) 속도가 빨라질 수 있음' }
+      ]
     });
   }
 

@@ -22,8 +22,9 @@ var store_cat := "shelf"     # 창고 sub-tab: "shelf" 진열, "mat" 재료, "pu
 var mat_pane := {}
 var craft_rows := {}      # product -> inventory slot
 var craft_cat := "potion" # 제작 sub-tab: a kind from _craft_kind
+var craft_made := ""     # the gear piece ("key@q") just made, shown in 제작
 # by kind (2026-12-14 사용자): the grade still shows as the cards' edge colour. 접시·인형 are made from the 요리 tab.
-const CRAFT_CATS := [["potion", "물약"], ["goods", "상품"], ["gear", "장비"], ["gem", "보석"], ["furn", "가구"], ["fest", "행사"]]
+const CRAFT_CATS := [["potion", "물약"], ["goods", "상품"], ["gear", "장비"], ["furn", "가구"], ["fest", "행사"]] # 보석 and the 대장간 판 stay hidden in this trial (2026-12-18); 장비 is made from materials with a random 등급·별
 const PART_NAMES := {"weapon": "무기", "head": "투구", "body": "갑옷"}
 const CELL_MARK := Color(0.85, 0.75, 0.55) # the little squares on a card: shelf cells it takes
 const ITEM_DESC := { # the hover / long-press tip of an item
@@ -67,6 +68,9 @@ var region_action: Button
 var selected_region := "meadow"
 var tabs: TabContainer
 var receipt_tab: Control
+var report_tab: Control
+var report_box: VBoxContainer
+var report_seen := ""
 var today_box: VBoxContainer
 var today_seen := ""       # what today's live receipt was last built from
 var receipts_box: VBoxContainer
@@ -115,8 +119,11 @@ func _ready() -> void:
 	store_root.visible = false
 	tabs.add_child(_map_tab())
 	tabs.add_child(_merc_tab())
+	tabs.add_child(_gear_tab())
 
 	tabs.add_child(_upgrade_tab())
+	report_tab = _report_tab()
+	tabs.add_child(report_tab)
 	receipt_tab = _receipt_tab()
 	tabs.add_child(receipt_tab)
 	tabs.add_child(_todo_tab())
@@ -125,7 +132,7 @@ func _ready() -> void:
 
 # Tabs with nothing open yet stay out of the tab row (order kept, no gaps); a hidden current tab falls back to the first shown.
 func _refresh_tab_shown() -> void:
-	var hide := {"의뢰": main.quest_hides_jobs(), "연구": main.quest_hides_lab()} # 의뢰: 퀘스트 판매 10개 뒤 (2026-12-13)
+	var hide := {"의뢰": main.quest_hides_jobs(), "연구": main.quest_hides_lab(), "장비": main.lv("workshop") <= 0 and main.gear_bag.is_empty() and main.gear_shop.is_empty()} # 의뢰: 퀘스트 판매 10개 뒤 (2026-12-13)
 	for i in tabs.get_tab_count():
 		var nm: String = tabs.get_tab_control(i).name
 		var h: bool = hide.get(nm, false)
@@ -203,8 +210,6 @@ func _store_go(host: String, cat: String) -> void:
 	store_on[host] = STORE_HOST.has(cat)
 	if store_on[host]:
 		store_cat = cat
-		if cat == "mat":
-			main.quest_saw["mat"] = true # 3일차 퀘스트 "재료 보기"
 	elif cat != "merc":
 		craft_cat = cat
 		craft_sel = ""
@@ -231,7 +236,7 @@ func _order_tab() -> Control:
 	var inv := _std_tab(box)
 	order_pane = inv
 	mat_pane = inv
-	for c in CRAFT_CATS + [["pub", "식재료"], ["merc", "길드원"], ["mat", "재료"]] + ([["trophy", "트로피"]] if main.ACHIEVEMENTS_ON else []):
+	for c in CRAFT_CATS + [["pub", "식재료"], ["merc", "길드원"]] + ([["trophy", "트로피"]] if main.ACHIEVEMENTS_ON else []):
 		var cat: String = c[0]
 		var cb := _sub_button(c[1])
 		cb.set_meta("kind", cat)
@@ -412,8 +417,8 @@ func _refresh_mat_info(k: String) -> void:
 # What a material goes into: [[icon key, name], ...] for workshop goods, upgraded goods, dishes and the forge.
 func _mat_uses(m: String) -> Array:
 	var out := []
-	for k in S.RECIPES: # a 장비 only once its region is open
-		if S.RECIPES[k].has(m) and (not S.PRODUCTS.get(k, {}).has("gear") or main.unlocked(k)):
+	for k in S.RECIPES: # no 장비 is made in this trial
+		if S.RECIPES[k].has(m) and not S.PRODUCTS.get(k, {}).has("gear"):
 			out.append([k, S.PRODUCTS[k]["name"]])
 	for k in S.UPGRADED:
 		if S.UPGRADED[k]["mats"].has(m):
@@ -421,10 +426,6 @@ func _mat_uses(m: String) -> Array:
 	for k in S.DISHES:
 		if S.DISHES[k]["needs"].has(m):
 			out.append([k, S.DISHES[k]["name"]])
-	if m == "gem":
-		out.append(["", "보석"])
-	if m == "ore":
-		out.append(["", "대장간 강화"])
 	return out
 
 
@@ -478,7 +479,15 @@ func _craft_tab() -> Control:
 	inv["gem_btn"].pressed.connect(func():
 		if craft_sel.begins_with("gem:"):
 			main.gem_make(craft_sel.substr(4))
-			refresh())
+		elif S.PRODUCTS.get(craft_sel, {}).has("gear"):
+			craft_made = main.craft_gear(craft_sel) # shown under the materials until another is picked
+		refresh())
+	var made := Control.new() # the piece just made: its 등급 edge and 별
+	made.custom_minimum_size = Vector2(0, 40)
+	made.visible = false
+	made.draw.connect(func(): _draw_gear_made(made, craft_made))
+	body.add_child(made)
+	inv["made"] = made
 
 	return box
 
@@ -498,7 +507,7 @@ func _auto_toggle(parent: BoxContainer, text: String, on_toggle: Callable) -> Bu
 func _button_face(b: Button, icon: String, label: String, toggle := false) -> void:
 	b.set_meta("label", label)
 	b.draw.connect(func():
-		var tex := _ui(icon)
+		var tex := _ui(icon) if not b.get_meta("noicon", false) else null
 		var words: String = b.get_meta("label")
 		var font := b.get_theme_font("font")
 		var fs := b.get_theme_font_size("font_size")
@@ -742,11 +751,11 @@ func _draw_pips(c: CanvasItem, at: Vector2, tex: Texture2D, n: int) -> void:
 			c.draw_arc(p, 3.0, 0.0, TAU, 16, Color(1.0, 0.92, 0.75, 0.5), 1.0)
 
 
-# A potion's one effect, the same everywhere: [icon, "생존률 +20%"] ([] = not a potion).
-# 체력 물약 = 생존률 added (약제학 included), 스테미너 = job time saved, 엘릭서 = one 대비 칸 against its danger.
+# A potion's one effect, the same everywhere: [icon, "성공률 +20%"] ([] = not a potion).
+# 체력 물약 = 성공률 added (약제학 included), 스테미너 = job time saved, 엘릭서 = one 대비 칸 against its danger.
 func _potion_fx(k: String) -> Array:
 	if k in S.POTION_TIERS:
-		return [_ui("hp"), "생존률 +%d%%" % int(round(S.potion_survive(k) * 100))]
+		return [_ui("hp"), "성공률 +%d%%" % int(round(S.potion_survive(k) * 100))]
 	if S.STAMINA.has(k):
 		return [_ui("clock"), "의뢰 시간 -%d%%" % int(round(S.STAMINA[k] * 100))]
 	for r in S.HAZARD:
@@ -789,8 +798,13 @@ func _refresh_craft() -> void:
 	var p := craft_pane
 	var furn: bool = not _by_hand(k).is_empty()
 	p["auto"].visible = false
-	p["gem_btn"].visible = false
-	p["prow"].visible = true
+	# set the foot buttons to their final state at once: hiding then showing one within a refresh cancels a press in progress (the click never lands)
+	var is_gear: bool = S.PRODUCTS.get(k, {}).has("gear")
+	p["gem_btn"].visible = k.begins_with("gem:") or (is_gear and main.unlocked(k))
+	p["prow"].visible = not is_gear
+	p["made"].visible = false
+	if craft_made != "" and S.gear_base(craft_made) != k:
+		craft_made = ""
 	if k.begins_with("gem:"):
 		_refresh_craft_gem(p, k.substr(4))
 		return
@@ -826,10 +840,21 @@ func _refresh_craft() -> void:
 			p["where"].text = "조각 %d/%d 완료 · 연구 > 레시피에서 %dG로 해금" % [S.FRAGS_NEEDED, S.FRAGS_NEEDED, S.recipe_gold_cost(k)]
 		else:
 			p["where"].text = ("레시피 조각 %d/%d · %s 전리품에서 나와요" % [main.recipe_frags.get(k, 0), S.FRAGS_NEEDED, S.REGIONS[S.UPGRADED[k]["region"]]["name"]]) if premium else ("%s이(가) 필요해요" % S.STORAGE_NAMES[S.PRODUCTS[k]["storage"]])
-	p["foot"].visible = known and not gear # 1..5 only: who gets the materials first
+	p["foot"].visible = known # 1..5: who gets the materials first; gear: [만들기]
 	if not known:
 		return
 	_paint_needs(p, k)
+	if gear:
+		p["prow"].visible = false
+		var gb: Button = p["gem_btn"]
+		gb.visible = true
+		gb.text = "만들기"
+		var goff: bool = not main.gear_craftable(k)
+		if gb.disabled != goff:
+			gb.disabled = goff
+		p["made"].visible = craft_made != ""
+		p["made"].queue_redraw()
+		return
 	_prio_paint(p, int(main.craft_settings[k]["prio"]))
 
 
@@ -984,7 +1009,7 @@ func _map_tab() -> Control:
 	var grow2 := HBoxContainer.new() # 생존 · 거리 on their own line: the column is narrow
 	grow2.add_theme_constant_override("separation", 6)
 	rcol.add_child(grow2)
-	region_surv = _chip(grow2, "skull", "생존률: 크게 다쳤을 때 살아 돌아올 확률 (체력 물약이 올려요)")
+	region_surv = _chip(grow2, "skull", "성공률 (체력 물약이 올려요)")
 	region_surv.get_parent().get_child(0).texture = _skull_tex()
 	region_far = _chip(grow2, "clock")
 	region_action = _foot_button(grow, "") # unlock, at the right end of the name line: the same button as 연구's buy
@@ -1215,8 +1240,8 @@ func _refresh_map_list() -> void:
 	elif map_pick == "party":
 		pick_sig = "|PICK|" + ",".join(main.mercs.map(func(m):
 			var mj = main.merc_job(m["id"])
-			return "%d:%d:%s:%s:%d" % [m["id"], m["rank"], str(S.merc_eff(m)), m["state"], mj["id"] if mj != null else -1]))
-	var key := "%s|%s|%s|%s|%s|%s|%d|%s%d" % [str(map_fold), ",".join(main.deep_regions), ",".join(main.unlocked_regions), ",".join(ids.map(func(i): return str(i))), selected_region, map_offer_mode, offer_sel, map_pick, pick_role]
+			return "%d:%d:%s:%s:%d" % [m["id"], m["lv"], str(S.merc_eff(m)), m["state"], mj["id"] if mj != null else -1]))
+	var key := "%s|%s|%s|%s|%s|%s|%d|%s" % [str(map_fold), ",".join(main.deep_regions), ",".join(main.unlocked_regions), ",".join(ids.map(func(i): return str(i))), selected_region, map_offer_mode, offer_sel, map_pick]
 	key += "|" + ",".join(S.REGIONS.keys().map(func(k): return str(main.region_ready(k))))
 	key += "|%d%s" % [main.jobs_version, pick_sig]
 	mini_map.queue_redraw() # grades, fog and counts are drawn live
@@ -1337,15 +1362,6 @@ func _build_gear_picker() -> void:
 	if req == null:
 		map_pick = ""
 		return
-	if map_pick == "set":
-		_pick_top("장비 세트")
-		for i in main.forge_blueprints.size():
-			var at: int = i
-			var b := _card_button(map_list, func(cb): _draw_set_card(cb, at, req), func():
-				main.set_job_set(id, at)
-				_open_pick(""))
-			b.set_pressed_no_signal(main.job_set(req) == i)
-		return
 	var red := map_pick == "red"
 	var picks: Dictionary = offer_supply if red else offer_stamina
 	var need := _pick_need(req)
@@ -1385,76 +1401,20 @@ func _build_gear_picker() -> void:
 		pick_cards.append(b)
 
 
-# A 대장간 set on the picker: the four 직업's weapons, 체력·공격 the party gets from it (all four while it is empty),
-# and against this hunt the weakest member's 대비 칸 · 특징.
-func _draw_set_card(b: Button, i: int, o: Dictionary) -> void:
-	var font := get_theme_default_font()
-	var roles: Array = main.job_party(o).map(func(id): return S.role_of(str(main.merc_by_id(id)["sprite"])))
-	if roles.is_empty():
-		roles = range(S.ROLES.size())
-	var tr: String = S.job_trait(o)
-	var hp := 0
-	var atk := 0
-	var guard := 99
-	var power := 9999
-	for ri in S.ROLES.size():
-		var bp: Dictionary = main.forge_blueprints[i][ri]
-		var wk := str(bp.get("weapon", ""))
-		var r := Rect2(3 + ri * 30, 3, 28, b.size.y - 6)
-		b.draw_style_box(_edge_box(_item_edge(wk) if wk != "" else Color(0.55, 0.42, 0.28)), r)
-		var tex: Texture2D = _icon(wk) if wk != "" else null
-		if tex:
-			var ts: Vector2 = tex.get_size()
-			b.draw_texture_rect(tex, Rect2((r.get_center() - ts / 2.0).round(), ts), false)
-		else:
-			_draw_role(b, (r.get_center() - Vector2(6, 6)).round(), ri, 0.35)
-		if not ri in roles:
-			continue
-		var fake := {"gear_slots": {}, "gems": bp["gems"]}
-		var g := 0
-		for part in S.GEAR_PARTS:
-			var st: Dictionary = S.gear_stats(str(bp.get(part, "")))
-			if not st["ok"]:
-				continue
-			fake["gear_slots"][part] = bp[part]
-			hp += int(st["hp"])
-			atk += int(st["atk"])
-			g += int(st["guard"] == S.job_hazard(o))
-		guard = mini(guard, g)
-		if tr != "":
-			power = mini(power, int(S.gear_bonus(fake)["power"][S.TRAIT_GEM[tr]]))
-	b.draw_string(font, Vector2(128, 16), "세트 %d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-	_draw_segs(b, Vector2(128, 33), [["hp", "+%d" % hp, Color(0.6, 0.95, 0.6)], ["atk", "+%d" % atk, Color(1.0, 0.72, 0.45)]], b.size.x - 4)
-	var marks := [[_hazard_tex(S.job_hazard(o)), guard]]
-	if tr != "":
-		marks.append([_trait_tex(tr), power])
-	var x := 176.0
-	for mk in marks:
-		b.draw_texture_rect(mk[0], Rect2(x, 6, 12, 12), false)
-		b.draw_string(font, Vector2(x + 14, 16), str(mk[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE if mk[1] > 0 else EMPTY_COL)
-		x += 34.0
-
-
 func _build_party_picker() -> void:
 	var req = main.find_request(offer_sel)
 	if req == null:
 		map_pick = ""
 		return
-	var min_r: int = main.job_min_rank(req)
 	var cur_ids: Array = main.job_party(req)
-	_pick_top("%s  %s급+" % [S.ROLES[pick_role], S.MERC_RANKS[min_r]])
-	var ms: Array = main.mercs.filter(func(x): return S.role_of(str(x["sprite"])) == pick_role)
+	_pick_top("파티")
+	# this party's own members stay; anyone out on a request or already in another party is hidden (2026-12-18 사용자)
+	var ms: Array = main.mercs.filter(func(x): return x["id"] in cur_ids or (main.role_free(req, x) and x["state"] != "job" and main.merc_job(x["id"]) == null))
 	ms.sort_custom(func(a, b):
 		var a_in: bool = a["id"] in cur_ids
 		var b_in: bool = b["id"] in cur_ids
-		var a_ok: bool = a["rank"] >= min_r
-		var b_ok: bool = b["rank"] >= min_r
-		var a_busy: bool = main.merc_job(a["id"]) != null and not a_in
-		var b_busy: bool = main.merc_job(b["id"]) != null and not b_in
-		var a_pri := 0 if (a_ok and not a_in and not a_busy) else 1 if (a_ok and a_busy) else 2 if a_in else 3
-		var b_pri := 0 if (b_ok and not b_in and not b_busy) else 1 if (b_ok and b_busy) else 2 if b_in else 3
-		if a_pri != b_pri:
-			return a_pri < b_pri
+		if a_in != b_in:
+			return b_in
 		return S.merc_power(a) > S.merc_power(b))
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -1466,47 +1426,24 @@ func _build_party_picker() -> void:
 		var mm: Dictionary = m
 		var mid: int = mm["id"]
 		var in_this: bool = mid in cur_ids
-		var ok_rank: bool = mm["rank"] >= min_r
-		var other = main.merc_job(mid)
-		var other_title: String = "" if (other == null or other["id"] == offer_sel) else S.job_title(other)
-		var off: bool = not ok_rank or (not in_this and not main.role_free(req, mm))
 		var eff: Vector2i = S.merc_eff(mm)
 		var segs: Array = [["hp", "%d" % eff.x, Color(0.6, 0.95, 0.6)], ["atk", "%d" % eff.y, Color(1.0, 0.72, 0.45)]]
 		var mark: Array = [] # right of the name: only what keeps them from leaving at once
 		if in_this:
 			mark = ["", Color.WHITE]
-		elif not ok_rank:
-			mark = ["%s급+" % S.MERC_RANKS[min_r], Color(1.0, 0.5, 0.45)]
-		elif other_title != "":
-			mark = ["이동", Color(1.0, 0.75, 0.35)]
 		elif mm["state"] != "idle":
 			var st := _merc_state(mm)
 			mark = [st[2] if st[2] != "" else st[0], st[1]]
 		var b := _card_button(grid, func(c):
-			_draw_person_card(c, _portrait(mm["sprite"]), mm["rank"], mm.get("revealed", true), main.merc_label(mm), segs, not ok_rank, mark),
+			_draw_person_card(c, _portrait(mm["sprite"]), mm["lv"], mm.get("revealed", true), main.merc_label(mm), segs, false, mark),
 			func():
-				if in_this:
-					main.unassign_party(offer_sel, mid)
-				elif main.assign_party(offer_sel, mid):
-					_next_pick_role(main.find_request(offer_sel))
+				if main.assign_party(offer_sel, mid) and main.job_party(main.find_request(offer_sel)).size() >= S.PARTY_MAX:
+					map_pick = ""
 				refresh())
-		b.disabled = off
 		b.set_pressed_no_signal(in_this)
-		b.modulate.a = 0.5 if off else 1.0
-		b.tooltip_text = "%s (%s급) · 전투력 %d · 체력 %d · 공격 %d%s" % [
-			main.merc_label(mm), S.MERC_RANKS[mm["rank"]], int(round(S.merc_power(mm))), eff.x, eff.y,
-			"\n누르면 배치 해제" if in_this else "\n배치 중: %s (누르면 이동)" % other_title if other_title != "" else "\n%s급 이상 필요" % S.MERC_RANKS[min_r] if not ok_rank else ""]
-
-
-func _next_pick_role(o) -> void: # on to the next empty slot's 직업, or back to the hunts
-	if o != null:
-		var taken: Array = main.job_party(o).map(func(id): return S.role_of(str(main.merc_by_id(id)["sprite"])))
-		for n in range(1, S.ROLES.size()):
-			var r: int = (pick_role + n) % S.ROLES.size()
-			if not r in taken:
-				pick_role = r
-				return
-	map_pick = ""
+		b.tooltip_text = "%s (Lv.%d) · 전투력 %d · 체력 %d · 공격 %d%s" % [
+			main.merc_label(mm), mm["lv"], int(round(S.merc_power(mm))), eff.x, eff.y,
+			"\n누르면 배치 해제" if in_this else ""]
 
 
 const JOB_STATES := {"posted": "게시 중", "taken": "출동 중", "returning": "복귀"}
@@ -1543,7 +1480,7 @@ func _offer_rows(list: Array, _k: String) -> void:
 			map_offer_mode = true
 			map_pick = ""
 			main.seen_job(id))
-		var face := _frame_cell(oh, _mon_tex(o["monster"]), S.RARITY_COLORS[TIER_EDGE[_orank(o)]], "", 22.0) # who is hunted (교역: what comes back), edged by tier
+		var face := _frame_cell(oh, _mon_tex(o["monster"]), S.RARITY_COLORS[0], "", 22.0) # who is hunted (교역: what comes back)
 		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_ignore(face)
 		var cl := Label.new()
@@ -1614,7 +1551,7 @@ func _refresh_map_offers() -> void:
 	var host: VBoxContainer = map_offer_box
 	var on := map_offer_mode
 	map_offer_box.visible = on # empty, it would still take the height and push the rest down
-	var key := "%s|%d|%d|%s%d|%d" % [on, offer_sel, main.jobs_version, map_pick, pick_role, main.fallen.size()]
+	var key := "%s|%d|%d|%s|%d" % [on, offer_sel, main.jobs_version, map_pick, main.reports.size()]
 	if key == map_offers_seen:
 		return
 	map_offers_seen = key
@@ -1673,7 +1610,7 @@ func _refresh_map() -> void:
 	region_grade.add_theme_color_override("font_color", GRADE_COLORS[g].lightened(0.2))
 	region_bar.visible = open
 	region_bar.value = p["pct"]
-	region_surv.text = "생존 %d%%" % int(round(main.survival(k) * 100))
+	region_surv.text = "성공 %d%%" % int(round(main.survival(k) * 100))
 	var deep_open: bool = k in main.deep_regions
 	region_far.text = _far_word(S.REGION_FAR[k])
 	var times: Array = S.MONSTERS.keys().filter(func(m): return S.MONSTERS[m]["region"] == k and not _seasonal(m) and main.mon_seen(m)) \
@@ -2153,6 +2090,76 @@ func _refresh_prod_recipe(k: String) -> void:
 		pn["buy"].disabled = off
 
 
+# 보고서: one row per finished request, newest on top: the hunt's face, ✓ or ✗, honor, loot as icon ×n, who got hurt (2026-12-18 사용자).
+func _report_tab() -> Control:
+	var sc := ScrollContainer.new()
+	sc.name = "보고서"
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	report_box = VBoxContainer.new()
+	report_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	report_box.add_theme_constant_override("separation", 2)
+	sc.add_child(report_box)
+	return sc
+
+
+func _rebuild_reports() -> void:
+	for ch in report_box.get_children():
+		ch.queue_free()
+	var list: Array = main.reports.duplicate()
+	list.reverse()
+	for r in list:
+		var h := _list_row(0, "region", false, func(): pass, false, report_box)
+		h.add_theme_constant_override("separation", 8)
+		var d := Label.new()
+		d.text = "%d일" % int(r["day"])
+		d.custom_minimum_size = Vector2(40, 0)
+		h.add_child(_ignore(d))
+		var face := _pic(_mon_tex(str(r["monster"])))
+		face.custom_minimum_size = Vector2(24, 24)
+		face.tooltip_text = ", ".join(r.get("party", []))
+		face.mouse_filter = Control.MOUSE_FILTER_PASS
+		h.add_child(face)
+		var ok: bool = r["ok"]
+		h.add_child(_ignore(_pic(_ui("ok" if ok else "fail"))))
+		var hon := _chip(h, "star", "명예")
+		hon.text = "+%d" % int(r.get("honor", 0)) if ok else "0"
+		hon.add_theme_color_override("font_color", GOLD_COL if ok else Color(0.6, 0.6, 0.6))
+		hon.get_parent().custom_minimum_size = Vector2(44, 0)
+		var loot := HBoxContainer.new() # the loot, icon then ×n
+		loot.add_theme_constant_override("separation", 8)
+		loot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		loot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for k in r.get("loot", {}):
+			var one := HBoxContainer.new()
+			one.add_theme_constant_override("separation", 2)
+			one.tooltip_text = str(S.MATERIALS[k]["name"]) if S.MATERIALS.has(k) else str(k)
+			var ic := _pic(_icon(k))
+			ic.custom_minimum_size = Vector2(20, 20)
+			one.add_child(ic)
+			var n := Label.new()
+			n.text = "×%d" % int(r["loot"][k])
+			n.add_theme_font_size_override("font_size", 11)
+			one.add_child(n)
+			loot.add_child(one)
+		for k in r.get("potions", {}): # the potions that were taken along and used
+			var one := HBoxContainer.new()
+			one.add_theme_constant_override("separation", 2)
+			one.tooltip_text = str(S.PRODUCTS[k]["name"]) if S.PRODUCTS.has(k) else str(k)
+			var ic := _pic(_icon(k))
+			ic.custom_minimum_size = Vector2(20, 20)
+			one.add_child(ic)
+			var n := Label.new()
+			n.text = "-%d" % int(r["potions"][k])
+			n.add_theme_font_size_override("font_size", 11)
+			n.add_theme_color_override("font_color", OUT_COL)
+			one.add_child(n)
+			loot.add_child(one)
+		var drop: String = str(r.get("gear", ""))
+		if drop != "" and S.PRODUCTS.has(S.gear_base(drop)): # the piece of gear that dropped, in its 등급 frame
+			_frame_cell(loot, _icon(S.gear_base(drop)), _gear_edge(drop), str(S.PRODUCTS[S.gear_base(drop)]["name"]), 22.0)
+		h.add_child(loot)
+
+
 # Left: one short row a day (today so far on top, then the closed days, newest first). Right: the picked day in full.
 func _receipt_tab() -> Control:
 	var box := HBoxContainer.new()
@@ -2492,6 +2499,7 @@ func refresh() -> void:
 	_refresh_menu()
 	_refresh_forge()
 	_refresh_mercs()
+	_refresh_gear()
 
 
 	_refresh_upgrades()
@@ -2516,6 +2524,12 @@ func refresh() -> void:
 		_rebuild_receipts(live)
 	if tabs.get_current_tab_control() == receipt_tab:
 		main.receipts_unread = 0
+	var rkey := "%d|%s" % [main.reports.size(), str(main.reports[-1]) if not main.reports.is_empty() else ""]
+	if rkey != report_seen:
+		report_seen = rkey
+		_rebuild_reports()
+	if tabs.get_current_tab_control() == report_tab:
+		main.reports_unread = 0
 
 	for card in guild_cards:
 		card.visible = receipt_sel == "live"
@@ -2640,6 +2654,55 @@ func _item_edge(key: String) -> Color:
 	if S.FURNITURE.has(key):
 		return S.RARITY_COLORS[S.FURNITURE[key]["grade"]]
 	return S.RARITY_COLORS[S.product_rarity(key)] if S.PRODUCTS.has(key) else Color(0.55, 0.42, 0.28)
+
+
+const GEAR_GRADE_COL := [Color(0.55, 0.42, 0.28), Color(0.45, 0.72, 0.4), Color(0.4, 0.62, 0.95), Color(0.72, 0.45, 0.95), Color(1.0, 0.62, 0.15)] # 일반·고급·희귀·영웅·전설 (a made piece's frame)
+
+
+func _gear_edge(key: String) -> Color:
+	return GEAR_GRADE_COL[clampi(S.gear_grade(key), 0, 4)]
+
+
+# A made piece's 단계 (하·중·상 = 1~3 small gold stars) from at (top-left), w apart; a 균형형 piece also gets a small 공격 mark after them.
+func _draw_stars(c: CanvasItem, at: Vector2, key: String, w := 6.0, _fit := 0.0) -> void:
+	if key == "":
+		return
+	var n: int = S.gear_stage(key) + 1
+	var bal: bool = S.gear_kind(key) == 1
+	var atk := _ui("atk") if bal else null
+	var extra := w + 2.0 if atk else 0.0
+	c.draw_rect(Rect2(at - Vector2(1, 1), Vector2(w * n + extra + 2, w + 2)), Color(0, 0, 0, 0.55))
+	for i in n:
+		var ctr := at + Vector2(i * w + w / 2.0, w / 2.0)
+		var pts := PackedVector2Array()
+		for j in 10:
+			var a := -PI / 2.0 + j * PI / 5.0
+			var rad := w * 0.5 if j % 2 == 0 else w * 0.22
+			pts.append(ctr + Vector2(cos(a), sin(a)) * rad)
+		c.draw_colored_polygon(pts, Color(1.0, 0.85, 0.25))
+	if atk:
+		c.draw_texture_rect(atk, Rect2(at + Vector2(w * n + 2.0, 0), Vector2(w, w)), false)
+
+
+# A list card's left column for a made piece: its frame in the 등급 colour, the 별 along the bottom.
+func _gear_card_icon(b: Button, key: String) -> void:
+	_card_icon(b, _icon(S.gear_base(key)), _gear_edge(key))
+	_draw_stars(b, Vector2(5, b.size.y - 12), key, 6.0, 32.0)
+
+
+func _draw_gear_made(c: Control, key: String) -> void:
+	if key == "":
+		return
+	var st: Dictionary = S.gear_stats(key)
+	c.draw_style_box(_edge_box(_gear_edge(key)), Rect2(0, 0, 38, 38))
+	var tex := _icon(S.gear_base(key))
+	if tex:
+		var ts := tex.get_size()
+		var sc := maxi(1, floori(30.0 / maxf(ts.x, ts.y)))
+		c.draw_texture_rect(tex, Rect2(Vector2((38.0 - ts.x * sc) / 2.0, (38.0 - ts.y * sc) / 2.0).round(), ts * sc), false)
+	_draw_stars(c, Vector2(46, 8), key, 9.0)
+	var seg: Array = ["atk", "+%d" % st["atk"], Color(1.0, 0.72, 0.45)] if st["atk"] > 0 else ["hp", "+%d" % st["hp"], Color(0.6, 0.95, 0.6)]
+	_draw_segs(c, Vector2(46, 26), [seg])
 
 
 func _tex_edge(tex: Texture2D) -> Color:
@@ -2780,9 +2843,7 @@ func _left_pages() -> Array: # the left boards in arrow order
 		pages.append("여관") # the attic, once built
 	if main.lv("workshop") > 0:
 		pages.append("행사") # the festival posters (their parts are made in the workshop)
-	if main.lv("workshop") > 0:
-		pages.append("대장간")
-	return pages
+	return pages # no 대장간 board in this trial
 
 
 const FRAME_R := 4.0 # corner radius of a placing board, the one _flat boxes have
@@ -3094,9 +3155,16 @@ func _draw_inn() -> void:
 func _draw_floor_piece(b: Dictionary, picked: bool) -> void:
 	var k: String = b["key"]
 	var at := _inn_rect(b)
-	_draw_piece_box(inn_area, at.grow(-2), S.RARITY_COLORS[S.FURNITURE[k]["grade"]], picked)
+	var edge: Color = S.RARITY_COLORS[S.FURNITURE[k]["grade"]]
+	var shape: Array = S.furn_shape(k)
+	var sz := _furn_size(k)
+	if shape.size() == sz.x * sz.y: # a rectangle: one box
+		_draw_piece_box(inn_area, at.grow(-2), edge, picked)
+	else: # ㄴ·T: a box on each real cell only
+		for o in shape:
+			_draw_piece_box(inn_area, _inn_slot(Vector2i(b["x"], b["y"]) + o).grow(-2), edge, picked)
 	var tex := _top_tex(k, _furn_tex(k))
-	if tex.get_size() != Vector2(_furn_size(k)) * 32.0 and tex.get_size() != Vector2(_furn_size(k)) * 16.0: # no _top art: the icon keeps a margin
+	if tex.get_size() != Vector2(sz) * 24.0 and tex.get_size() != Vector2(sz) * 16.0: # no _top art (24 px a cell): the icon keeps a margin
 		at = at.grow(-5)
 	var sc := maxi(1, floori(minf(at.size.x / tex.get_width(), at.size.y / tex.get_height())))
 	inn_area.draw_texture_rect(tex, Rect2((at.get_center() - tex.get_size() * sc / 2.0).round(), tex.get_size() * sc), false)
@@ -3582,7 +3650,7 @@ func _gem_fx(gem: String) -> String:
 		"atk":
 			return "공격 +%d · 모든 특징 +%d" % [int(g["atk"][i]), int(g["power"][i])]
 		"hp":
-			return "체력 +%d · 생존 +%d%%" % [int(g["hp"][i]), int(round(float(g["surv"][i]) * 100.0))]
+			return "체력 +%d · 성공 +%d%%" % [int(g["hp"][i]), int(round(float(g["surv"][i]) * 100.0))]
 	return "%s +%d" % [S.TRAIT_NAMES[S.TRAIT_GEM.find_key(kind)], int(g["power"][i])]
 
 
@@ -4329,13 +4397,11 @@ func _borigin() -> Vector2: # top-left of the cells
 
 
 var map_offer_box: VBoxContainer # 의뢰 tab: the picked request's choices
-var pick_role := 0 # the 직업 the party list is filling
 var map_pick := "" # 의뢰 tab: what the right panel picks for offer_sel: "party" · "red" · "stamina" · "set", "" = the hunt list
 var pick_cards: Array = [] # its cards, redrawn live (counts)
 var map_offers_seen := ""
 var offer_supply := {}       # offer id -> potion sent along ("" = none)
 var offer_stamina := {}      # offer id -> 스테미너 물약 sent along ("" = none)
-const TIER_EDGE := [0, 0, 1, 1, 2, 2, 2] # tier -> rarity colour of the card's icon frame (F·E / D·C / B up)
 
 
 func _mon_tex(m: String) -> Texture2D:
@@ -4363,12 +4429,10 @@ func _dim(text: String) -> Label:
 	return l
 
 
-const RANK_COLORS := [Color(0.6, 0.6, 0.6), Color(0.6, 0.78, 0.55), Color(0.5, 0.75, 0.9), Color(0.8, 0.55, 0.35),
-	Color(0.8, 0.86, 0.92), Color(0.6, 0.65, 1.0), Color(1.0, 0.82, 0.25)] # F E D C B A S
 
 
-# A member rank as a small framed badge: art/ui/rank_frame.png tinted with the rank's colour, or a bordered box.
-func _rank_badge(rank: int) -> Label:
+# A member level ("Lv.N") as a small framed badge: art/ui/rank_frame.png, or a bordered box.
+func _rank_badge(lv: int) -> Label:
 	var l := Label.new()
 	var t := _ui("rank_frame")
 	var sb: StyleBox
@@ -4395,7 +4459,7 @@ func _rank_badge(rank: int) -> Label:
 	l.add_theme_font_size_override("font_size", 11)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_set_badge(l, rank)
+	_set_badge(l, lv)
 	return l
 
 
@@ -4456,7 +4520,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var region: String = main.job_region(o)
 	var head := HBoxContainer.new() # the hunt's face in the basic icon cell, its name beside it, as the other info panes
 	head.add_theme_constant_override("separation", 6)
-	var face := _frame_cell(head, _mon_tex(o["monster"]), S.RARITY_COLORS[TIER_EDGE[_orank(o)]], "%s급 이상만 맡아요" % S.MERC_RANKS[_orank(o)])
+	var face := _frame_cell(head, _mon_tex(o["monster"]), S.RARITY_COLORS[0])
 	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var trade: bool = S.is_trade(o)
 	var named := VBoxContainer.new()
@@ -4469,7 +4533,8 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	title.clip_text = true
 	var titled := HBoxContainer.new() # the hunt's name, and at the right end how long it takes
 	titled.add_child(title)
-	var span := _chip(titled, "clock", "소요 시간: 다녀오기까지 (스테미너 물약이 줄여요)", 46) # fixed widths: the digits must not move things
+	var span := _chip(titled, "clock", "소요 시간: 다녀오기까지 (스테미너 물약이 줄여요)", 46)
+	span.get_parent().visible = false # 12-19 사용자: no time shown
 	named.add_child(titled)
 	var stats := HBoxContainer.new() # 전투력 | 생존, the name's second line, where the other panes have their price
 	stats.add_theme_constant_override("separation", 8)
@@ -4478,11 +4543,10 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var cut := VSeparator.new()
 	cut.modulate = Color(1, 1, 1, 0.4)
 	stats.add_child(cut)
-	var surv: Label = _stat_cell(stats, "생존", "hp", "생존률: 배치된 파티의 전투력·체력·물약이 올려요")
+	var surv: Label = _stat_cell(stats, "성공", "hp", "성공률: 배치된 파티의 전투력·체력·물약이 올려요")
 	var guard: Control = null # the danger and how much of it the party is ready for
-	var trait_box: Control = null
 	if not trade:
-		var marks := HBoxContainer.new() # third line: the danger and the 특징, each with its 3 칸
+		var marks := HBoxContainer.new() # third line: the danger with its 3 칸
 		marks.add_theme_constant_override("separation", 14)
 		named.add_child(marks)
 		guard = Control.new()
@@ -4490,21 +4554,20 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		guard.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		guard.mouse_filter = Control.MOUSE_FILTER_PASS
 		guard.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		guard.tooltip_text = "%s: 빈 칸마다 생존 -%d%%" % [S.HAZARD_NAMES[S.job_hazard(o)], int(round(S.GUARD_LOSS[region] * 100))]
+		guard.tooltip_text = "%s: 빈 칸마다 성공 -%d%%" % [S.HAZARD_NAMES[S.job_hazard(o)], int(round(S.GUARD_LOSS[region] * 100))]
 		guard.set_meta("n", 0)
 		var gd := guard
 		guard.draw.connect(func(): _draw_guard(gd, Vector2.ZERO, S.job_hazard(o), int(gd.get_meta("n"))))
 		marks.add_child(guard)
-		var tk: String = S.job_trait(o)
-		trait_box = Control.new()
-		trait_box.custom_minimum_size = Vector2(42, 12)
-		trait_box.mouse_filter = Control.MOUSE_FILTER_PASS
-		trait_box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		trait_box.tooltip_text = "%s: %s 보석으로 막음 · 하나도 없으면 생존 -%d%%" % [S.TRAIT_NAMES[tk], S.GEMS[S.TRAIT_GEM[tk]]["name"], int(round(S.TRAIT_LOSS[region] * 100))]
-		trait_box.set_meta("n", 0)
-		var tb := trait_box
-		trait_box.draw.connect(func(): _draw_pips(tb, Vector2.ZERO, _trait_tex(tk), int(tb.get_meta("n"))))
-		marks.add_child(trait_box)
+	var rec := HBoxContainer.new() # 성공 n · 실패 n of this request, icon and number only
+	rec.add_theme_constant_override("separation", 14)
+	named.add_child(rec)
+	_chip(rec, "ok", "성공 횟수", 36).text = str(int(o.get("won", 0)))
+	_chip(rec, "fail", "실패 횟수", 36).text = str(int(o.get("lost", 0)))
+	if not trade: # the monster's 생명력 · 공격력 (12-19 사용자)
+		var mst: Vector2i = S.monster_stats(o["monster"])
+		_chip(rec, "hp", "몬스터 생명력", 28).text = str(mst.x)
+		_chip(rec, "atk", "몬스터 공격력", 20).text = str(mst.y)
 	if trade: # nobody gets hurt on a trade (2026-12-14 사용자: show it anyway)
 		surv.text = "100%"
 		surv.add_theme_color_override("font_color", Color(0.6, 0.95, 0.6))
@@ -4563,8 +4626,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var p_ids: Array = main.job_party(o)
 	var cap: int = S.PARTY_MAX
 	var subs := []
-	for i in cap:
-		var here: Array = p_ids.filter(func(x): return S.role_of(str(main.merc_by_id(x)["sprite"])) == i)
+	for i in cap: # filled slots first, then the empty ones: no fixed 직업 per slot (2026-12-18 사용자: 3명)
 		var scol := VBoxContainer.new()
 		scol.add_theme_constant_override("separation", 0)
 		var slot_btn := _cell_button(Color(0.55, 0.42, 0.28))
@@ -4572,77 +4634,48 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		var sub := Label.new()
 		sub.add_theme_font_size_override("font_size", 10)
 		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		if not here.is_empty():
-			var mid: int = here[0]
+		if i < p_ids.size():
+			var mid: int = p_ids[i]
 			var m = main.merc_by_id(mid)
-			var rk: int = clampi(int(m["rank"]), 0, TIER_EDGE.size() - 1) if m != null else 0
-			_cell_style(slot_btn, S.RARITY_COLORS[TIER_EDGE[rk]])
+			_cell_style(slot_btn, S.RARITY_COLORS[0])
 			slot_btn.icon = _portrait(m["sprite"]) if m != null else null
 			var eff: Vector2i = S.merc_eff(m) if m != null else Vector2i.ZERO
 			sub.text = "%d" % int(round(S.merc_power(m))) if m != null else ""
 			sub.add_theme_color_override("font_color", Color(0.95, 0.9, 0.8))
 			subs.append(sub)
-			slot_btn.tooltip_text = "%s (%s급 · 전투력 %d · 체력 %d · 공격 %d)\n누르면 배치 해제" % [main.merc_label(m), S.MERC_RANKS[rk], int(round(S.merc_power(m))), eff.x, eff.y] if m != null else ""
+			slot_btn.tooltip_text = "%s (Lv.%d · 전투력 %d · 체력 %d · 공격 %d)\n누르면 배치 해제" % [main.merc_label(m), m["lv"], int(round(S.merc_power(m))), eff.x, eff.y] if m != null else ""
 			slot_btn.pressed.connect(func():
 				main.unassign_party(id, mid)
 				map_pick = ""
 				refresh())
 		else:
-			var picking: bool = map_pick == "party" and pick_role == i
-			_cell_style(slot_btn, Color(1.0, 0.85, 0.3) if picking else Color(0.55, 0.42, 0.28))
-			var lost: Array = main.fallen.filter(func(f): return f.has("merc") and int(f["merc"].get("back_to", -1)) == id and S.role_of(str(f["sprite"])) == i)
-			if lost.is_empty():
-				slot_btn.draw.connect(func(): _draw_role(slot_btn, ((slot_btn.size - Vector2(12, 12)) / 2.0).round(), i, 0.85 if picking else 0.4))
-			else: # the one who fell here keeps the place, faded as on 관리, until a 부활 or someone else
-				slot_btn.icon = _portrait(lost[0]["sprite"])
-				for c in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]:
-					slot_btn.add_theme_color_override(c, Color(0.55, 0.55, 0.6, 0.7))
-			slot_btn.tooltip_text = "%s: 누르면 오른쪽에서 길드원 선택" % S.ROLES[i]
+			_cell_style(slot_btn, Color(1.0, 0.85, 0.3) if map_pick == "party" else Color(0.55, 0.42, 0.28))
+			slot_btn.tooltip_text = "누르면 오른쪽에서 길드원 선택"
 			sub.text = " "
-			slot_btn.pressed.connect(func():
-				if map_pick == "party" and pick_role != i: # another empty slot: stay in the list, change the 직업
-					map_pick = ""
-				pick_role = i
-				_open_pick("party"))
+			slot_btn.pressed.connect(func(): _open_pick("party"))
 		scol.add_child(slot_btn)
 		scol.add_child(sub)
 		prow.add_child(scol)
-	var sets: Button = null # which 대장간 set this hunt leaves in: tapped, the list is on the right
-	if not trade and main.forge_blueprints.size() > 1:
-		var sgap := Control.new()
-		sgap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		prow.add_child(sgap)
-		sets = _cell_button(Color(1.0, 0.85, 0.3) if map_pick == "set" else Color(0.55, 0.42, 0.28))
-		sets.toggle_mode = false
-		sets.custom_minimum_size.x = 52
-		sets.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		sets.add_theme_font_size_override("font_size", 11)
-		sets.tooltip_text = "누르면 오른쪽에서 장비 세트 선택"
-		sets.pressed.connect(_open_pick.bind("set"))
-		prow.add_child(sets)
 	box.add_child(prow)
 	var fill := Control.new() # info on top, the touch rows at the bottom
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(fill)
-	var lower := HBoxContainer.new() # one row: [출동] at the left end, the potions at the right end
+	var lower := HBoxContainer.new() # one row: [출동] at the left end, the trip
 	lower.add_theme_constant_override("separation", 2)
 	var go := Button.new() # the party waits for this, then repeats by itself
 	go.focus_mode = Control.FOCUS_NONE
-	go.custom_minimum_size = Vector2(52, 28)
+	_button_face(go, "auto", "출동") # AUTO mark while it can start (green); 멈춤 is red, no mark
+	go.custom_minimum_size = Vector2(64, 28)
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	go.pressed.connect(func():
 		var now = main.find_request(id)
 		main.set_go(id, now != null and not now.get("go", false))
 		refresh())
-	lower.add_child(go)
 	var room := CenterContainer.new()
 	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_trip(room, id)
 	lower.add_child(room)
-	var mid := VSeparator.new()
-	mid.add_theme_constant_override("separation", 6)
-	mid.modulate = Color(1, 1, 1, 0.4)
-	lower.add_child(mid)
+	lower.add_child(go) # at the card's right end (12-19 사용자)
 	var potrow := HBoxContainer.new() # the two potion cells: tapped, the list is on the right
 	potrow.add_theme_constant_override("separation", 6)
 	var pots := []
@@ -4668,10 +4701,13 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 				_open_pick(kind))
 		pots.append({"cell": cell, "num": num, "first": first, "picks": offer_supply if kind == "red" else offer_stamina, "potion": kind == "red", "kind": kind})
-	potrow.size_flags_vertical = Control.SIZE_SHRINK_END
-	lower.add_child(potrow)
+	var pcut := VSeparator.new() # the potions right beside the party
+	pcut.modulate = Color(1, 1, 1, 0.4)
+	prow.add_child(pcut)
+	potrow.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	prow.add_child(potrow)
 	box.add_child(lower)
-	side = {"id": id, "o": o, "trait": trait_box, "guard": guard, "subs": subs, "sets": sets, "pwr": pwr, "honor": honor, "pots": pots, "n": S.supply_count(o), "go": go, "surv": surv, "span": span, "haul": haul, "give": give, "gets": gets}
+	side = {"id": id, "o": o, "guard": guard, "subs": subs, "pwr": pwr, "honor": honor, "pots": pots, "n": S.supply_count(o), "go": go, "surv": surv, "span": span, "haul": haul, "give": give, "gets": gets}
 
 
 const NONE_LEFT := Color(0.45, 0.45, 0.45, 0.45) # a potion cell with none in the warehouse
@@ -4741,11 +4777,6 @@ func _reward_slot(parent: Control, tex: Texture2D, num: String, tip: String, spe
 	return l
 
 
-# The minimum rank picked for a request: never under what its region asks for.
-func _orank(o: Dictionary) -> int: # the tier is fixed: it is the difficulty
-	return main.job_min_rank(o)
-
-
 # art/ui/skull.png, or a little drawn skull until that file exists.
 func _skull_tex() -> Texture2D:
 	var t := _ui("skull")
@@ -4773,15 +4804,17 @@ func _refresh_jobs() -> void:
 		var o: Dictionary = live_o if live_o != null else side["o"]
 		var going_on: bool = o.get("go", false)
 		side["go"].disabled = main.job_party(o).is_empty()
-		side["go"].text = "멈춤" if going_on and not side["go"].disabled else "출동"
+		var stop: bool = going_on and not side["go"].disabled
+		side["go"].set_meta("label", "멈춤" if stop else "출동")
+		side["go"].set_meta("noicon", stop)
+		_yes_no(side["go"], not stop) # 출동 green, 멈춤 red
+		side["go"].queue_redraw()
 		side["go"].tooltip_text = "길드원을 먼저 넣어요" if side["go"].disabled else "돌아오면 쉬어요" if going_on else "떠나고, 돌아오면 알아서 반복해요"
 		var preview := o.duplicate() # as it would be with the picked potion and set
 		preview.erase("state") # the next trip's party, not the crew out now
 		var ms: Array = main.dressed_party(preview)
 		for si in mini(ms.size(), side["subs"].size()):
 			side["subs"][si].text = "%d" % int(round(S.merc_power(ms[si])))
-		if side["sets"] != null:
-			side["sets"].text = "세트 %d" % (main.job_set(o) + 1)
 		if S.is_trade(o):
 			side["pwr"].text = "%d/%d" % [ms.size(), S.PARTY_MAX]
 			side["pwr"].add_theme_color_override("font_color", Color(0.6, 0.95, 0.6) if not ms.is_empty() else Color(0.7, 0.7, 0.7))
@@ -4807,7 +4840,7 @@ func _refresh_jobs() -> void:
 			if tk == "":
 				cell.tooltip_text = "누르면 오른쪽에서 물약 선택"
 				continue
-			var effect := "소요 시간 -%d%%" % int(round(S.STAMINA[tk] * 100)) if not pt["potion"] else "생존률 +%d%%" % int(round(S.potion_survive(tk) * 100)) # the potion's own number, not the job's
+			var effect := "소요 시간 -%d%%" % int(round(S.STAMINA[tk] * 100)) if not pt["potion"] else "성공률 +%d%%" % int(round(S.potion_survive(tk) * 100)) # the potion's own number, not the job's
 			var region = S.HAZARD.find_key(tk)
 			if region != null: # an 엘릭서: which danger it answers
 				effect += "\n%s 대비 +1칸" % S.HAZARD_NAMES[region]
@@ -4832,12 +4865,96 @@ func _refresh_jobs() -> void:
 		guard.visible = main.lv("workshop") > 0 # before the 대장간 nothing is taken off
 		guard.set_meta("n", floori(S.party_guard(ms, preview) + 0.001) if not ms.is_empty() else 0)
 		guard.queue_redraw()
-		var tbox: Control = side["trait"]
-		tbox.visible = guard.visible
-		tbox.set_meta("n", floori(S.party_trait(ms, preview) * 3.0 + 0.001))
-		tbox.queue_redraw()
 		side["surv"].text = "%d%%" % int(round(live * 100))
 		side["surv"].add_theme_color_override("font_color", Color(0.6, 0.95, 0.6) if live >= 0.9 else Color(0.9, 0.9, 0.9) if live >= 0.75 else Color(1.0, 0.45, 0.4))
+
+
+# ---------- 장비: the chest and the 대장간 진열 (2026-12-18 사용자: 만든 장비는 입히거나 진열해 판다) ----------
+
+var gear_pane := {}
+var gear_view := "bag"  # "bag" = 보관함, "shop" = 진열
+var gear_pick := ""     # a "key@q" of the open list
+var gear_seen := ""
+var gear_rows := {}
+
+
+func _gear_tab() -> Control:
+	var box := VBoxContainer.new()
+	box.name = "장비"
+	var inv := _std_tab(box)
+	gear_pane = inv
+	for c in [["bag", "보관함"], ["shop", "진열"]]:
+		var gb := _sub_button(c[1])
+		var view: String = c[0]
+		gb.set_meta("view", view)
+		gb.pressed.connect(func():
+			gear_view = view
+			gear_pick = ""
+			refresh())
+		inv["bar"].add_child(gb)
+	var body: VBoxContainer = inv["body"]
+	var stars := Control.new()
+	stars.custom_minimum_size = Vector2(0, 14)
+	stars.draw.connect(func(): _draw_stars(stars, Vector2(2, 2), gear_pick, 10.0, 150.0))
+	body.add_child(stars)
+	inv["stars"] = stars
+	inv["fx"] = _chip(body, "atk")
+	inv["move"] = _foot_button(inv["foot"], "")
+	inv["move"].pressed.connect(func():
+		if gear_pick != "":
+			main.shelve_gear(gear_pick, gear_view == "bag")
+		refresh())
+	return box
+
+
+func _draw_gear_card(b: Button, k: String) -> void:
+	var st: Dictionary = S.gear_stats(k)
+	_gear_card_icon(b, k)
+	b.draw_string(get_theme_default_font(), Vector2(40, 16), st["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - (58 if S.gear_role(k) < 0 else 72), 12, Color.WHITE)
+	_draw_role(b, Vector2(b.size.x - 30, 4), S.gear_role(k))
+	var n: int = int((main.gear_bag if gear_view == "bag" else main.gear_shop).get(k, 0))
+	_draw_segs(b, Vector2(40, 33), [["atk", "+%d" % st["atk"], Color(1.0, 0.72, 0.45)] if st["atk"] > 0 else ["hp", "+%d" % st["hp"], Color(0.6, 0.95, 0.6)],
+		["box", "×%d" % n, Color.WHITE]], b.size.x - 4)
+
+
+func _refresh_gear() -> void:
+	var p := gear_pane
+	for gb in p["bar"].get_children():
+		gb.set_pressed_no_signal(gb.get_meta("view", "") == gear_view)
+	var src: Dictionary = main.gear_bag if gear_view == "bag" else main.gear_shop
+	var keys: Array = src.keys()
+	keys.sort_custom(func(a, b): # best first: the same piece with the higher 등급 and 별 on top
+		var sa: int = S.gear_score(S.gear_stats(a))
+		var sb: int = S.gear_score(S.gear_stats(b))
+		return sa > sb if sa != sb else a < b)
+	var sig := "%s|%s" % [gear_view, str(src)]
+	if sig != gear_seen:
+		gear_seen = sig
+		for ch in p["grid"].get_children():
+			ch.queue_free()
+		gear_rows.clear()
+		for key in keys:
+			var k: String = key
+			gear_rows[k] = _card_button(p["grid"], func(b): _draw_gear_card(b, k), func():
+				gear_pick = k
+				refresh())
+	if not gear_rows.has(gear_pick):
+		gear_pick = keys[0] if not keys.is_empty() else ""
+	for k in gear_rows:
+		gear_rows[k].set_pressed_no_signal(k == gear_pick)
+	var info_v: Control = p["info"].get_child(0)
+	info_v.visible = gear_pick != ""
+	if gear_pick == "":
+		return
+	var st: Dictionary = S.gear_stats(gear_pick)
+	_pane_head(p, _icon(S.gear_base(gear_pick)), st["name"], "", false, _gear_edge(gear_pick))
+	p["price"].text = "%dG" % st["price"]
+	p["stars"].queue_redraw()
+	p["fx"].get_parent().get_child(0).texture = _ui("atk" if st["atk"] > 0 else "hp")
+	p["fx"].text = "+%d" % (st["atk"] if st["atk"] > 0 else st["hp"])
+	var mv: Button = p["move"]
+	mv.text = "진열" if gear_view == "bag" else "내리기"
+	mv.tooltip_text = "대장간에 진열해 손님에게 팔아요" if gear_view == "bag" else "보관함으로 되돌려요"
 
 
 # ---------- 용병: the guild's mercenary roster ----------
@@ -4845,18 +4962,11 @@ func _refresh_jobs() -> void:
 var merc_box: VBoxContainer
 var merc_seen := ""          # merc ids the list was built for
 var merc_rows := {}          # merc id -> inventory slot
-var fallen_sel := ""         # 추모 card picked: _fallen_key of the person (an index would slide when someone else revives)
-var merc_dead := false       # the pick is a fallen member (they sit at the end of the 길드원 list; 부활 탭 없앰 12-15)
-var fallen_seen := -1
 var merc_sel := -1           # member shown on the right
+var merc_app := ""           # a 지원자's name picked instead (hire it with the foot button)
+var merc_gear := ""          # a gear slot of that member is tapped: the right list shows the chest's pieces for it ("weapon" · "head" · "body")
 var merc_pane := {}          # the inventory split's parts
 const MERC_STATES := {"idle": "대기", "visit": "방문 중", "job": "의뢰 중"}
-
-
-func _fallen_key(f: Dictionary) -> String:
-	if f.has("merc"):
-		return "f%d" % int(f["merc"]["id"])
-	return "f?%s|%s|%s" % [f.get("name", ""), f.get("day", 0), f.get("monster", "")] # an old record without its member
 
 
 func _merc_tab() -> Control:
@@ -4864,11 +4974,13 @@ func _merc_tab() -> Control:
 	merc_box.name = "관리" # 길드원 + the 창고's 재료·트로피 (2026-12-15 사용자)
 	var inv := _std_tab(merc_box) # the 진열 frame: info card left, card bag right with its groups on top
 	merc_pane = inv
-	for c in [["merc", "길드원"], ["mat", "재료"]] + ([["trophy", "트로피"]] if main.ACHIEVEMENTS_ON else []):
+	for c in [["merc", "길드원"]] + ([["trophy", "트로피"]] if main.ACHIEVEMENTS_ON else []):
 		var mb := _sub_button(c[1])
 		var kind: String = c[0]
 		mb.set_meta("kind", kind)
-		mb.pressed.connect(func(): _store_go("관리", kind))
+		mb.pressed.connect(func():
+			merc_gear = ""
+			_store_go("관리", kind))
 		inv["bar"].add_child(mb)
 	var gap := Control.new() # the chips sit at the bar's right end
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4876,8 +4988,7 @@ func _merc_tab() -> Control:
 	inv["count"] = _chip(inv["bar"], "member", "모은 길드원 / 전체")
 	inv["count"].get_parent().size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	inv["price"].get_parent().visible = false
-	inv["badge"] = _rank_badge(0) # never shown: the rank is the frame's colour (kept in the tree so it is freed)
-	inv["badge"].visible = false
+	inv["badge"] = _rank_badge(1) # "Lv.N" right after the name
 	inv["title"].add_child(inv["badge"])
 	var state := Label.new() # never shown: the card on the right carries the state
 	state.visible = false
@@ -4924,6 +5035,11 @@ func _merc_tab() -> Control:
 		gs.custom_minimum_size = Vector2(36, 36)
 		gs.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		gs.mouse_filter = Control.MOUSE_FILTER_PASS
+		gs.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var gpart: String = part
+		gs.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				_gear_slot_tap(gpart))
 		var et := _ui("equip_slot")
 		if et:
 			var eb := StyleBoxTexture.new()
@@ -4943,6 +5059,11 @@ func _merc_tab() -> Control:
 		gg.size_flags_vertical = Control.SIZE_SHRINK_END
 		gg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		gs.add_child(gg)
+		var gstars := Control.new() # a worn piece's 별
+		gstars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gstars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		gstars.draw.connect(func(): _draw_stars(gstars, Vector2(3, 25), str(gstars.get_meta("key", "")), 6.0, 30.0))
+		gs.add_child(gstars)
 		var gv := VBoxContainer.new()
 		gv.add_theme_constant_override("separation", 0)
 		var gu := Label.new()
@@ -4951,63 +5072,37 @@ func _merc_tab() -> Control:
 		gv.add_child(gs)
 		gv.add_child(gu)
 		kit.add_child(gv)
-		inv["gear"][part] = {"slot": gs, "gem": gg, "pic": gp, "uses": gu, "empty": gs.get_theme_stylebox("panel")}
+		inv["gear"][part] = {"slot": gs, "gem": gg, "stars": gstars, "pic": gp, "uses": gu, "empty": gs.get_theme_stylebox("panel")}
 	gbox.add_child(kit)
 	_part_line(mbody)
 	inv["wins"] = _chip(mbody, "ok") # one record a line, as the 요리 pane's sales
-	inv["fails"] = _chip(mbody, "fail", "쓰러진 횟수 (부활해도 남아요)")
+	inv["fails"] = _chip(mbody, "fail", "의뢰 실패")
 	inv["spent"] = _chip(mbody, "gold")
-	inv["revive"] = _auto_toggle(mbody, "자동 부활", func(v): # on: a death is paid back at once (if the gold is there)
-		for m in main.mercs:
-			if m["id"] == merc_sel:
-				m["auto_revive"] = v)
-	inv["revive"].tooltip_text = "쓰러지면 골드를 내고 바로 부활해요 (골드가 모자라면 평소처럼 기다림)"
-	var lost := HBoxContainer.new() # 추모: the monster it fell to
-	lost.add_theme_constant_override("separation", 4)
-	var mp := _pic(null)
-	mp.custom_minimum_size = Vector2(24, 24)
-	mp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	lost.add_child(mp)
-	var ld := Label.new()
-	lost.add_child(ld)
-	inv["body"].add_child(lost)
-	inv["lost"] = lost
-	inv["lost_pic"] = mp
-	inv["lost_day"] = ld
-	var act := _foot_button(inv["foot"], "") # 부활 + coin N: the word and the sum drawn inside
-	act.custom_minimum_size = Vector2(40, 26)
-	var ain := HBoxContainer.new()
-	ain.alignment = BoxContainer.ALIGNMENT_CENTER
-	ain.add_theme_constant_override("separation", 3)
-	ain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var aw := Label.new()
-	ain.add_child(aw)
-	var acost := _chip(ain, "gold")
-	acost.get_parent().mouse_filter = Control.MOUSE_FILTER_IGNORE
-	aw.text = "부활"
-	aw.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
-	act.add_child(ain)
-	act.pressed.connect(func():
-		if not merc_dead:
-			return
-		for i in main.fallen.size(): # looked up now; already back = nobody is revived
-			if _fallen_key(main.fallen[i]) == fallen_sel:
-				if main.revive(i):
-					merc_dead = false
-					fallen_seen = -1
-				return)
-	inv["act"] = act
-	inv["act_cost"] = acost
+	var abody := VBoxContainer.new() # 고용비 (지원자) and 주급 (길드원)
+	abody.add_theme_constant_override("separation", 3)
+	inv["body"].add_child(abody)
+	inv["abody"] = abody
+	inv["hire_c"] = _chip(abody, "gold", "고용비 (한 번)")
+	inv["wage_c"] = _chip(abody, "gold", "주급 (7일마다)")
+	inv["hire"] = _foot_button(inv["foot"], "고용")
+	inv["hire"].pressed.connect(func():
+		if merc_app != "" and main.hire_merc(merc_app):
+			merc_app = ""
+			merc_sel = main.mercs[-1]["id"] # the new member
+		refresh())
+	inv["fire"] = _foot_button(inv["foot"], "내보내기")
+	inv["fire"].pressed.connect(func():
+		if merc_app == "" and main.dismiss_merc(merc_sel):
+			merc_seen = ""
+		refresh())
 	return merc_box
 
 
 # A card for each list: face in a tier frame (silhouette while unknown), name, and a second line.
-func _draw_person_card(b: Button, tex: Texture2D, rank: int, known: bool, title: String, segs: Array, faded := false, mark: Array = []) -> void: # mark: [word, colour] right of the name, ["", _] = the ✓
+func _draw_person_card(b: Button, tex: Texture2D, lv: int, known: bool, title: String, segs: Array, faded := false, mark: Array = []) -> void: # mark: [word, colour] right of the name, ["", _] = the ✓
 	var ring := StyleBoxFlat.new()
 	ring.bg_color = RARITY_FILL
-	ring.border_color = S.RARITY_COLORS[TIER_EDGE[clampi(rank, 0, TIER_EDGE.size() - 1)]]
+	ring.border_color = S.RARITY_COLORS[0]
 	ring.set_border_width_all(2)
 	ring.set_corner_radius_all(3)
 	b.draw_style_box(ring, Rect2(3, 3, 34, b.size.y - 6))
@@ -5025,13 +5120,15 @@ func _draw_person_card(b: Button, tex: Texture2D, rank: int, known: bool, title:
 		else:
 			mw = font.get_string_size(mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 			b.draw_string(font, Vector2(b.size.x - 6 - mw, 15), mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, mark[1])
-	b.draw_string(font, Vector2(40, 16), title, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - (64 if mark.is_empty() else 48 + mw), 12, Color(0.75, 0.75, 0.75) if faded else Color.WHITE)
+	var tmax: float = b.size.x - (64 if mark.is_empty() else 48 + mw)
+	b.draw_string(font, Vector2(40, 16), title, HORIZONTAL_ALIGNMENT_LEFT, tmax, 12, Color(0.75, 0.75, 0.75) if faded else Color.WHITE)
+	if known: # the level right after the name
+		var tw := minf(font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, tmax)
+		b.draw_string(font, Vector2(40 + tw + 4, 16), "Lv.%d" % lv, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.85, 0.8, 0.6))
 	_draw_segs(b, Vector2(40, 33), segs, b.size.x - 4)
 
 
 func _merc_state(m: Dictionary) -> Array: # [text, colour, short mark for the slot ("" = none)]
-	if m["state"] == "rest":
-		return ["휴식 %d시간" % S.game_hours(m["rest_t"]), Color(1.0, 0.45, 0.4), "휴식"]
 	if m["state"] == "job":
 		return ["의뢰 중", Color(1.0, 0.85, 0.5), "의뢰"]
 	return [MERC_STATES.get(m["state"], m["state"]), Color(0.6, 0.9, 0.6) if m["state"] == "idle" else Color(1.0, 0.85, 0.5), ""]
@@ -5058,106 +5155,122 @@ func _refresh_mercs() -> void:
 		if mb is Button:
 			mb.set_pressed_no_signal(mb.get_meta("kind", "") == "merc")
 	p["count"].text = "%d / %d" % [main.mercs.size(), main.member_cap()]
-	# rebuild the cards when the list changes: the members, then the fallen (faded, 부활 from their card)
-	var key: String = ",".join(main.mercs.map(func(m): return "%d:%d:%s:%s" % [m["id"], m["rank"], str(m.get("revealed", true)), str(m.get("auto_revive", false))])) \
-		+ "|" + ",".join(main.fallen.map(_fallen_key)) + "|" + str(fallen_seen)
+	# rebuild the cards when the list changes
+	var cur = main.merc_by_id(merc_sel)
+	if merc_gear != "" and (cur == null or cur["state"] == "job"):
+		merc_gear = "" # gone or out on a request: nothing to dress
+	var key: String = ",".join(main.mercs.map(func(m): return "%d:%d:%s" % [m["id"], m["lv"], str(m.get("revealed", true))])) + "|A" + ",".join(main.applicants.map(func(a): return a["name"]))
+	if merc_gear != "":
+		key += "|%s|%d|%s|%s" % [merc_gear, merc_sel, str(main.gear_bag), S.worn(cur, merc_gear)]
 	if key != merc_seen:
 		merc_seen = key
-		fallen_seen = main.fallen.size()
 		for ch in grid.get_children():
 			ch.queue_free()
 		merc_rows.clear()
-		for m in main.mercs:
+		if merc_gear != "":
+			_build_gear_cards(grid, cur)
+		for m in main.mercs if merc_gear == "" else []:
 			var mid: int = m["id"]
 			var mm: Dictionary = m
 			merc_rows["m%d" % mid] = _card_button(grid, func(b):
-				_draw_person_card(b, _portrait(mm["sprite"]), mm["rank"], mm.get("revealed", true),
-					main.merc_label(mm) if mm.get("revealed", true) else "???", [["", _merc_state(mm)[0], _merc_state(mm)[1]]])
-				if mm.get("auto_revive", false): # 자동 부활 mark, bottom right (2026-12-15 사용자)
-					var tex := _ui("auto")
-					b.draw_texture(tex, b.size - tex.get_size() - Vector2(4, 4), Color(0.7, 1.0, 0.7)), func():
+				_draw_person_card(b, _portrait(mm["sprite"]), mm["lv"], mm.get("revealed", true),
+					main.merc_label(mm) if mm.get("revealed", true) else "???", [["", _merc_state(mm)[0], _merc_state(mm)[1]]]), func():
 				merc_sel = mid
-				merc_dead = false)
-		for i in main.fallen.size():
-			var f: Dictionary = main.fallen[i]
-			var fk := _fallen_key(f)
-			merc_rows[fk] = _card_button(grid, func(b):
-				_draw_person_card(b, _portrait(f["sprite"]), int(f["rank"]), f.get("revealed", true),
-					f["name"], [["", "%d일차" % int(f["day"]), Color(0.7, 0.7, 0.7)]], true)
-				if f.has("merc"): # time to the free 부활, where the state sits
-					var t := "%d시간" % S.game_hours(f.get("t", 0.0))
-					var x: float = b.size.x - 6 - get_theme_default_font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-					b.draw_texture(_ui("clock"), Vector2(x - 14, 23))
-					b.draw_string(get_theme_default_font(), Vector2(x, 33), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.85, 0.85, 0.85)), func():
-				fallen_sel = fk
-				merc_dead = true)
+				merc_app = "")
+		for a in main.applicants if merc_gear == "" else []: # the applicants after them, faded
+			var an: String = a["name"]
+			var al: int = a["lv"]
+			var ad: Dictionary = a
+			merc_rows["a:" + an] = _card_button(grid, func(b):
+				_draw_person_card(b, _portrait(str(main._roster_entry(an)[0])), al, true, an, [["gold", "%dG" % S.hire_cost(ad), GOLD_COL if main.wallet >= S.hire_cost(ad) else Color(1.0, 0.5, 0.45)]], true), func():
+				merc_app = an)
 	# the pick: kept if still there, else the first card
-	var sel: String = fallen_sel if merc_dead else ("m%d" % merc_sel)
-	if merc_dead and not merc_rows.has(sel) and merc_rows.has("m" + sel.substr(1)): # revived while picked: stay on them
-		merc_sel = int(sel.substr(1))
-		merc_dead = false
+	var sel := "a:" + merc_app if merc_app != "" else "m%d" % merc_sel
+	if merc_gear == "" and not merc_rows.has(sel):
+		merc_app = ""
 		sel = "m%d" % merc_sel
-	if not merc_rows.has(sel):
-		sel = merc_rows.keys()[0] if not merc_rows.is_empty() else ""
-		merc_dead = sel.begins_with("f")
-		if sel != "":
-			if merc_dead: fallen_sel = sel
-			else: merc_sel = int(sel.substr(1))
+		if not merc_rows.has(sel):
+			sel = merc_rows.keys()[0] if not merc_rows.is_empty() else ""
+			if sel != "":
+				if sel.begins_with("a:"):
+					merc_app = sel.substr(2)
+				else:
+					merc_sel = int(sel.substr(1))
 	for id in merc_rows:
 		merc_rows[id].set_pressed_no_signal(id == sel)
 		merc_rows[id].queue_redraw()
 	var info_v: Control = p["info"].get_child(0)
 	info_v.visible = sel != "" # an empty list leaves the card blank
+	var is_app: bool = sel.begins_with("a:")
+	p["hire"].visible = is_app # set once per refresh: hide-then-show cancels a press
+	p["fire"].visible = not is_app and sel != "" and merc_gear == ""
+	p["abody"].visible = sel != ""
 	if sel == "":
 		return
-	var act: Button = p["act"]
-	var off := true
+	if is_app:
+		var a: Dictionary = main.applicants.filter(func(x): return x["name"] == merc_app)[0]
+		var hc: int = S.hire_cost(a)
+		_pane_head(p, _portrait(str(main._roster_entry(merc_app)[0])), merc_app, "", false, S.RARITY_COLORS[0])
+		_set_badge(p["badge"], a["lv"])
+		p["mbody"].visible = false
+		p["gbox"].visible = false
+		p["xbar"].visible = false
+		p["hire_c"].get_parent().visible = true
+		p["hire_c"].text = "고용 %dG" % hc
+		p["wage_c"].text = "일급 %dG" % S.merc_wage(a)
+		p["hire"].disabled = main.wallet < hc
+		return
+	p["hire_c"].get_parent().visible = false
 	p["xbar"].visible = false # _fill_merc shows it for a member
-	if not merc_dead:
-		var m: Dictionary = main.mercs.filter(func(x): return x["id"] == merc_sel)[0]
-		_fill_merc(m, m.get("revealed", true))
-		p["gbox"].visible = true
-		var st := _merc_state(m)
-		p["state"].text = st[0]
-		p["state"].add_theme_color_override("font_color", st[1])
-		p["lost"].visible = false
-		act.visible = false
-		p["revive"].visible = true
-		p["revive"].set_pressed_no_signal(m.get("auto_revive", false))
+	var m: Dictionary = main.mercs.filter(func(x): return x["id"] == merc_sel)[0]
+	_fill_merc(m, m.get("revealed", true))
+	p["gbox"].visible = true
+	p["wage_c"].text = "일급 %dG" % S.merc_wage(m)
+	p["fire"].disabled = m["state"] == "job"
+	var st := _merc_state(m)
+	p["state"].text = st[0]
+	p["state"].add_theme_color_override("font_color", st[1])
+
+
+# A gear slot tapped: its list opens on the right; tapped again, a worn piece comes off (back to the chest), an empty slot just closes.
+func _gear_slot_tap(part: String) -> void:
+	var m = main.merc_by_id(merc_sel)
+	if m == null or m["state"] == "job":
+		return
+	if merc_gear == part:
+		if S.worn(m, part) != "":
+			main.equip(merc_sel, part, "")
+		merc_gear = ""
 	else:
-		var f: Dictionary = main.fallen.filter(func(x): return _fallen_key(x) == sel)[0]
-		var known: bool = f.get("revealed", true)
-		if f.has("merc"):
-			_fill_merc(f["merc"], known)
-			p["gbox"].visible = false
-		else:
-			_pane_head(p, _portrait(f["sprite"]), f["name"], "", false, S.RARITY_COLORS[TIER_EDGE[clampi(int(f["rank"]), 0, TIER_EDGE.size() - 1)]])
-			p["mbody"].visible = false
-		p["name"].text = f["name"]
-		p["pic"].modulate = Color(0.55, 0.55, 0.6, 0.7) if known else Color(0, 0, 0, 0.85)
-		_set_badge(p["badge"], int(f["rank"]))
-		p["revive"].visible = false # not for the fallen
-		p["state"].text = "전사"
-		p["state"].add_theme_color_override("font_color", Color(0.75, 0.7, 0.7))
-		p["lost"].visible = true
-		p["lost_pic"].texture = _mon_tex(f["monster"])
-		p["lost_day"].text = "%d일차" % int(f["day"])
-		act.visible = f.has("merc") # the time to the free 부활 is on the card (2026-12-15 사용자: 줄 없앰)
-		if f.has("merc"):
-			var c: int = S.revive_cost(f)
-			off = main.wallet < c
-			p["act_cost"].text = "%d" % c
-			p["act_cost"].add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if off else GOLD_COL)
-			act.tooltip_text = "골드가 모자라요" if off else ""
-	act.modulate = Color(1, 1, 1, 0.45) if off else Color.WHITE
-	if act.disabled != off:
-		act.disabled = off
+		merc_gear = part
+	merc_seen = ""
+	refresh()
+
+
+# The chest's pieces for the open slot, best first; a weapon only for this member's own 직업.
+func _build_gear_cards(grid: GridContainer, m: Dictionary) -> void:
+	var role: int = S.role_of(str(m["sprite"]))
+	var keys: Array = main.gear_bag.keys().filter(func(k):
+		return S.PRODUCTS.get(S.gear_base(k), {}).get("gear", "") == merc_gear and (merc_gear != "weapon" or S.gear_role(k) < 0 or S.gear_role(k) == role))
+	keys.sort_custom(func(a, b): return S.gear_score(S.gear_stats(a)) > S.gear_score(S.gear_stats(b)))
+	for key in keys:
+		var k: String = key
+		_card_button(grid, func(cb):
+			var st: Dictionary = S.gear_stats(k)
+			_gear_card_icon(cb, k)
+			cb.draw_string(get_theme_default_font(), Vector2(40, 16), st["name"], HORIZONTAL_ALIGNMENT_LEFT, cb.size.x - 44, 12, Color.WHITE)
+			_draw_segs(cb, Vector2(40, 33), [["atk", "+%d" % int(st["atk"]), Color(1.0, 0.72, 0.45)] if merc_gear == "weapon" else ["hp", "+%d" % int(st["hp"]), Color(0.6, 0.95, 0.6)],
+				["box", "×%d" % int(main.gear_bag.get(k, 0)), Color.WHITE]], cb.size.x - 4), func():
+			if main.equip(merc_sel, merc_gear, k):
+				merc_gear = ""
+				merc_seen = ""
+				refresh())
 
 
 func _fill_merc(m: Dictionary, known: bool) -> void:
 	var p := merc_pane
-	_pane_head(p, _portrait(m["sprite"]), main.merc_label(m), "", not known, S.RARITY_COLORS[TIER_EDGE[clampi(int(m["rank"]), 0, TIER_EDGE.size() - 1)]])
-	_set_badge(p["badge"], m["rank"])
+	_pane_head(p, _portrait(m["sprite"]), main.merc_label(m), "", not known, S.RARITY_COLORS[0])
+	_set_badge(p["badge"], m["lv"])
 	if not p.has("role"): # the 직업 mark, right of the name
 		var rc := Control.new()
 		rc.custom_minimum_size = Vector2(12, 12)
@@ -5183,8 +5296,8 @@ func _fill_merc(m: Dictionary, known: bool) -> void:
 			v.add_theme_color_override("font_color", Color(0.5, 0.9, 0.5))
 		else:
 			v.remove_theme_color_override("font_color")
-	var top: bool = m["rank"] >= S.MERC_RANKS.size() - 1
-	var need: int = S.merc_exp_need(m["rank"])
+	var top: bool = m["lv"] >= S.MERC_LV_MAX
+	var need: int = S.merc_exp_need(m["lv"])
 	p["xbar"].visible = true
 	p["xbar"].set_meta("v", 1.0 if top else clampf(float(m["exp"]) / maxf(need, 1.0), 0.0, 1.0))
 	p["xbar"].set_meta("t", "MAX" if top else "%d/%d" % [m["exp"], need])
@@ -5195,24 +5308,22 @@ func _fill_merc(m: Dictionary, known: bool) -> void:
 	for part in S.GEAR_PARTS:
 		var cell: Dictionary = p["gear"][part]
 		var st: Dictionary = S.gear_stats(S.worn(m, part))
-		var gem := str(m.get("gems", {}).get(part, "")) if st["ok"] else ""
-		cell["gem"].texture = _gem_tex(gem) if S.gem_ok(gem) else null
+		cell["gem"].texture = null # 특징 보석 are off in this trial
 		var gt: Texture2D = _icon(str(st["icon"])) if st["ok"] else null
 		cell["pic"].texture = gt
-		cell["slot"].add_theme_stylebox_override("panel", _edge_box(S.RARITY_COLORS[clampi(int(st["tier"]) - 1, 0, 2)]) if st["ok"] else cell["empty"])
+		cell["slot"].modulate.a = 0.45 if m["state"] == "job" else 1.0 # out on a request: can't be changed
+		cell["slot"].add_theme_stylebox_override("panel", _edge_box(Color(1.0, 0.85, 0.3)) if merc_gear == part else _edge_box(_gear_edge(S.worn(m, part))) if st["ok"] else cell["empty"])
+		cell["stars"].set_meta("key", S.worn(m, part) if st["ok"] else "")
+		cell["stars"].queue_redraw()
 		if gt:
 			cell["pic"].custom_minimum_size = gt.get_size() * maxi(1, floori(30.0 / maxf(gt.get_width(), gt.get_height())))
-		var max_u: int = S.SET_USES
-		cell["uses"].text = "%d/%d" % [S.part_uses(m, part), max_u] if st["ok"] else ""
-		var plus: int = S.part_plus(m, part)
+		cell["uses"].text = ""
 		if st["ok"]:
-			var lines: Array = [_forge_stat_text(st, plus, part), "§%s 대비 1칸" % S.HAZARD_NAMES[st["guard"]]]
-			if S.gem_ok(gem):
-				lines.append("§%s: %s" % [S.gem_name(gem), _gem_fx(gem)])
+			var lines: Array = [_forge_stat_text(st, 0, part), "§%s 대비 1칸" % S.HAZARD_NAMES[st["guard"]]]
 			lines.append("%s3부위 세트 %d/3 · 체력 +%d · 공격 +%d" % ["§" if set_n >= 3 else "", set_n, S.GEAR_SET_HP, S.GEAR_SET_ATK])
-			cell["slot"].tooltip_text = "%s%s\n%s" % [st["name"], "  +%d" % plus if plus > 0 else "", "\n".join(lines)]
+			cell["slot"].tooltip_text = "%s\n%s\n한 번 더 누르면 벗기기" % [st["name"], "\n".join(lines)]
 		else:
-			cell["slot"].tooltip_text = "%s 칸 (비어 있음)\n3부위 세트 %d/3 · 체력 +%d · 공격 +%d" % [PART_NAMES[part], set_n, S.GEAR_SET_HP, S.GEAR_SET_ATK]
+			cell["slot"].tooltip_text = "%s 칸 (비어 있음)\n누르면 오른쪽에서 고르기\n3부위 세트 %d/3 · 체력 +%d · 공격 +%d" % [PART_NAMES[part], set_n, S.GEAR_SET_HP, S.GEAR_SET_ATK]
 	p["wins"].text = "의뢰 성공 %d" % m.get("wins", 0)
 	p["fails"].text = "의뢰 실패 %d" % m.get("fails", 0)
 	p["spent"].text = "쓴 돈 %dG" % m.get("spent", 0)
@@ -5729,14 +5840,10 @@ func _wrap_label() -> Label:
 	return l
 
 
-func _set_badge(l: Label, rank: int) -> void:
-	l.text = S.MERC_RANKS[rank]
-	var sb = l.get_theme_stylebox("normal")
-	if sb is StyleBoxTexture: # dark framed tile: the letter carries the rank colour
-		l.add_theme_color_override("font_color", RANK_COLORS[rank].lightened(0.15))
-	else:
-		sb.bg_color = RANK_COLORS[rank]
-		sb.border_color = RANK_COLORS[rank].darkened(0.6)
+func _set_badge(l: Label, lv: int) -> void:
+	l.text = "Lv.%d" % lv
+	if l.get_theme_stylebox("normal") is StyleBoxTexture: # dark framed tile: a light letter
+		l.add_theme_color_override("font_color", Color(0.95, 0.9, 0.7))
 
 
 # ---------- 길게 누르기 설명창 ----------
@@ -6077,7 +6184,7 @@ func _fx_snapshot() -> Dictionary:
 	var ranks := 0
 	for m in main.mercs:
 		rev += 1 if m.get("revealed", true) else 0
-		ranks += int(m["rank"])
+		ranks += int(m.get("lv", 1))
 	var blocks := {}
 	for id in main.slot_ids():
 		blocks[id] = main.displays[id]["blocks"].size() if main.displays.has(id) else 0
@@ -6156,7 +6263,7 @@ func _fx_milestones() -> void:
 		_fx_play("fanfare")
 	elif now["grade"] > fx_state["grade"]:
 		_fx_play("fanfare")
-	elif now["ranks"] > fx_state["ranks"] or now["rev"] > fx_state["rev"] or now["members"] > fx_state["members"]:
+	elif now["rev"] > fx_state["rev"] or now["members"] > fx_state["members"]:
 		_fx_play("sparkle")
 		_fx_sparkle(Vector2(S.W / 2.0, S.STRIP_TOP + 120.0), 22, Color(0.75, 0.65, 1.0))
 		if now["members"] > fx_state["members"]: # a new member at the guild desk

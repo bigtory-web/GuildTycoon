@@ -146,6 +146,87 @@ func _physics_process(_d: float) -> void:
 		mercs[0]["rest_t"] = MERC_REST
 		mercs[0]["revealed"] = true
 		panel.refresh()
+	if _s_f == _s_start - 5 and OS.get_environment("CS_HURT") != "" and mercs.size() > 1: # a few 보고서 (✓ and ✗); nobody is hurt any more
+		mercs[0]["revealed"] = true
+		var mons: Array = MONSTERS.keys()
+		for i in 5:
+			var good := i % 2 == 0
+			_report({"monster": mons[i % mons.size()], "supply": "potion", "supply_n": 2}, good, 3 if good else 0, {"wildherb": 2, "ore": 1} if good else {}, mercs.slice(0, 2), null, "head_meadow" if i == 0 else "")
+		gear_bag = {"head_meadow": 2, "wpn_meadow": 1, "wpn_meadow_a": 1, "body_meadow": 1}
+		if OS.get_environment("CS_HURT") == "2": # the weapon list open on the first member
+			panel.merc_sel = mercs[0]["id"]
+			panel.merc_gear = "weapon"
+		if OS.get_environment("CS_HURT") == "3": # the first member (resting) selected in 관리, the second out on a request
+			panel.merc_sel = mercs[int(OS.get_environment("CS_MSEL")) if OS.get_environment("CS_MSEL") != "" else 0]["id"]
+			mercs[1]["state"] = "job"
+			mercs[1]["revealed"] = true
+		if OS.get_environment("CS_HURT") == "4" and not job_offers.is_empty(): # the party list open on a request while the second member is out on another
+			mercs[1]["state"] = "job"
+			var po: Dictionary = job_offers[-1]
+			panel.selected_region = job_region(po)
+			panel.map_fold[job_region(po)] = true
+			panel.offer_sel = po["id"]
+			panel.map_offer_mode = true
+			panel.map_pick = "party"
+		if not job_offers.is_empty():
+			assign_party(job_offers[-1]["id"], mercs[2]["id"])
+			assign_party(job_offers[-1]["id"], mercs[3]["id"])
+		for o in job_offers:
+			o["won"] = 3
+			o["lost"] = 1
+		jobs_version += 1
+		panel.refresh()
+	if _s_f == _s_start - 5 and OS.get_environment("CS_GMAKE") != "": # pieces made from materials: 1 = 제작 after a make, 2 = 장비 보관함, 3 = 진열, 4 = worn (관리)
+		upgrades["workshop"]["level"] = 1
+		wallet = 900
+		for mk in materials:
+			materials[mk] = 20
+		var made_keys := []
+		if OS.get_environment("CS_GMAKE") in ["8", "9"]: # 8 = 장비 보관함 with stars (click [강화]), 9 = 관리 with applicants (click [고용] / [내보내기])
+			wallet = 5000
+			if OS.get_environment("CS_GMAKE") == "8":
+				gear_bag = {"wpn_meadow_m@100": 1, "head_meadow@232": 1, "body_meadow@421": 1, "wpn_meadow_a@0": 2}
+				panel.gear_view = "bag"
+				panel.gear_pick = "body_meadow@421" if OS.get_environment("CS_PICKF") != "" else "wpn_meadow_m@100"
+			else:
+				for e in MERC_ROSTER:
+					if applicants.size() < 3 and not (e[1] in mercs.map(func(m): return m["name"])) and sprites.has(e[0]) and not (e[1] in applicants.map(func(a): return a["name"])):
+						applicants.append({"name": e[1], "lv": 4 + applicants.size() * 3, "exp": 0, "wins": 0, "fails": 0, "kills": 0, "spent": 0})
+				panel.merc_sel = mercs[0]["id"]
+				panel.merc_seen = ""
+			panel.refresh()
+			return
+		if OS.get_environment("CS_GMAKE") in ["5", "6", "7"]: # a real click on [만들기] (5) / [진열] (6) / [내리기] (7)
+			panel.craft_cat = "gear"
+			panel.craft_sel = "wpn_meadow_m"
+			if OS.get_environment("CS_GMAKE") in ["6", "7"]:
+				var mk6 := craft_gear("wpn_meadow_m")
+				panel.gear_view = "bag"
+				if OS.get_environment("CS_GMAKE") == "7":
+					shelve_gear(mk6, true)
+					panel.gear_view = "shop"
+			panel.refresh()
+			return
+		for gb in ["head_meadow", "body_meadow", "wpn_meadow", "wpn_meadow", "head_meadow", "wpn_meadow_a", "head_meadow"]:
+			made_keys.append(craft_gear(gb))
+		var g: String = OS.get_environment("CS_GMAKE")
+		if g == "1":
+			panel.craft_cat = "gear"
+			panel.craft_sel = "head_meadow"
+			panel.craft_made = made_keys[0]
+		if g == "3":
+			for mk2 in gear_bag.keys().slice(0, 2):
+				shelve_gear(mk2, true)
+			panel.gear_view = "shop"
+		if g == "4" and mercs.size() > 1:
+			for mk3 in gear_bag.keys():
+				var pt: String = PRODUCTS[gear_base(mk3)]["gear"]
+				if pt != "weapon":
+					equip(mercs[0]["id"], pt, mk3)
+			panel.merc_sel = mercs[0]["id"]
+		panel.refresh()
+	if _s_f == _s_start + 9 and OS.get_environment("CS_GMAKE") in ["5", "6", "7", "8", "9"]:
+		print("GEARCLICK bag=", gear_bag, " shop=", gear_shop, " wallet=", wallet, " mercs=", mercs.size(), " apps=", applicants.map(func(a): return a["name"]), " pick=", panel.gear_pick, " app=", panel.merc_app)
 	if _s_f == _s_start - 5 and OS.get_environment("CS_POT") != "": # every potion in the warehouse
 		for pk in POTION_TIERS + STAMINA_TIERS + HAZARD.values():
 			backroom[pk] = 5
@@ -179,6 +260,14 @@ func _physics_process(_d: float) -> void:
 		inn_place(0, "deco_plant", Vector2i(1, 0))
 		if OS.get_environment("CS_INN") == "2":
 			panel.inn_sel = 0
+	if _s_f == _s_start - 4 and OS.get_environment("CS_NEWF") != "": # the 12-19 quarter-view pieces: the sofa (ㄴ) in hand, put down by real clicks
+		upgrades["inn"]["level"] = 1
+		inn_rooms[0]["blocks"] = []
+		furniture = {"bed_straw": 2, "deco_sofa": 1, "deco_weaponrack": 1, "deco_bigrug": 1, "deco_plant": 1}
+		inn_place(0, "bed_straw", Vector2i(0, 0))
+		inn_place(0, "deco_plant", Vector2i(3, 3))
+		panel.inn_key = OS.get_environment("CS_NEWF")
+		panel.refresh()
 	if _s_f == _s_start - 4 and OS.get_environment("CS_TOPVIEW") != "": # the inn: "empty", "full", "paint" (a painting in hand), "bed" picked
 		var mode := OS.get_environment("CS_TOPVIEW")
 		upgrades["inn"]["level"] = 1

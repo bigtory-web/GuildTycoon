@@ -94,8 +94,8 @@ func _rules() -> void:
 	wallet = 100000.0
 	# 강화 counts when comparing gear
 	var m: Dictionary = mercs[1]
-	m["rank"] = 4
-	_rank_stats(m)
+	m["lv"] = rank_to_lv(4)
+	_lv_stats(m)
 	m["gear_slots"] = {"body": "body_meadow"}
 	m["uses"] = {"body": 10}
 	m["plus"] = {"body": 9}
@@ -155,8 +155,8 @@ func _rules() -> void:
 		materials[k] = 200
 	var w: Dictionary = mercs[5]
 	var wr := role_of(w["sprite"])
-	w["rank"] = 4
-	_rank_stats(w)
+	w["lv"] = rank_to_lv(4)
+	_lv_stats(w)
 	var cs := {"id": 9100, "monster": "cave_spider", "count": 4, "reward": 50, "party": [w["id"]]}
 	job_offers.append(cs)
 	_merc_buy_gear(w)

@@ -50,7 +50,7 @@ func _physics_process(_d: float) -> void:
 		var reg := []
 		for k in unlocked_regions:
 			reg.append("%s:%s%d" % [k.left(3), GRADES[region_grade(k)], int(region_progress[k]["pct"])])
-		var ranks := mercs.map(func(m): return MERC_RANKS[m["rank"]])
+		var ranks := mercs.map(func(m): return "%d," % m["lv"])
 		print("D%02d sales=%d/%d in=%d out=%d clean=%d rep=%d(%s) wallet=%d lo=%d served=%d missed=%d stolen=%d | shop %d, %s | %s | mercs %s | buy %s" % [
 			r["day"], r["sales"], r["goal"], r.get("income", 0), r.get("spend", 0), 0, reputation, rank_name(), wallet, _h_wallet_lo, r["served"], r["missed"], r["stolen"], shop, ", ".join(ex),
 			" ".join(reg), "".join(ranks), " ".join(_h_bought)])
@@ -95,7 +95,7 @@ func _physics_process(_d: float) -> void:
 				lv_s.append("%s%d" % [k, lv(k)])
 		print("UPG ", " ".join(lv_s))
 		for m in mercs:
-			print("MERC %s rank=%s hp=%d atk=%d pw=%.0f wins=%d fails=%d spent=%d set=%s+%s uses=%s %s" % [m["name"], MERC_RANKS[m["rank"]], m["hp"], m["atk"],
+			print("MERC %s lv=%d hp=%d atk=%d pw=%.0f wins=%d fails=%d spent=%d set=%s+%s uses=%s %s" % [m["name"], m["lv"], m["hp"], m["atk"],
 				merc_power(m), m.get("wins", 0), m.get("fails", 0), m.get("spent", 0), [part_tier(m, "weapon"), part_tier(m, "head"), part_tier(m, "body")], m.get("plus", {}), m.get("uses", {}), m["trait"]])
 		var sold := []
 		for k in sold_all:
@@ -179,7 +179,7 @@ func _bot() -> void:
 		var cur := job_party(o)
 		if cur.size() < cap:
 			var cands := mercs.filter(func(m):
-				if m["rank"] < job_min_rank(o) or m["id"] in cur:
+				if m["id"] in cur:
 					return false
 				var mj = merc_job(m["id"])
 				return mj == null or (region_grade(job_region(o)) < GRADES.size() - 1 and region_grade(job_region(mj)) >= GRADES.size() - 1))

@@ -6,10 +6,10 @@
 <title>모험가 길드 밸런스 툴</title>
 <style>
   :root {
-    --bg: #0c0e14; --card: #141822; --sec: #1c2130; --sec2: #23293c; --border: #2a3146;
-    --fg: #edf0f7; --muted: #8b97b0; --pri: #5b86ff; --pri-fg: #fff;
-    --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
-    --c1: #60a5fa; --c2: #34d399; --c3: #fbbf24; --c4: #c084fc; --c5: #f87171; --c6: #38bdf8;
+    --bg: #0f0f11; --card: #161618; --sec: #1f1f23; --sec2: #28282d; --border: #2c2c31;
+    --fg: #f4f4f5; --muted: #9898a0; --pri: #e4e4e7; --pri-fg: #111113; --acc: #e5a93c;
+    --ok: #34d399; --warn: #f59e0b; --err: #f87171;
+    --c1: #e5a93c; --c2: #4ade80; --c3: #f97316; --c4: #a78bfa; --c5: #f87171; --c6: #2dd4bf;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.45 "Malgun Gothic", system-ui, -apple-system, sans-serif; }
@@ -24,15 +24,15 @@
   #styleTip {
     position: fixed; z-index: 9999; pointer-events: none; display: none;
     min-width: 240px; max-width: 300px; padding: 12px 14px;
-    background: #161b26; border: 1px solid #334155; border-radius: 10px;
-    box-shadow: 0 10px 28px rgba(0,0,0,0.55); color: var(--fg); font-size: 13px; line-height: 1.5;
+    background: #18181b; border: 1px solid #3f3f46; border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.65); color: var(--fg); font-size: 13px; line-height: 1.5;
   }
   #styleTip .st-head { font-size: 14px; font-weight: 800; padding-bottom: 7px; margin-bottom: 7px; border-bottom: 1px solid var(--border); }
-  #styleTip .st-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; color: #cbd5e1; font-size: 12.5px; }
-  #styleTip .st-list li::before { content: '• '; color: var(--pri); font-weight: 700; }
+  #styleTip .st-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; color: #d4d4d8; font-size: 12.5px; }
+  #styleTip .st-list li::before { content: '• '; color: var(--acc); font-weight: 700; }
 
   .brand { font-size: 15px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px; }
-  .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pri); }
+  .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); }
   .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
   .sec-title { font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; margin: 0; }
   .sec-title::before { content: ""; width: 3px; height: 13px; border-radius: 2px; background: var(--pri); }
@@ -40,7 +40,7 @@
   /* 4성향 전체 vs 선택 성향 1개 영역 명확히 구분 */
   .sub-panel { background: var(--bg); border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px; }
   .scope-panel {
-    background: var(--bg); border: 1px solid rgba(91,134,255,.45); border-top: 3px solid var(--pri);
+    background: var(--bg); border: 1px solid rgba(229,169,60,.38); border-top: 3px solid var(--acc);
     border-radius: 9px; padding: 12px 14px; margin-top: 12px;
   }
   .scope-head {
@@ -98,16 +98,18 @@
   .alert.ok .alert-badge { background: rgba(34,197,94,.22); color: var(--ok); }
 
   /* 테이블 */
-  .t-wrap { width: 100%; overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { padding: 7px 7px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
-  th { font-size: 11px; color: var(--muted); font-weight: 600; }
-  tbody tr:nth-child(even) td { background: rgba(255,255,255,.015); }
+  .t-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 7px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  thead th { position: sticky; top: 0; z-index: 2; background: var(--sec); border-bottom: 1px solid #3f3f46; font-size: 11px; color: var(--muted); font-weight: 600; }
+  tr.sum-row td { position: sticky; top: 30px; z-index: 1; background: #202024 !important; border-bottom: 1px solid #3f3f46; font-weight: 700; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:nth-child(even) td { background: rgba(255,255,255,.018); }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .sub-num { display: block; font-size: 10px; color: var(--muted); font-weight: 400; }
   tr.click { cursor: pointer; }
   tr.click:hover td { background: var(--sec2); }
-  tr.sel td { background: rgba(91,134,255,.16) !important; }
+  tr.sel td { background: rgba(255,255,255,.08) !important; }
 
   /* 탭 */
   .tabs { display: flex; gap: 5px; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -128,7 +130,7 @@
   .tl-tile:hover { border-color: var(--muted); }
   .tl-tile.empty { opacity: .6; }
   .tl-tile.stale { border-color: rgba(245,158,11,.7); background: rgba(245,158,11,.13); opacity: 1; }
-  .tl-tile.ev { border-color: rgba(91,134,255,.6); background: rgba(91,134,255,.14); }
+  .tl-tile.ev { border-color: rgba(229,169,60,.55); background: rgba(229,169,60,.12); }
   .tl-tile.spam { border-color: var(--err); background: rgba(239,68,68,.18); }
   .tl-tile.picked { outline: 2px solid var(--fg); outline-offset: 1px; opacity: 1; }
   .tl-d { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -148,7 +150,7 @@
   .dm-val { font-size: 12px; font-weight: 700; margin-top: 2px; }
 
   .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 5px; font-size: 12px; background: var(--sec); border: 1px solid var(--border); }
-  .chip.prog { border-color: rgba(91,134,255,.55); color: var(--c1); background: rgba(91,134,255,.10); }
+  .chip.prog { border-color: rgba(229,169,60,.5); color: var(--acc); background: rgba(229,169,60,.10); }
   .chip.buy { border-color: rgba(34,197,94,.45); color: var(--c2); background: rgba(34,197,94,.08); }
   .chip.trophy { border-color: rgba(245,158,11,.55); color: var(--c3); background: rgba(245,158,11,.10); }
   .chip.spam { border-color: var(--err); color: var(--err); background: rgba(239,68,68,.14); font-weight: 700; }
@@ -162,15 +164,23 @@
   .p-bar-fill.done { background: var(--ok); }
   .p-bar-fill.low { background: var(--warn); }
 
-  .batch-box { border: 1px solid rgba(91,134,255,.45); }
+  .batch-box { border: 1px solid rgba(229,169,60,.4); }
   .hist-scroll { display: flex; gap: 5px; flex-wrap: wrap; max-height: 70px; overflow-y: auto; }
-  .prog-bar { background: rgba(91,134,255,.12); border: 1px solid var(--pri); border-radius: 7px; padding: 8px 11px; margin-top: 8px; display: none; }
+  .prog-bar { background: rgba(229,169,60,.10); border: 1px solid var(--acc); border-radius: 7px; padding: 8px 11px; margin-top: 8px; display: none; }
   .empty-state { text-align: center; padding: 36px 16px; color: var(--muted); }
   .act-bar { display: flex; height: 18px; border-radius: 5px; overflow: hidden; border: 1px solid var(--border); }
   .ai-card { background: var(--sec); border: 1px solid var(--border); border-left: 3px solid var(--pri); border-radius: 8px; padding: 11px 13px; display: flex; flex-direction: column; gap: 5px; }
   .ai-card.ok { border-left-color: var(--ok); }
   .ai-card.warn { border-left-color: var(--warn); }
   .ai-card.err { border-left-color: var(--err); }
+  .ai-opts { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .ai-opt { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+  .ai-opt-head { font-weight: 700; color: var(--fg); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ai-opt-copy { padding: 2px 7px; font-size: 11px; border-radius: 5px; border: 1px solid var(--border); background: var(--sec); color: var(--muted); cursor: pointer; flex-shrink: 0; }
+  .ai-opt-copy:hover { background: var(--sec2); color: var(--fg); }
+  .ai-opt-copy.ok { border-color: var(--ok); color: var(--ok); }
+  .ai-opt-pred { color: var(--acc); }
+  .ai-opt-note { color: var(--muted); font-size: 11.5px; }
   .ai-action { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font-size: 12px; color: var(--fg); }
 </style>
 </head>
@@ -293,6 +303,8 @@
               <th class="num">사망</th>
               <th class="num">총매출</th>
               <th class="num">일평균</th>
+              <th class="num">지출률</th>
+              <th class="num">잔액(최저)</th>
             </tr>
           </thead>
           <tbody id="summaryBody"></tbody>
@@ -513,7 +525,7 @@ const STYLE_NAME = { spender: '적극 투자', saver: '절약형', jobs: '의뢰
 const REG_KO = { mea: '초원', for: '숲', min: '광산', sno: '설산', dra: '용', meadow: '초원', forest: '어둠의 숲', mine: '광산', snow: '설산', dragon: '용의 둥지' };
 const PROMO_FALLBACK = {
   fac_shop: '매대', fac_board: '게시판', fac_forge: '대장간', fac_pub: '호프 세트', fac_inn: '여관',
-  gold: '최고 일매출', meadow: '초원', forest: '숲', mine: '광산', snow: '설산', dragon: '용의 둥지'
+  gold: '최고 일매출', meadow: '초원 등급', forest: '숲 등급', mine: '광산 등급', snow: '설산 등급', dragon: '용의 둥지 등급'
 };
 
 const state = { days: 28, seed: 42, minSucc: 0.35 };
@@ -843,6 +855,12 @@ function renderSummaryTable() {
     const tot = getTotalSales(r);
     const avg = getAvgSales(r);
     const bAvg = br ? getAvgSales(br) : null;
+    const totIn = r.days.reduce((s, d) => s + (d.in || d.sales || 0), 0);
+    const totOut = r.days.reduce((s, d) => s + Math.abs(daySpend(d)), 0);
+    const spPct = totIn > 0 ? Math.round((totOut / totIn) * 100) : 0;
+    const minW = r.days.length ? Math.min(...r.days.map(d => d.lo != null ? d.lo : d.w)) : 0;
+    const lastW = m.lastWallet != null ? m.lastWallet : (r.days.length ? r.days[r.days.length - 1].w : 0);
+    const dRate = m.jobsDone > 0 ? Math.round((m.deathsTotal / m.jobsDone) * 100) : 0;
     return `<tr class="click ${idx === activeIdx ? 'sel' : ''}" onclick="selectStyle(${idx})">
       <td><span class="sw" style="background:${COLORS[idx]};margin-right:6px;vertical-align:middle;"></span><strong class="st-tip" data-style-tip="${esc(r.style)}">${esc(styleName(r.style))}</strong>${!r.end ? ' <span class="muted">(' + r.daysCount + '일)</span>' : ''}</td>
       <td>${esc(fmtRankUp(r.rankUp))}</td>
@@ -852,9 +870,11 @@ function renderSummaryTable() {
       <td class="num">${m.missRate}% <span class="muted">(${m.totalMissed || 0}명)</span></td>
       <td class="num" style="color:${m.staleMax >= 3 ? 'var(--warn)' : 'inherit'}">${m.staleMax}일</td>
       <td class="num">${m.jobsDone ?? '-'}건</td>
-      <td class="num" style="color:${m.deathsTotal >= 30 ? 'var(--err)' : 'inherit'}">${m.deathsTotal}회</td>
+      <td class="num" style="color:${dRate >= 25 ? 'var(--err)' : dRate >= 15 ? 'var(--warn)' : 'inherit'}">${m.deathsTotal}회 <span class="muted">(${dRate}%)</span></td>
       <td class="num">${tot.toLocaleString()}G</td>
       <td class="num">${avg.toLocaleString()}G${bAvg != null ? deltaHtml(avg, bAvg, '', false, 0) : ''}</td>
+      <td class="num" style="color:${spPct >= 98 ? 'var(--err)' : spPct < 55 ? 'var(--warn)' : 'inherit'}">${spPct}%</td>
+      <td class="num" style="color:${lastW === 0 ? 'var(--err)' : minW <= 10 ? 'var(--warn)' : 'inherit'}">${lastW.toLocaleString()}G <span class="muted">(${minW.toLocaleString()})</span></td>
     </tr>`;
   }).join('');
 
@@ -1120,7 +1140,22 @@ function renderAiAnalysis() {
   const list = (curData.analysis && curData.analysis.length) ? curData.analysis : buildClientAnalysis(curData.runs);
   const badgeTxt = { ok: '양호', warn: '조정 권장', err: '우선 점검' };
   const badgeCls = { ok: 'ok', warn: 'warn', err: 'err' };
-  document.getElementById('aiList').innerHTML = list.map(it => `
+  window._aiList = list;
+  document.getElementById('aiList').innerHTML = list.map((it, ii) => {
+    const optsHtml = (it.options && it.options.length) ? `
+      <div class="ai-opts">
+        ${it.options.map((o, oi) => `
+          <div class="ai-opt">
+            <div class="ai-opt-head">
+              <span>${esc(o.name)}</span>
+              <button class="ai-opt-copy" onclick="copyAiOption(${ii}, ${oi}, this)">복사</button>
+            </div>
+            <div class="ai-opt-pred">→ 예상: ${esc(o.predict)}</div>
+            <div class="ai-opt-note">주의: ${esc(o.tradeoff)}</div>
+          </div>
+        `).join('')}
+      </div>` : '';
+    return `
     <div class="ai-card ${it.level}">
       <div class="between">
         <strong>${esc(it.topic)}</strong>
@@ -1128,8 +1163,30 @@ function renderAiAnalysis() {
       </div>
       <div class="muted">${esc(it.finding)}</div>
       <div class="ai-action"><strong>수정 방향:</strong> ${esc(it.action)}</div>
-    </div>
-  `).join('');
+      ${optsHtml}
+    </div>`;
+  }).join('');
+}
+
+async function copyAiOption(ii, oi, btn) {
+  const it = (window._aiList || [])[ii];
+  const o = it && it.options && it.options[oi];
+  if (!o) return;
+  const txt = [
+    `[밸런스 수정 요청] ${it.topic} — ${o.name}`,
+    `- 현재 상태: ${it.finding}`,
+    `- 예상 효과: ${o.predict}`,
+    `- 주의점: ${o.tradeoff}`,
+    '이 방안을 적용하는 구체적인 수정 계획을 정리해 줘.'
+  ].join('\n');
+  try {
+    await navigator.clipboard.writeText(txt);
+    btn.textContent = '복사됨';
+    btn.classList.add('ok');
+    setTimeout(() => { btn.textContent = '복사'; btn.classList.remove('ok'); }, 1500);
+  } catch {
+    prompt('아래 텍스트를 복사하세요:', txt);
+  }
 }
 
 async function copyAiPrompt() {
@@ -1287,6 +1344,7 @@ function renderDetail() {
   drawStack(r);
   const leg = document.getElementById('flowLegend');
   const head = document.getElementById('moneyDailyHead');
+  const z = v => v ? v.toLocaleString() : '<span class="muted">-</span>';
   if (flowMode === 'in') {
     leg.innerHTML = [
       ['var(--c1)', '상점'], ['var(--c2)', '호프·요리'], ['var(--c3)', '대장간'],
@@ -1304,24 +1362,24 @@ function renderDetail() {
       sumM.forge += forge; sumM.pot += pot; sumM.inn += inn; sumM.spend += sp;
       return `<tr>
         <td class="mono">${d.d}일</td>
-        <td class="num"><strong>${d.sales.toLocaleString()}G</strong></td>
-        <td class="num">${d.shop.toLocaleString()}</td>
-        <td class="num">${pubCook.toLocaleString()}</td>
-        <td class="num">${forge.toLocaleString()}</td>
-        <td class="num">${pot.toLocaleString()}</td>
-        <td class="num">${inn.toLocaleString()}</td>
-        <td class="num" style="color:${sp < 0 ? 'var(--err)' : 'inherit'}">${sp.toLocaleString()}</td>
-        <td class="num">${d.w.toLocaleString()}G</td>
+        <td class="num"><strong>${d.sales ? d.sales.toLocaleString() + 'G' : '<span class="muted">-</span>'}</strong></td>
+        <td class="num">${z(d.shop)}</td>
+        <td class="num">${z(pubCook)}</td>
+        <td class="num">${z(forge)}</td>
+        <td class="num">${z(pot)}</td>
+        <td class="num">${z(inn)}</td>
+        <td class="num" style="color:${sp < 0 ? 'var(--err)' : 'inherit'}">${sp ? sp.toLocaleString() : '<span class="muted">-</span>'}</td>
+        <td class="num" style="color:${d.w === 0 ? 'var(--err)' : 'inherit'}">${d.w.toLocaleString()}G</td>
       </tr>`;
     }).join('');
-    const sumRow = `<tr style="background:rgba(91,134,255,.10);font-weight:700;">
+    const sumRow = `<tr class="sum-row">
       <td>합계</td>
       <td class="num">${sumM.sales.toLocaleString()}G</td>
-      <td class="num">${sumM.shop.toLocaleString()}</td>
-      <td class="num">${sumM.pubCook.toLocaleString()}</td>
-      <td class="num">${sumM.forge.toLocaleString()}</td>
-      <td class="num">${sumM.pot.toLocaleString()}</td>
-      <td class="num">${sumM.inn.toLocaleString()}</td>
+      <td class="num">${z(sumM.shop)}</td>
+      <td class="num">${z(sumM.pubCook)}</td>
+      <td class="num">${z(sumM.forge)}</td>
+      <td class="num">${z(sumM.pot)}</td>
+      <td class="num">${z(sumM.inn)}</td>
       <td class="num" style="color:var(--err)">${sumM.spend.toLocaleString()}</td>
       <td class="num">-</td>
     </tr>`;
@@ -1339,25 +1397,25 @@ function renderDetail() {
       sumE.enh += p.enh; sumE.recipe += p.recipe; sumE.revive += p.revive; sumE.wage += p.wage;
       return `<tr>
         <td class="mono">${d.d}일</td>
-        <td class="num" style="color:var(--err)"><strong>-${p.tot.toLocaleString()}G</strong></td>
-        <td class="num">${p.other.toLocaleString()}</td>
-        <td class="num">${p.equip.toLocaleString()}</td>
-        <td class="num">${p.enh.toLocaleString()}</td>
-        <td class="num">${p.recipe.toLocaleString()}</td>
-        <td class="num">${p.revive.toLocaleString()}</td>
-        <td class="num">${p.wage.toLocaleString()}</td>
-        <td class="num">${d.w.toLocaleString()}G</td>
+        <td class="num" style="color:${p.tot ? 'var(--err)' : 'inherit'}"><strong>${p.tot ? '-' + p.tot.toLocaleString() + 'G' : '<span class="muted">-</span>'}</strong></td>
+        <td class="num">${z(p.other)}</td>
+        <td class="num">${z(p.equip)}</td>
+        <td class="num">${z(p.enh)}</td>
+        <td class="num">${z(p.recipe)}</td>
+        <td class="num">${z(p.revive)}</td>
+        <td class="num">${z(p.wage)}</td>
+        <td class="num" style="color:${d.w === 0 ? 'var(--err)' : 'inherit'}">${d.w.toLocaleString()}G</td>
       </tr>`;
     }).join('');
-    const sumRow = `<tr style="background:rgba(248,113,113,.10);font-weight:700;">
+    const sumRow = `<tr class="sum-row">
       <td>합계</td>
       <td class="num" style="color:var(--err)">-${sumE.tot.toLocaleString()}G</td>
-      <td class="num">${sumE.other.toLocaleString()}</td>
-      <td class="num">${sumE.equip.toLocaleString()}</td>
-      <td class="num">${sumE.enh.toLocaleString()}</td>
-      <td class="num">${sumE.recipe.toLocaleString()}</td>
-      <td class="num">${sumE.revive.toLocaleString()}</td>
-      <td class="num">${sumE.wage.toLocaleString()}</td>
+      <td class="num">${z(sumE.other)}</td>
+      <td class="num">${z(sumE.equip)}</td>
+      <td class="num">${z(sumE.enh)}</td>
+      <td class="num">${z(sumE.recipe)}</td>
+      <td class="num">${z(sumE.revive)}</td>
+      <td class="num">${z(sumE.wage)}</td>
       <td class="num">-</td>
     </tr>`;
     document.getElementById('moneyDailyBody').innerHTML = sumRow + outRows;
