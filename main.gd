@@ -1389,10 +1389,6 @@ static func gear_score(st: Dictionary) -> int: # 별 count most
 	return int(st["hp"]) + int(st["atk"]) * 10 + int(st["mag"]) * 4
 
 
-func gear_can_make(_key: String) -> bool: # 장비 comes from 상자, no materials (12-20 사용자); still asked by panel.gd's 마네킹 board
-	return true
-
-
 static func discounted(price: int, discount: int) -> int:
 	return maxi(1, int(round(price * (100 - discount) / 100.0)))
 

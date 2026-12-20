@@ -87,6 +87,15 @@ func _physics_process(_d: float) -> void:
 			if OS.get_environment("CS_GOMIX") != "" and not mercs.is_empty(): # every other request: a party and 자동 출동 on
 				j["party"] = [mercs[0]["id"]]
 				j["go"] = jobs.find(j) % 2 == 0
+				if OS.get_environment("CS_GOMIX") == "rest" and jobs.find(j) % 2 == 1: # the other rows: home, their party resting
+					j.erase("state")
+					mercs[0]["state"] = "rest"
+					mercs[0]["rest_t"] = 30.0
+		if OS.get_environment("CS_GOMIX") == "rest" and not mercs.is_empty(): # unposted requests: home, the first member resting
+			mercs[0]["state"] = "rest"
+			mercs[0]["rest_t"] = 30.0
+			for o in job_offers:
+				o["party"] = [mercs[0]["id"]]
 		jobs_version += 1
 	if _s_f == _s_start - 4 and OS.get_environment("CS_HUNT") != "" and not job_offers.is_empty(): # the last hunt offer picked on the 의뢰 tab
 		var ho: Dictionary = job_offers[-1]
