@@ -3171,8 +3171,7 @@ func _return_to_offer(j: Dictionary, won = null) -> void:
 	var o := {"id": j["id"], "monster": j["monster"], "count": j["count"], "reward": j["reward"],
 		"party": job_party(j),
 		"supply_pref": j.get("supply_pref", ""), "guard_pref": j.get("guard_pref", true),
-		"stamina_pref": j.get("stamina_pref", ""), "runs": int(j.get("runs", 0)) + 1, "set": job_set(j), "go": j.get("go", false),
-		"won": int(j.get("won", 0)) + (1 if won == true else 0), "lost": int(j.get("lost", 0)) + (1 if won == false else 0)} # 성공 n · 실패 n on the card
+		"stamina_pref": j.get("stamina_pref", ""), "runs": int(j.get("runs", 0)) + 1, "set": job_set(j), "go": j.get("go", false)}
 	o["go_n"] = int(j.get("go_n", 0)) + 1
 	o["go_won"] = int(j.get("go_won", 0)) + (1 if won == true else 0)
 	if o["go_n"] >= GO_MAX:
@@ -7028,7 +7027,7 @@ func load_game() -> void:
 	for m in mercs: # weapons of older saves become the member's own 직업's
 		_fit_weapons(m)
 	var old_auto: Dictionary = data.get("auto_jobs", {}) # 길드 서기 days: those hunts start with [자동 게시] on
-	var extra_keys := ["urgent", "expire", "special", "supply", "supply_n", "supply_pref", "guard", "guard_pref", "stamina", "stamina_pref", "runs", "won", "lost", "t0", "new", "party", "crew", "set", "go", "go_n", "go_won", "win"]
+	var extra_keys := ["urgent", "expire", "special", "supply", "supply_n", "supply_pref", "guard", "guard_pref", "stamina", "stamina_pref", "runs", "t0", "new", "party", "crew", "set", "go", "go_n", "go_won", "win"]
 	var best_set := 0 # hunts saved before sets were picked per hunt: the strongest one
 	var set_score := func(bs): return bs.reduce(func(t, mq): return t + GEAR_PARTS.reduce(func(t2, p): return t2 + gear_score(gear_stats(mq[p])), 0), 0)
 	for i in forge_blueprints.size():

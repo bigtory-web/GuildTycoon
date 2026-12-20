@@ -1348,8 +1348,8 @@ func _build_party_picker() -> void:
 		return
 	var cur_ids: Array = main.job_party(req)
 	_pick_top("파티")
-	# this party's own members stay; anyone out on a request or already in another party is hidden (2026-12-18 사용자)
-	var ms: Array = main.mercs.filter(func(x): return x["id"] in cur_ids or (main.role_free(req, x) and x["state"] != "job" and main.merc_job(x["id"]) == null))
+	# this party's own members stay; anyone already in another party is hidden (one out on a trip may be put in: it counts from the next run) (2026-12-18 사용자)
+	var ms: Array = main.mercs.filter(func(x): return x["id"] in cur_ids or (main.role_free(req, x) and main.merc_job(x["id"]) == null))
 	ms.sort_custom(func(a, b):
 		var a_in: bool = a["id"] in cur_ids
 		var b_in: bool = b["id"] in cur_ids
@@ -1417,6 +1417,7 @@ func _offer_rows(list: Array, _k: String) -> void:
 			offer_sel = id
 			map_offer_mode = true
 			map_pick = ""
+			party_sel = Vector2i(-1, -1)
 			main.seen_job(id)
 			_close_battle())
 		var face := _frame_cell(oh, _mon_tex(o["monster"]), S.RARITY_COLORS[0], "", 22.0) # who is hunted (교역: what comes back)
@@ -1430,21 +1431,11 @@ func _offer_rows(list: Array, _k: String) -> void:
 		_trip(oh, id)
 		var st := HBoxContainer.new()
 		st.custom_minimum_size = Vector2(MAP_BAR_W + MAP_GRADE_W + 8, 0)
-		st.alignment = BoxContainer.ALIGNMENT_END
-		var pcnt: int = main.job_party(o).size()
-		var pcap: int = S.PARTY_MAX
-		if pcnt > 0:
-			st.add_child(_ignore(_pic(_ui("party"))))
-			var pl := Label.new()
-			pl.text = "%d/%d" % [pcnt, pcap]
-			pl.add_theme_font_size_override("font_size", 11)
-			pl.add_theme_color_override("font_color", Color(0.7, 1.0, 0.7) if pcnt >= pcap else Color(1.0, 0.85, 0.5))
-			st.add_child(_ignore(pl))
-			st.modulate.a = 1.0 if o.get("go", false) else 0.45 # faint: not sent out
-		oh.add_child(_ignore(st))
-		oh.get_parent().tooltip_text = "%s · 파티 %d/%d" % [S.job_title(o), pcnt, pcap]
+		oh.add_child(_ignore(st)) # empty: keeps the gauge in the same column as the region rows
+		oh.get_parent().tooltip_text = S.job_title(o)
 
 
+var party_sel := Vector2i(-1, -1) # the picked party slot: (request id, member id)
 var trips: Array = [] # bars of requests that may be out, on the list rows and on the card
 
 # How far a party that is out has come and the game hours left; invisible but keeping its room while it is home.
@@ -4519,11 +4510,6 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		var mst: Vector2i = S.monster_stats(o["monster"])
 		_chip(stats, "hp", "체력", 40).text = str(mst.x)
 		_chip(stats, "atk", "공격력", 30).text = str(mst.y)
-	var rec := HBoxContainer.new() # 성공 n · 실패 n of this request, icon and number only
-	rec.add_theme_constant_override("separation", 14)
-	named.add_child(rec)
-	_chip(rec, "ok", "성공 횟수", 36).text = str(int(o.get("won", 0)))
-	_chip(rec, "fail", "실패 횟수", 36).text = str(int(o.get("lost", 0)))
 	head.add_child(named)
 	box.add_child(head)
 	var items := VBoxContainer.new() # the goods, in the basic icon cells: one row per kind, its name first (2026-12-14 사용자)
@@ -4586,6 +4572,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var p_ids: Array = main.job_party(o)
 	var cap: int = S.PARTY_MAX
 	var zzs := []
+	var slots := [] # [member id, its slot button] of the filled slots
 	for i in cap: # filled slots first, then the empty ones: no fixed 직업 per slot (2026-12-18 사용자: 3명)
 		var scol := VBoxContainer.new()
 		scol.add_theme_constant_override("separation", 0)
@@ -4607,15 +4594,42 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 			slot_btn.add_child(zz)
 			zzs.append([mid, zz])
 			slot_btn.tooltip_text = _merc_tip(m) if m != null else ""
+			slot_btn.toggle_mode = true # a tap only picks (gold edge); the X right of the third slot takes the member out
+			slots.append([mid, slot_btn])
 			slot_btn.pressed.connect(func():
-				main.unassign_party(id, mid)
+				party_sel = Vector2i(id, mid)
 				map_pick = ""
 				refresh())
 		else:
 			_cell_style(slot_btn, Color(1.0, 0.85, 0.3) if map_pick == "party" else Color(0.55, 0.42, 0.28))
-			slot_btn.pressed.connect(func(): _open_pick("party"))
+			slot_btn.pressed.connect(func():
+				party_sel = Vector2i(-1, -1)
+				_open_pick("party"))
 		scol.add_child(slot_btn)
 		prow.add_child(scol)
+	var xb := Button.new() # right of the third slot: takes the picked member out
+	xb.focus_mode = Control.FOCUS_NONE
+	xb.tooltip_text = "빼기"
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.85, 0.22, 0.18) if st == "normal" else (Color(0.95, 0.32, 0.26) if st == "hover" else Color(0.65, 0.16, 0.13))
+		sb.border_color = Color(0.35, 0.08, 0.06)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(12)
+		xb.add_theme_stylebox_override(st, sb)
+	xb.draw.connect(func():
+		var c := xb.size / 2.0
+		for dv in [Vector2(5, 5), Vector2(5, -5)]:
+			xb.draw_line(c - dv, c + dv, Color.WHITE, 3.0, true))
+	xb.custom_minimum_size = Vector2(24, 24)
+	xb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	xb.visible = false
+	xb.pressed.connect(func():
+		main.unassign_party(id, party_sel.y)
+		party_sel = Vector2i(-1, -1)
+		map_pick = ""
+		refresh())
+	prow.add_child(xb)
 	box.add_child(prow)
 	var fill := Control.new() # info on top, the touch rows at the bottom
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4628,7 +4642,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var go := _auto_toggle(box, "자동 출동", func(v): # the party leaves and repeats by itself
 		main.set_go(id, v)
 		refresh())
-	side = {"id": id, "o": o, "pwr": pwr, "cnt": cnt, "detail": detail, "zzs": zzs, "go": go, "haul": haul, "give": give, "gets": gets}
+	side = {"id": id, "o": o, "pwr": pwr, "cnt": cnt, "detail": detail, "zzs": zzs, "slots": slots, "xb": xb, "go": go, "haul": haul, "give": give, "gets": gets}
 
 
 # A 36 px pick cell of the hunt card (party, potions): a dark square, gold edge while picked.
@@ -4706,6 +4720,12 @@ func _refresh_jobs() -> void:
 		var preview := o.duplicate()
 		preview.erase("state") # the next trip's party, not the crew out now
 		var ms: Array = main.dressed_party(preview)
+		var sel_on := false
+		for sp in side["slots"]:
+			var is_sel: bool = party_sel.x == id and party_sel.y == sp[0]
+			sp[1].set_pressed_no_signal(is_sel) # a tap on the picked slot does not un-pick it
+			sel_on = sel_on or is_sel
+		side["xb"].visible = sel_on
 		for zp in side["zzs"]:
 			var zm = main.merc_by_id(zp[0])
 			zp[1].visible = zm != null and zm["state"] == "rest"
