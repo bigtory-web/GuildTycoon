@@ -674,8 +674,8 @@ const TRAIT_LOSS := {"meadow": 0.06, "forest": 0.14, "mine": 0.18, "snow": 0.22,
 # A serious injury (critical) kills this often, by the potion sent along; 약제학 research makes potions save more.
 # bounty jobs: reward = power x count x REWARD_PER_POWER is the job's worth. A trip costs no gold
 # (2026-12-16 사용자: 현상금 없앰, 제작에 골드가 들어서).
-# 교역 (2026-12-12 사용자, 2026-12-21 다시): each region's trading partner. ONE member carries goods made from hunts there
-# and brings back what 여관 가구 is made of, which nothing else gives. Nobody falls; no region progress, no loot.
+# 교역 (2026-12-12 사용자, 2026-12-21 다시): each region's trading partner comes by for goods made from hunts there and
+# leaves what 여관 가구 is made of, which nothing else gives. No member goes ("파티원이 필요없겠다"), no 출동비, never fails.
 const TRADES := {
 	"tr_meadow_bed": {"name": "초원 마을", "region": "meadow", "give": {"jelly_candy": 3}, "get": {"linen": 3}},
 	"tr_forest_table": {"name": "숲 목공소", "region": "forest", "give": {"smoked_meat": 3}, "get": {"timber": 3}},
@@ -857,7 +857,6 @@ const MERC_NAMES := ["레온", "미라", "카일", "세라", "도윤", "에린",
 const BASE_MATS := ["wildherb", "meat", "ore", "ice", "sulfur"] # each region's base: every hunt there brings it
 const HAUL := [8, 6, 1] # how many a hunt brings of a 흔함 (BASE_MATS) · 보통 · 귀함 (원석) material, wherever it drops (12-20 사용자)
 const REST_TIME := 30.0 # 돌아오면 성공·실패 모두 쉼 (12-19 사용자 "복귀하면 바로 안보내고 휴식시간 있게", 12-21 절반으로)
-const TRADE_FEE := [5, 10, 18, 28, 40] # 출동비 per member of a trade, by region (12-19 사용자, 임시)
 const HUNT_FEE := [15, 25, 40, 60, 90] # of a hunt: 일반 as is, 중간 ×2, 보스 ×10/3 (halved 12-20 사용자 "의뢰비 전체적으로 낮추고", 임시)
 const SLIME_FEE := 0 # free, so a guild in the red can always send someone (12-20 사용자 "슬라임 토벌은 0원으로")
 const JOB_LEN := 3 # 의뢰 1~1.5분 (2026-12-21 사용자: 2~3분에서 절반): about 3× the old trip, so one job counts as 3 (reward, loot, region, exp, audit)
@@ -2992,9 +2991,13 @@ func find_request(id: int) -> Variant:
 const PARTY_MAX := 3 # one of each 직업 at most, on any request (2026-12-18 사용자: 3명)
 
 
-# How many may go on a request: one on a 교역 (2026-12-21 사용자 "교역 1사람 보내").
+# How many may go on a request: nobody on a 교역 (2026-12-21 사용자 "교역은 파티원이 필요없겠다").
 static func party_cap(j: Dictionary) -> int:
-	return 1 if is_trade(j) else PARTY_MAX
+	return 0 if is_trade(j) else PARTY_MAX
+
+
+func can_go(j: Dictionary) -> bool: # somebody to send, or a 교역, which needs nobody
+	return is_trade(j) or not job_party(j).is_empty()
 
 
 # Alive member IDs currently assigned to a request's party.
@@ -3069,7 +3072,7 @@ func set_go(job_id: int, on: bool) -> void:
 	if on and not j.get("go", false):
 		j["go_n"] = 0
 		j["go_won"] = 0
-	j["go"] = on and not job_party(j).is_empty()
+	j["go"] = on and can_go(j)
 	jobs_version += 1
 	save_game()
 
@@ -3137,13 +3140,11 @@ func edit_job(id: int, supply := "", guard := true, stamina := "") -> void:
 
 
 func dispatch_fee(o: Dictionary) -> int: # what sending its party costs, each time
-	return member_fee(o["monster"]) * job_party(o).size()
+	return 0 if is_trade(o) else member_fee(o["monster"]) * job_party(o).size()
 
 
 static func member_fee(key: String) -> int:
 	var i := maxi(FORGE_REGION_ORDER.find(mdef(key)["region"]), 0)
-	if TRADES.has(key):
-		return TRADE_FEE[i]
 	if key == "slime":
 		return SLIME_FEE
 	var md: Dictionary = MONSTERS[key]
@@ -3158,7 +3159,7 @@ func _rest(m: Dictionary) -> void:
 # Sends an assigned party out from job_offers -> jobs (repeating automatically while its party stays assigned).
 func _dispatch_party(o: Dictionary) -> void:
 	var p_ids := job_party(o)
-	if p_ids.is_empty():
+	if not can_go(o):
 		return
 	var n := job_count_now(o["monster"])
 	if n != int(o["count"]) and int(o["count"]) > 0:
@@ -3174,7 +3175,7 @@ func _dispatch_party(o: Dictionary) -> void:
 	var j: Dictionary = o.duplicate(true)
 	j.erase("new")
 	j.merge({"state": "taken", "crew": p_ids.duplicate(), "party": p_ids.duplicate(),
-		"merc": p_ids[0], "sprite": merc_by_id(p_ids[0])["sprite"],
+		"merc": -1 if p_ids.is_empty() else p_ids[0], "sprite": "" if p_ids.is_empty() else merc_by_id(p_ids[0])["sprite"],
 		"supply": "", "supply_n": 0, "stamina": "", "guard": false}, true)
 	var bx := BOARD.get_center().x
 	if fee > 0:
@@ -3198,7 +3199,7 @@ func _dispatch_party(o: Dictionary) -> void:
 		if m != null:
 			m["state"] = "job"
 			warps.append({"sprite": m["sprite"], "left": true, "t": 0.45})
-	portal_t = 1.0
+			portal_t = 1.0
 	jobs.append(j)
 	_bump("board")
 	jobs_version += 1
@@ -4037,7 +4038,7 @@ func _update_jobs(delta: float) -> void:
 	if Engine.get_process_frames() % 15 == 0 and not game_over:
 		for o in job_offers.duplicate():
 			var p_ids := job_party(o)
-			if o.get("go", false) and not p_ids.is_empty() and p_ids.all(func(mid): var mm = merc_by_id(mid); return mm != null and not mm["state"] in ["job", "rest"]):
+			if o.get("go", false) and can_go(o) and p_ids.all(func(mid): var mm = merc_by_id(mid); return mm != null and not mm["state"] in ["job", "rest"]):
 				_dispatch_party(o)
 	for i in range(fallen.size() - 1, -1, -1):
 		if fallen[i].has("merc"):
@@ -4059,6 +4060,8 @@ func _update_jobs(delta: float) -> void:
 
 # 승패 is rolled when the party leaves, with the same 성공률, so the 전투 화면 (battle.gd) can play out what will happen.
 func roll_win(j: Dictionary) -> bool:
+	if is_trade(j):
+		return true
 	if not j.has("win"): # also a job saved before 12-19
 		var ms: Array = j.get("crew", []).map(func(id): return merc_by_id(int(id))).filter(func(m): return m != null)
 		j["win"] = randf() >= party_death_risk(ms, j, j.get("supply", ""))
@@ -4075,7 +4078,7 @@ func _finish_party_job(j: Dictionary) -> void:
 			ms.append(mm)
 	var sup: String = j.get("supply", "")
 	var p_succ := party_success(ms, j)
-	if ms.is_empty():
+	if ms.is_empty() and not is_trade(j):
 		_return_to_offer(j)
 		return
 	# 성공률 하나 (2026-12-18 사용자: 사망·부상 없음, "이미 성공률로도 실패를 보는데"): a failed job just brings nothing back
@@ -4090,6 +4093,7 @@ func _finish_party_job(j: Dictionary) -> void:
 	var got_loot := {}
 	if is_trade(j):
 		_receive_trade(j, bx)
+		got_loot = trade_get(j)
 	else:
 		_add_progress(job_region(j))
 		today["jobs"] = int(today.get("jobs", 0)) + 1
@@ -7007,11 +7011,11 @@ func load_game() -> void:
 					nj["crew"] = [nj["merc"]] if nj["merc"] >= 0 else []
 				jobs.append(nj)
 	for j in jobs: # a crew member who is gone (힐러): the others carry on
-		j["crew"] = Array(j["crew"]).filter(func(mid): return merc_by_id(int(mid)) != null)
+		j["crew"] = [] if is_trade(j) else Array(j["crew"]).filter(func(mid): return merc_by_id(int(mid)) != null)
 		if not j["crew"].is_empty():
 			j["merc"] = int(j["crew"][0])
 			j["sprite"] = merc_by_id(j["merc"])["sprite"]
-	jobs = jobs.filter(func(j): return not j["crew"].is_empty())
+	jobs = jobs.filter(func(j): return is_trade(j) or not j["crew"].is_empty())
 	var away := {} # a member out on a hunt that no longer exists (a monster taken out) is back home
 	for j in jobs:
 		for mid in j.get("crew", []):
