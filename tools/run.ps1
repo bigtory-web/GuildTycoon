@@ -15,6 +15,11 @@ if ($fresh) { & $godot --headless --path $dst --import 2>$null | Out-Null }
 Remove-Item "$env:APPDATA\Godot\app_userdata\$Name\save*.json" -ErrorAction SilentlyContinue
 $args_ = @("--path", "`"$dst`"")
 if (-not $Window) { $args_ = @("--headless") + $args_ }
+else { # on the monitor the user is not working on (12-20): the one that is not the main one
+	Add-Type -AssemblyName System.Windows.Forms
+	$other = [System.Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1
+	if ($other) { $args_ += @("--position", "$($other.Bounds.X + 16),$($other.Bounds.Y + 16)") }
+}
 $p = Start-Process $godot -ArgumentList $args_ -RedirectStandardOutput "$Scratch\out.txt" -RedirectStandardError "$Scratch\err.txt" -PassThru -WindowStyle Hidden
 if (-not $p.WaitForExit($TimeoutSec * 1000)) { $p.Kill(); "TIMEOUT" }
 "=== out ($Scratch\out.txt) ==="
