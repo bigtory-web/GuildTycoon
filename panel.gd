@@ -488,8 +488,9 @@ func _craft_tab() -> Control:
 	body.move_child(inv["kept_row"], inv["needs_row"].get_index() + 1)
 	inv["kept"] = _chip(inv["kept_row"], "box", "창고에 보관 (%d개까지)" % S.KEEP)
 	inv["where"] = _pane_text(body)
-	_auto_foot(inv, "자동 제작", func(v): main.craft_settings[craft_sel]["auto"] = v, func(n): main.set_craft_prio(craft_sel, n))
-	inv["auto"].visible = false # nothing is made ahead: only 1..5 (재료가 모자라면 높은 것부터)
+	_auto_foot(inv, "자동 제작", func(v):
+		main.craft_settings[craft_sel]["auto"] = v
+		refresh(), func(n): main.set_craft_prio(craft_sel, n))
 	inv["gem_btn"] = _foot_button(inv["foot"], "")
 	inv["gem_btn"].pressed.connect(func():
 		if craft_sel.begins_with("gem:"):
@@ -626,7 +627,7 @@ func _draw_craft_card(b: Button, k: String) -> void:
 	_draw_name(b, nm, b.size.x - 44 - room2)
 	if main.kept(k):
 		_draw_segs(b, Vector2(40, 33), [["box", "%d/%d" % [int(main.backroom.get(k, 0)), S.KEEP], Color.WHITE]])
-	_draw_prio(b, int(main.craft_settings[k]["prio"]), true, false) # a bought good too: no materials to share, same look
+	_draw_prio(b, int(main.craft_settings[k]["prio"]), true, main.kept(k)) # the turning mark only while its [자동 제작] is on
 
 
 func _cost_seg(k: String) -> Array: # 제작: what one costs me (the sale price is on 진열)
@@ -816,7 +817,9 @@ func _refresh_craft() -> void:
 	var p := craft_pane
 	var furn: bool = not _by_hand(k).is_empty()
 	p["kept_row"].visible = false
-	p["auto"].visible = false
+	p["auto"].visible = S.made_on_sale(k) and main.unlocked(k) # only what is made for the 매대: its [자동 제작] keeps 10 in the warehouse
+	if p["auto"].visible:
+		p["auto"].set_pressed_no_signal(main.craft_settings[k]["auto"])
 	# set the foot buttons to their final state at once: hiding then showing one within a refresh cancels a press in progress (the click never lands)
 	p["gem_btn"].visible = k.begins_with("gem:")
 	p["prow"].visible = true
