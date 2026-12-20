@@ -1520,7 +1520,7 @@ func _refresh_trips() -> void:
 		if rest > 0.0:
 			t["bar"].value = 1.0 - rest / S.REST_TIME
 		if t.has("ai"):
-			t["ai"].modulate.a = 1.0 if j != null and j.get("go", false) and not main.job_party(j).is_empty() else 0.0
+			t["ai"].modulate.a = 1.0 if j != null and j.get("go", false) and main.can_go(j) else 0.0
 			t["tl"].text = "%d시간" % S.game_hours(float(j["t"]) if out else rest) if out or rest > 0.0 else ""
 		if out:
 			var t0: float = j["t0"] if j.has("t0") else S.job_time(j)
@@ -4568,9 +4568,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	stats.add_theme_constant_override("separation", 14)
 	named.add_child(stats)
 	var pwr: Label = null
-	if trade:
-		pwr = _chip(stats, "party", "파견 인원", 36)
-	else:
+	if not trade: # a trade sends nobody: no 인원 chip
 		var mst: Vector2i = S.monster_stats(o["monster"])
 		_chip(stats, "hp", "체력", 40).text = str(mst.x)
 		_chip(stats, "atk", "공격력", 30).text = str(mst.y)
@@ -4617,7 +4615,8 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 			give[k] = _need_chip(send, k, "보냄: %s" % _got_name(k))
 	_part_line(box)
 	box.add_child(items) # the cells: 전리품, or what a trade gets and sends
-	_part_line(box)
+	if not trade:
+		_part_line(box)
 	var prow := HBoxContainer.new()
 	prow.add_theme_constant_override("separation", 4)
 	var plbl := _dim("파티")
@@ -4697,6 +4696,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		map_pick = ""
 		refresh())
 	prow.add_child(xb)
+	prow.visible = not trade # a trade has no party row (its slots are 0, only the X is built)
 	box.add_child(prow)
 	var fill := Control.new() # info on top, the touch rows at the bottom
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4706,7 +4706,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	cnt.add_theme_font_size_override("font_size", 11)
 	cnt.add_theme_color_override("font_color", Color(0.85, 0.8, 0.6))
 	box.add_child(cnt)
-	var go := _auto_toggle(box, "자동 출동", func(v): # the party leaves and repeats by itself
+	var go := _auto_toggle(box, "자동 교역" if trade else "자동 출동", func(v): # the party leaves and repeats by itself
 		main.set_go(id, v)
 		refresh())
 	side = {"id": id, "o": o, "pwr": pwr, "cnt": cnt, "detail": detail, "zzs": zzs, "rbs": rbs, "slots": slots, "xb": xb, "go": go, "haul": haul, "give": give, "gets": gets}
@@ -4782,7 +4782,7 @@ func _refresh_jobs() -> void:
 		var live_o = main.find_request(id)
 		var o: Dictionary = live_o if live_o != null else side["o"]
 		var going_on: bool = o.get("go", false)
-		side["go"].disabled = main.job_party(o).is_empty()
+		side["go"].disabled = not main.can_go(o)
 		side["go"].set_pressed_no_signal(going_on and not side["go"].disabled)
 		var preview := o.duplicate()
 		preview.erase("state") # the next trip's party, not the crew out now
@@ -4803,7 +4803,7 @@ func _refresh_jobs() -> void:
 			var zm = main.merc_by_id(zp[0])
 			zp[1].visible = zm != null and zm["state"] == "rest"
 		var fee_v: int = main.dispatch_fee(o)
-		side["go"].set_meta("fee", fee_v if not main.job_party(o).is_empty() else 0) # shown in the button's own words
+		side["go"].set_meta("fee", fee_v if main.can_go(o) else 0) # shown in the button's own words
 		side["go"].queue_redraw()
 		var gn: int = int(o.get("go_n", 0))
 		side["cnt"].text = "(%d/%d) (%d회 성공)" % [gn, S.GO_MAX, int(o.get("go_won", 0))] if going_on or gn > 0 else ""
@@ -4811,7 +4811,6 @@ func _refresh_jobs() -> void:
 		if battle_id != -1 and battle_view.ended: # the run is over: back to the list; the next one does not open by itself
 			_close_battle()
 		if S.is_trade(o):
-			side["pwr"].text = "%d/%d" % [ms.size(), S.party_cap(o)]
 			for k in side["give"]:
 				_set_need(side["give"][k], main.have_unit(k), int(S.TRADES[o["monster"]]["give"][k]))
 			var got: Dictionary = S.trade_get(preview)
