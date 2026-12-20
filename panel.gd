@@ -476,14 +476,9 @@ func _craft_tab() -> Control:
 	body.move_child(inv["needs_row"], fxv.get_index()) # what it takes first, then what it does
 	inv["needs"] = {}
 	inv["needs_for"] = ""
-	inv["chain"] = VBoxContainer.new() # 1차 → 2차 → 3차 as pictures, one row a branch
-	inv["chain"].add_theme_constant_override("separation", 2)
-	body.add_child(inv["chain"])
-	body.move_child(inv["chain"], inv["needs_row"].get_index() + 1)
-	inv["chain_for"] = ""
 	inv["kept_row"] = HBoxContainer.new() # the warehouse's count of a kept good
 	body.add_child(inv["kept_row"])
-	body.move_child(inv["kept_row"], inv["chain"].get_index() + 1)
+	body.move_child(inv["kept_row"], inv["needs_row"].get_index() + 1)
 	inv["kept"] = _chip(inv["kept_row"], "box", "창고에 보관 (%d개까지)" % S.KEEP)
 	inv["where"] = _pane_text(body)
 	_auto_foot(inv, "자동 제작", func(v): main.craft_settings[craft_sel]["auto"] = v, func(n): main.set_craft_prio(craft_sel, n))
@@ -622,15 +617,8 @@ func _draw_craft_card(b: Button, k: String) -> void:
 		return
 	var room2 := _draw_price(b, _cost_seg(k), 24.0) # made as it is used: its cost (left of the priority box)
 	_draw_name(b, nm, b.size.x - 44 - room2)
-	var tier: int = S.craft_tier(k) # second line: 1·2·3 dots for the step, then the warehouse count of a kept good
-	if tier > 0:
-		for i in 3:
-			if i < tier:
-				b.draw_circle(Vector2(43 + i * 7, 28), 2.5, Color(1.0, 0.85, 0.3))
-			else:
-				b.draw_arc(Vector2(43 + i * 7, 28), 2.0, 0.0, TAU, 12, Color(1, 1, 1, 0.3), 1.0)
 	if main.kept(k):
-		_draw_segs(b, Vector2(68, 33), [["box", "%d/%d" % [int(main.backroom.get(k, 0)), S.KEEP], Color.WHITE]])
+		_draw_segs(b, Vector2(40, 33), [["box", "%d/%d" % [int(main.backroom.get(k, 0)), S.KEEP], Color.WHITE]])
 	_draw_prio(b, int(main.craft_settings[k]["prio"]), true, false) # a bought good too: no materials to share, same look
 
 
@@ -820,7 +808,6 @@ func _refresh_craft() -> void:
 	var k := craft_sel
 	var p := craft_pane
 	var furn: bool = not _by_hand(k).is_empty()
-	p["chain"].visible = false
 	p["kept_row"].visible = false
 	p["auto"].visible = false
 	# set the foot buttons to their final state at once: hiding then showing one within a refresh cancels a press in progress (the click never lands)
@@ -836,7 +823,7 @@ func _refresh_craft() -> void:
 	var premium: bool = S.UPGRADED.has(k)
 	_pane_head(p, _icon(k), S.PRODUCTS[k]["name"], "", not known, S.RARITY_COLORS[S.product_rarity(k)])
 	_craft_price(p, k, known)
-	_paint_chain(p, k)
+	_paint_kept(p, k)
 	if _bought(k): # bought as it sells: what it costs, nothing to make
 		p["fx"].get_parent().get_parent().visible = false
 		p["needs_row"].visible = false
@@ -850,89 +837,35 @@ func _refresh_craft() -> void:
 	if not fx.is_empty():
 		p["fx"].get_parent().get_child(0).texture = fx[0]
 		p["fx"].text = fx[1]
-	p["needs_row"].visible = known
+	p["needs_row"].visible = known or S.STEP.has(k)
 
 	p["where"].visible = not known
 	if not known:
-		p["where"].visible = not S.STEP.has(k) # a 2차 · 3차 shows its chain instead: the dim picture is what is missing
+		p["where"].visible = not S.STEP.has(k) # a 2차 · 3차: the good it is made from shows in the needs cells instead
 		p["where"].text = ("연구 > 레시피에서 %dG로 해금" % S.recipe_gold_cost(k)) if premium else ("%s이(가) 필요해요" % S.STORAGE_NAMES[S.PRODUCTS[k]["storage"]])
 	p["foot"].visible = known # 1..5: who gets the materials first; gear: [만들기]
 	if not known:
+		if S.STEP.has(k):
+			_paint_needs(p, k, true)
 		return
 	_paint_needs(p, k)
 	_prio_paint(p, int(main.craft_settings[k]["prio"]))
 
 
-# Every path from a good to the ones made from it (STEP), e.g. [[salve, jelly_polish, sulfur_match], ...].
-func _chain_paths(k: String, path: Array, out: Array) -> void:
-	var here := path + [k]
-	var kids: Array = S.STEP.keys().filter(func(h): return S.STEP[h] == k and not S.PRODUCTS[h].has("season"))
-	if kids.is_empty():
-		out.append(here)
-	for h in kids:
-		_chain_paths(h, here, out)
-
-
-# The pane's 1차 → 2차 → 3차 pictures (the picked good gold-edged; dim = not open yet; tap = pick it) and the warehouse count.
-func _paint_chain(p: Dictionary, k: String) -> void:
+# The warehouse count of a kept good (n/10) in the pane.
+func _paint_kept(p: Dictionary, k: String) -> void:
 	var kept: bool = main.kept(k)
 	p["kept_row"].visible = kept
 	if kept:
 		p["kept"].text = "%d/%d" % [int(main.backroom.get(k, 0)), S.KEEP]
-	var root := k
-	while S.STEP.has(root):
-		root = S.STEP[root]
-	var paths := []
-	_chain_paths(root, [], paths)
-	var show: bool = S.craft_tier(k) > 0 and paths[0].size() > 1
-	p["chain"].visible = show
-	if not show:
-		return
-	var sig := k
-	for path in paths:
-		for g in path:
-			sig += "|%s%d" % [g, int(_craft_known(g))]
-	if p["chain_for"] == sig:
-		return
-	p["chain_for"] = sig
-	for ch in p["chain"].get_children():
-		ch.queue_free()
-	for path in paths:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 1)
-		for i in path.size():
-			if i > 0:
-				var ar := Control.new()
-				ar.custom_minimum_size = Vector2(12, 30)
-				ar.draw.connect(func():
-					ar.draw_line(Vector2(1, 15), Vector2(8, 15), Color(0.8, 0.65, 0.4), 2.0)
-					ar.draw_colored_polygon(PackedVector2Array([Vector2(6, 11), Vector2(11, 15), Vector2(6, 19)]), Color(0.8, 0.65, 0.4)))
-				row.add_child(_ignore(ar))
-			var g: String = path[i]
-			var cb := Button.new()
-			cb.focus_mode = Control.FOCUS_NONE
-			cb.custom_minimum_size = Vector2(30, 30)
-			cb.icon = _icon(g)
-			cb.expand_icon = true
-			cb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			cb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			cb.tooltip_text = S.PRODUCTS[g]["name"]
-			var open := _craft_known(g)
-			cb.modulate = Color.WHITE if open else Color(1, 1, 1, 0.4)
-			for st in ["normal", "hover", "pressed", "disabled"]:
-				var sb := _flat(RARITY_FILL, Color(1.0, 0.85, 0.3) if g == k else Color(0.55, 0.42, 0.28), 2 if g == k else 1, 2)
-				sb.set_content_margin_all(2)
-				cb.add_theme_stylebox_override(st, sb)
-			cb.pressed.connect(func():
-				if _craft_known(g):
-					craft_sel = g
-					refresh())
-			row.add_child(cb)
-		p["chain"].add_child(row)
 
 
-func _paint_needs(p: Dictionary, k: String) -> void:
+func _paint_needs(p: Dictionary, k: String, base_only := false) -> void: # base_only: a locked 2차 · 3차 shows just the good under it
 	var needs := _craft_needs(k)
+	if base_only:
+		for m in needs.keys():
+			if not S.PRODUCTS.has(m):
+				needs.erase(m)
 	if p["needs_for"] != k:
 		p["needs_for"] = k
 		for ch in p["needs_row"].get_children():
@@ -4361,8 +4294,8 @@ func _draw_card(b: Button, key: String) -> void:
 	var ring := StyleBoxFlat.new()
 	ring.bg_color = RARITY_FILL
 	var none_left: bool = main.for_sale(key) <= 0
-	var filling: bool = none_left and main.kept(key) and main.have_unit(key) > 0 # kept back in the warehouse until 10: blue, not red
-	ring.border_color = (Color(0.4, 0.6, 1.0) if filling else Color(0.9, 0.25, 0.2)) if none_left else S.RARITY_COLORS[S.product_rarity(key)] # red: none left, nobody ordering
+	var scarce: bool = none_left and not (main.kept(key) and main.have_unit(key) > 0) # still filling the warehouse: the rarity edge, not red
+	ring.border_color = Color(0.9, 0.25, 0.2) if scarce else S.RARITY_COLORS[S.product_rarity(key)] # red: none left, nobody ordering
 	ring.set_border_width_all(2)
 	ring.set_corner_radius_all(3)
 	b.draw_style_box(ring, Rect2(3, 3, 34, b.size.y - 6))
