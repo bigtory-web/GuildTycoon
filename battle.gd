@@ -87,9 +87,10 @@ static func plan_fight(heroes: Array, mhp: int, n: int, T: float, win: bool, mat
 	var fight := maxf(clampf(hits * 1.2, d * 0.65, d * 0.85), d - 3.0) # a long walk in would be an empty screen
 	var shown := clampi(hits, 1, maxi(1, int(fight / MIN_HIT)))
 	var full: float = heroes.reduce(func(t, h): return t + h["hp"], 0.0)
-	var blows := maxi(1, shown - 1) # the monster answers between our hits, at least once
+	var loss := minf(full * 0.9, matk * hits * n) if win else full # a blow for each of our hits; a lucky win ends with 10% left
+	var blows := clampi(ceili(loss / maxf(matk, 1.0) / units), 1, maxi(1, shown - 1)) # each takes its 공격, so they are as many as that needs (12-20)
 	var p := {"T": T, "n": n, "win": win, "d": d, "fight": fight, "walk": d - fight, "hits": shown, "mhp": mhp, "full": full,
-		"atks": heroes.map(func(h): return h["atk"] * maxf(1.0, mhp / (shown * atk))), "blows": blows, "loss": minf(full * 0.9, matk * hits * n) if win else full} # a blow for each of our hits; a lucky win ends with 10% left
+		"atks": heroes.map(func(h): return h["atk"] * maxf(1.0, mhp / (shown * atk))), "blows": blows, "loss": loss}
 	p["all_blows"] = maxi(1, _blows_by(p, T))
 	return p
 
@@ -99,7 +100,7 @@ static func hit_at(p: Dictionary, k: int) -> float: # when our k-th hit on a mon
 
 
 static func blow_at(p: Dictionary, k: int) -> float: # and the monster's k-th
-	return p["walk"] + (0.25 if p["hits"] == 1 else (k + 1.0) / p["hits"]) * p["fight"]
+	return p["walk"] + (0.25 if p["hits"] == 1 else (k + 1.0) / (p["blows"] + 1.0)) * p["fight"]
 
 
 static func _blows_by(p: Dictionary, e: float) -> int: # blows the party has taken after e seconds
