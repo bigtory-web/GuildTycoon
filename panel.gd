@@ -1453,7 +1453,7 @@ func _offer_rows(list: Array, _k: String) -> void:
 			party_sel = Vector2i(-1, -1)
 			main.seen_job(id)
 			_close_battle())
-		var face := _frame_cell(oh, _mon_tex(o["monster"]), S.RARITY_COLORS[0], "", 22.0) # who is hunted (교역: what comes back)
+		var face := _frame_cell(oh, _mon_tex(o["monster"]), S.RARITY_COLORS[S.job_rarity(o["monster"])], "", 22.0) # who is hunted (교역: what comes back)
 		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_ignore(face)
 		var cl := Label.new()
@@ -4537,7 +4537,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var region: String = main.job_region(o)
 	var head := HBoxContainer.new() # the hunt's face in the basic icon cell, its name beside it, as the other info panes
 	head.add_theme_constant_override("separation", 6)
-	var face := _frame_cell(head, _mon_tex(o["monster"]), S.RARITY_COLORS[0])
+	var face := _frame_cell(head, _mon_tex(o["monster"]), S.RARITY_COLORS[S.job_rarity(o["monster"])])
 	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var trade: bool = S.is_trade(o)
 	var named := VBoxContainer.new()
@@ -4587,16 +4587,15 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		items.add_child(row)
 		return row
 	var rew: HBoxContainer = cells_of.call("보상") # a hunt's loot is a reward too: no buying (2026-12-14 사용자)
-	var brown := Color(0.55, 0.42, 0.28)
 	var give := {} # a trade: good sent -> "have/need"
 	var gets := {} # a trade: what comes back -> its number
 	if trade:
 		for k in S.TRADES[o["monster"]]["get"]:
-			gets[k] = _need_chip(rew, k, "받음: %s" % _got_name(k))
+			gets[k] = _cell_under(rew, _icon(k), S.RARITY_COLORS[S.mat_rarity(k)], "받음: %s" % _got_name(k))
 	var haul := {} # material -> the number under its cell
 	var loot_keys: Array = [] if trade else S.MONSTERS[o["monster"]].get("loot", S.REGIONS[region]["loot"]).keys()
 	for m in loot_keys: # the region basic material, then its own
-		haul[m] = _cell_under(rew, _icon(m), brown, "전리품: %s" % S.MATERIALS[m]["name"])
+		haul[m] = _cell_under(rew, _icon(m), S.RARITY_COLORS[S.mat_rarity(m)],"전리품: %s" % S.MATERIALS[m]["name"])
 	var sp: Dictionary = o.get("special", {})
 	for m in sp:
 		_cell_under(rew, _icon(m), Color(1.0, 0.6, 0.3), "특별 보상: %s ×%d" % [S.MATERIALS[m]["name"], sp[m]]).text = "×%d" % sp[m]
