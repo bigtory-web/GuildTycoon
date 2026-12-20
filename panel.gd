@@ -5203,6 +5203,7 @@ func _refresh_mercs() -> void:
 		var hc: int = S.hire_cost(a)
 		_pane_head(p, _portrait(str(main._roster_entry(merc_app)[0])), merc_app, "", false, S.RARITY_COLORS[0])
 		_set_badge(p["badge"], a["lv"])
+		_show_role(S.role_of(str(main._roster_entry(merc_app)[0])))
 		p["mbody"].visible = false
 		p["gbox"].visible = false
 		p["xbar"].visible = false
@@ -5257,10 +5258,9 @@ func _build_gear_cards(grid: GridContainer, m: Dictionary) -> void:
 				refresh())
 
 
-func _fill_merc(m: Dictionary, known: bool) -> void:
+# The 직업 mark right of the name, for a member and for an applicant alike (role -1 = hidden).
+func _show_role(role: int) -> void:
 	var p := merc_pane
-	_pane_head(p, _portrait(m["sprite"]), main.merc_label(m), "", not known, S.RARITY_COLORS[0])
-	_set_badge(p["badge"], m["lv"])
 	if not p.has("role"): # the 직업 mark, right of the name
 		var rc := Control.new()
 		rc.custom_minimum_size = Vector2(12, 12)
@@ -5270,11 +5270,17 @@ func _fill_merc(m: Dictionary, known: bool) -> void:
 		p["title"].add_child(rc)
 		p["title"].move_child(rc, p["name"].get_index() + 1)
 		p["role"] = rc
-	var role: int = S.role_of(str(m["sprite"])) if known else -1
 	p["role"].visible = role >= 0
 	p["role"].set_meta("role", role)
 	p["role"].tooltip_text = S.ROLES[role] if role >= 0 else ""
 	p["role"].queue_redraw()
+
+
+func _fill_merc(m: Dictionary, known: bool) -> void:
+	var p := merc_pane
+	_pane_head(p, _portrait(m["sprite"]), main.merc_label(m), "", not known, S.RARITY_COLORS[0])
+	_set_badge(p["badge"], m["lv"])
+	_show_role(S.role_of(str(m["sprite"])) if known else -1)
 	p["mbody"].visible = true
 	var eff: Vector2i = S.merc_eff(m) # with the gear on
 	var vals := {"hp": [eff.x, int(m["hp"])], "atk": [eff.y, int(m["atk"])]}
