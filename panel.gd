@@ -385,6 +385,9 @@ func _mat_region(m: String) -> String:
 	for k in S.MONSTERS: # seasonal materials: the region of the monster that drops them
 		if S.MONSTERS[k].get("loot", {}).has(m):
 			return S.MONSTERS[k]["region"]
+	for k in S.TRADES: # furniture materials come from a trade, not a hunt
+		if S.TRADES[k]["get"].has(m):
+			return S.TRADES[k]["region"]
 	return ""
 
 
@@ -399,6 +402,7 @@ func _refresh_mat_info(k: String) -> void:
 	p["uses"].visible = known
 	p["mwhere"].visible = not known or r != ""
 	var from: Array = S.MONSTERS.keys().filter(func(x): return S.MONSTERS[x].get("loot", {}).has(k)).map(func(x): return S.MONSTERS[x]["name"])
+	from.append_array(S.TRADES.keys().filter(func(x): return S.TRADES[x]["get"].has(k)).map(func(x): return S.TRADES[x]["name"]))
 	p["mwhere"].text = ("%s을(를) 열면 얻어요" % S.REGIONS[r]["name"]) if not known else "획득처 - %s" % ", ".join(from)
 	if known and p["uses_for"] != k:
 		p["uses_for"] = k
@@ -425,6 +429,9 @@ func _mat_uses(m: String) -> Array:
 	for k in S.DISHES:
 		if S.DISHES[k]["needs"].has(m):
 			out.append([k, S.DISHES[k]["name"]])
+	for k in S.FURNITURE:
+		if S.FURNITURE[k]["mats"].has(m):
+			out.append([k, S.FURNITURE[k]["name"]])
 	return out
 
 
@@ -1403,7 +1410,7 @@ func _build_party_picker() -> void:
 		var b := _card_button(grid, func(c):
 			_draw_person_card(c, _portrait(mm["sprite"]), mm["lv"], mm.get("revealed", true), main.merc_label(mm), segs, false, mark),
 			func():
-				if main.assign_party(offer_sel, mid) and main.job_party(main.find_request(offer_sel)).size() >= S.PARTY_MAX:
+				if main.assign_party(offer_sel, mid) and main.job_party(main.find_request(offer_sel)).size() >= S.party_cap(main.find_request(offer_sel)):
 					map_pick = ""
 				refresh())
 		b.set_pressed_no_signal(in_this)
@@ -4619,7 +4626,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	plbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	prow.add_child(plbl)
 	var p_ids: Array = main.job_party(o)
-	var cap: int = S.PARTY_MAX
+	var cap: int = S.party_cap(o)
 	var zzs := []
 	var rbs := [] # [member id, its rest gauge]
 	var slots := [] # [member id, its slot button] of the filled slots
@@ -4804,7 +4811,7 @@ func _refresh_jobs() -> void:
 		if battle_id != -1 and battle_view.ended: # the run is over: back to the list; the next one does not open by itself
 			_close_battle()
 		if S.is_trade(o):
-			side["pwr"].text = "%d/%d" % [ms.size(), S.PARTY_MAX]
+			side["pwr"].text = "%d/%d" % [ms.size(), S.party_cap(o)]
 			for k in side["give"]:
 				_set_need(side["give"][k], main.have_unit(k), int(S.TRADES[o["monster"]]["give"][k]))
 			var got: Dictionary = S.trade_get(preview)
