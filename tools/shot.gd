@@ -235,9 +235,7 @@ func _physics_process(_d: float) -> void:
 				panel.merc_page = "gear"
 				panel.gear_pick = "body_meadow@12" if OS.get_environment("CS_PICKF") != "" else "head_meadow@12"
 			else:
-				for e in MERC_ROSTER:
-					if applicants.size() < 3 and not (e[1] in mercs.map(func(m): return m["name"])) and sprites.has(e[0]) and not (e[1] in applicants.map(func(a): return a["name"])):
-						applicants.append({"name": e[1], "lv": 4 + applicants.size() * 3, "exp": 0, "wins": 0, "fails": 0, "kills": 0, "spent": 0})
+				_roll_applicants(true)
 				mercs[0]["hp"] = 1260 # four digits next to the 자동 mark
 				for e2 in MERC_ROSTER:
 					if mercs.size() < 3 and sprites.has(e2[0]) and not (e2[1] in mercs.map(func(m): return m["name"])) and not (e2[1] in applicants.map(func(ap): return ap["name"])):

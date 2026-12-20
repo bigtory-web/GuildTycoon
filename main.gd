@@ -69,6 +69,7 @@ const DAY_START_HOUR := 0.0  # a guild day (and its receipt) closes at 24:00 wit
 const MAX_RECEIPTS := 30
 # character sprites (art/<name>.png, 8 frames of 64x64 in a row)
 const TOWNSFOLK := ["wolf", "dancer", "boar", "fox", "drum", "squire", "batling", "valkyrie", "assassin", "demonlord"] # customers only (타이니 히어로즈 전사·암살자): never a member's picture
+# 12-20: only the names are drawn from here now (_roll_applicants); the rest is for members of older saves.
 # 용병 명단 (2026-12-12 사용자: 고용 없음; 2026-12-15: 지역 등급 C·B·A·S 업마다 보충; 2026-12-16: 그림은 타이니 히어로즈 영웅, 직업은 그림대로, 이름으로 구분).
 # [sprite, name, region, region grade it joins at (-1 = when the region opens), rank on joining, quirk]
 const MERC_ROSTER := [
@@ -105,6 +106,17 @@ const ROLE_ICONS := ["role_knight", "role_archer", "role_mage"] # art/ui/<이름
 const REGION_SPRITES := {"meadow": ["shield", "ranger", "candle"], "forest": ["bear", "windlord", "bat"],
 	"mine": ["mudgolem", "cannon", "thunderbird"], "snow": ["knight", "gate", "warlock"],
 	"dragon": ["kraken", "shaman", "necro"]} # = MERC_ROSTER by region, in ROLES order
+# 스킬 (12-20 사용자 41-2 고침: "직업마다 몇가지씩해서 랜덤", 회복 없음): every SKILL_EVERY-th blow of a member lands this on top, worth one
+# stat × its rate, so the stat says which 장비 suits them. An average member's adds half their 공격 again, whichever stat it is (임시).
+const SKILL_EVERY := 4
+const SKILL_RATE := {"hp": 0.2, "atk": 2.0, "mag": 2.0}
+const SKILLS := {
+	"k_hp": {"name": "방패치기", "role": 0, "stat": "hp"}, "k_atk": {"name": "강타", "role": 0, "stat": "atk"}, "k_mag": {"name": "마력 검", "role": 0, "stat": "mag"},
+	"a_hp": {"name": "버티고 쏘기", "role": 1, "stat": "hp"}, "a_atk": {"name": "연속 공격", "role": 1, "stat": "atk"}, "a_mag": {"name": "마법 화살", "role": 1, "stat": "mag"},
+	"m_hp": {"name": "생명 불꽃", "role": 2, "stat": "hp"}, "m_atk": {"name": "지팡이 치기", "role": 2, "stat": "atk"}, "m_mag": {"name": "큰 한 방", "role": 2, "stat": "mag"},
+}
+const ROLE_STATS := [[1.25, 0.95, 0.6], [1.0, 1.25, 0.7], [1.0, 0.9, 1.5]] # 체력 · 공격력 · 마력 of each 직업, × STAT_SPREAD by luck (임시)
+const STAT_SPREAD := [0.7, 1.3]
 const CHEATS := ["+10,000G", "연구 즉시 완료", "모든 연구·관리·지역 해금", "하루 마감 (06:00로)",
 	"시간 5배속 켜기/끄기", "재고 가득 채우기", "길드원 최고 티어"]
 const STAFF_SPRITES := ["ev_trader", "ev_cryshop", "ev_swampshop",
@@ -838,6 +850,7 @@ const MERC_GROWTH := 1.3      # hp and attack x this per old rank (power ×1.7):
 const MERC_LV_MAX := 30       # 레벨 Lv.1~30 instead of ranks F~S (2026-12-18 사용자: "오르는 폭이 너무 커. 레벨로 차근차근")
 const HP_MAX := 999           # 체력 3자리, 공격 2자리까지 (2026-12-12 사용자)
 const ATK_MAX := 99
+const MAG_MAX := 999
 const POWER_DIV := 167.0      # power = hp × atk / this: F 100×10 about 6, S about 140
 const RESULT_NAMES := {"success": "성공", "fail": "실패"} # 대성공·반반 없음 (2026-12-12 사용자); a fail may also be a death
 const MERC_REST := 120.0      # seconds a mercenary rests after failing a job
@@ -1360,19 +1373,22 @@ func gem_make(gem: String) -> bool:
 static func gear_stats(key: String) -> Dictionary: # key = a product or a made "product@q" (등급·별 scale stats and price)
 	var base := gear_base(key)
 	if not PRODUCTS.get(base, {}).has("gear"):
-		return {"ok": false, "key": "", "hp": 0, "atk": 0, "price": 0, "tier": 0, "guard": "", "mats": {}, "icon": "", "name": "", "grade": 0, "kind": 0, "stage": 1}
+		return {"ok": false, "key": "", "hp": 0, "atk": 0, "mag": 0, "price": 0, "tier": 0, "guard": "", "mats": {}, "icon": "", "name": "", "grade": 0, "kind": 0, "stage": 1}
 	var p: Dictionary = PRODUCTS[base]
 	var mult: float = GEAR_STAGE_MULT[gear_stage(key)]
 	var v: float = GEAR_STAT[p["region"]][p["gear"]] * mult
-	var hp := 0 if p["gear"] == "weapon" else int(round(v * (GEAR_BAL_HP if gear_kind(key) == 1 else 1.0)))
-	var atk := int(round(v)) if p["gear"] == "weapon" else maxi(1, int(round(v * GEAR_BAL_ATK))) if gear_kind(key) == 1 else 0
-	return {"ok": true, "key": key, "hp": hp, "atk": atk,
+	var kind := gear_kind(key)
+	var weapon: bool = p["gear"] == "weapon"
+	var hp := 0 if weapon else int(round(v * (GEAR_BAL_HP if kind > 0 else 1.0)))
+	var atk := int(round(v * (GEAR_MAG_WPN[0] if kind == 2 else 1.0))) if weapon else maxi(1, int(round(v * GEAR_BAL_ATK))) if kind == 1 else 0
+	var mag := 0 if kind != 2 else int(round(v * GEAR_MAG_WPN[1])) if weapon else maxi(1, int(round(v * GEAR_BAL_MAG)))
+	return {"ok": true, "key": key, "hp": hp, "atk": atk, "mag": mag,
 		"price": int(round(int(p["price"]) * mult)), "tier": int(p["gear_tier"]), "guard": p["region"], "mats": RECIPES[base], "icon": base, "name": p["name"],
-		"grade": gear_grade(key), "kind": gear_kind(key), "stage": gear_stage(key)}
+		"grade": gear_grade(key), "kind": kind, "stage": gear_stage(key)}
 
 
 static func gear_score(st: Dictionary) -> int: # 별 count most
-	return int(st["hp"]) + int(st["atk"]) * 10
+	return int(st["hp"]) + int(st["atk"]) * 10 + int(st["mag"]) * 4
 
 
 func gear_can_make(key: String) -> bool:
@@ -2013,6 +2029,11 @@ func _ready() -> void:
 		assert(range(ROLES.size()).all(func(ri): return gear_role(part_key("weapon", FORGE_REGION_ORDER.find(r) + 1, ri)) == ri), r)
 	assert(role_weapon("wpn_forest", 0) == "wpn_forest_k" and role_weapon("head_mine", 2) == "head_mine" and role_weapon("", 1) == "" and role_of("bear") == 0 and role_of("wolf") == -1)
 	assert(MEMBER_CAP.size() == REP_NEED.size())
+	for r in REGIONS: # 12-20: whoever turns up has a 스킬 of their own 직업, and it counts
+		for sp in REGION_SPRITES[r]:
+			var ap := _applicant("", sp, r)
+			assert(SKILLS[ap["skill"]]["role"] == role_of(sp) and skill_dmg(ap) > 0 and merc_wage(ap) > 0 and merc_power(ap) > ap["hp"] * ap["atk"] / POWER_DIV)
+	assert(gear_stats("wpn_mine@21")["mag"] > 0 and gear_stats("head_mine@21")["mag"] > 0 and gear_stats("head_mine@11")["mag"] == 0)
 	assert(craft_cost("herb_pouch") == 4 and gold_cost("salve") == 4 and craft_cost("hit_1") == 4 and craft_cost("hit_3") == 16 and craft_cost("bed_straw") == 3)
 	assert(craft_cost("head_meadow") == 3 and recipe_gold_cost("salve") == 200 and recipe_gold_cost("tent2") == 2500)
 	assert(PRODUCTS.keys().filter(func(k): return made_on_sale(k)).all(func(k): return gold_cost(k) <= discounted(PRODUCTS[k]["price"], DISCOUNTS[-1]))) # never sold under cost
@@ -3201,8 +3222,10 @@ static func merc_stats(lv: int) -> Vector2i: # (hp, atk) of this level: a member
 
 static func _lv_stats(m: Dictionary) -> void:
 	var v := merc_stats(int(m["lv"]))
-	m["hp"] = v.x
-	m["atk"] = v.y
+	var luck: Array = m.get("roll", [1.0, 1.0, 1.0]) # 직업 × what they were born with
+	m["hp"] = int(round(v.x * float(luck[0])))
+	m["atk"] = int(round(v.y * float(luck[1])))
+	m["mag"] = int(round(v.y * float(luck[2])))
 
 
 # Old rank F..S → the level with the same strength (F 1, E 6, … S 30).
@@ -3214,7 +3237,19 @@ static func rank_to_lv(rank: int) -> int:
 # Combat power of a mercenary: grows ~x1.7 per rank (F about 6, S about 140), worn gear included, at most ~590.
 static func merc_power(m: Dictionary) -> float:
 	var e := merc_eff(m)
-	return float(e.x) * e.y / POWER_DIV
+	return float(e.x) * (e.y + skill_dmg(m) / float(SKILL_EVERY)) / POWER_DIV
+
+
+static func merc_mag(m: Dictionary) -> int: # 마력 with the gear worn
+	return mini(int(m.get("mag", 0)) + int(gear_bonus(m)["mag"]), MAG_MAX)
+
+
+static func skill_dmg(m: Dictionary) -> int: # what one 스킬 adds to its blow (0 = none)
+	if not SKILLS.has(m.get("skill", "")):
+		return 0
+	var stat: String = SKILLS[m["skill"]]["stat"]
+	var e := merc_eff(m)
+	return int(round({"hp": e.x, "atk": e.y, "mag": merc_mag(m)}[stat] * SKILL_RATE[stat]))
 
 
 # Stats with the gear worn, as shown (in green when gear changes them): capped like the base stats.
@@ -3253,6 +3288,7 @@ static func has_gear(m: Dictionary) -> bool:
 static func gear_bonus(m: Dictionary) -> Dictionary:
 	var hp := 0
 	var atk := 0
+	var mag := 0
 	var surv := 0.0
 	var guards := {}
 	var power := {"spd": 0, "hit": 0, "crit": 0}
@@ -3264,6 +3300,7 @@ static func gear_bonus(m: Dictionary) -> Dictionary:
 		n += 1
 		hp += int(st["hp"]) + (FORGE_HP * part_plus(m, p) if p != "weapon" else 0)
 		atk += int(st["atk"]) + (FORGE_ATK * part_plus(m, p) if p == "weapon" else 0)
+		mag += int(st["mag"])
 		guards[st["guard"]] = int(guards.get(st["guard"], 0)) + 1
 		var gem := str(m.get("gems", {}).get(p, ""))
 		if not gem_ok(gem):
@@ -3280,12 +3317,13 @@ static func gear_bonus(m: Dictionary) -> Dictionary:
 	if n == GEAR_PARTS.size():
 		hp += GEAR_SET_HP
 		atk += GEAR_SET_ATK
-	return {"hp": hp, "atk": atk, "surv": surv, "guards": guards, "power": power}
+	return {"hp": hp, "atk": atk, "mag": mag, "surv": surv, "guards": guards, "power": power}
 
 
 static func clamp_stats(m: Dictionary) -> void:
 	m["hp"] = clampi(int(m["hp"]), 1, HP_MAX)
 	m["atk"] = clampi(int(m["atk"]), 1, ATK_MAX)
+	m["mag"] = clampi(int(m.get("mag", 0)), 0, MAG_MAX)
 
 
 # (hp, atk) shown for a hunt: one big monster (12-20 사용자 "여러명잡는게 아니라 1명만"); MONSTERS "count" stays only as the size of the
@@ -3415,7 +3453,7 @@ static func success_for(power: float, reg: String, drel := 1.0) -> float:
 
 static func region_ref_power(reg: String, geared: bool) -> float: # 3 members at the region's level, bare or in its 일반 장비
 	var st := merc_stats(int(REGION_LV.get(reg, 1)))
-	var m := {"hp": st.x, "atk": st.y, "gear_slots": {}}
+	var m := {"hp": st.x, "atk": st.y, "mag": st.y, "skill": "k_atk", "gear_slots": {}}
 	if geared:
 		var tier := FORGE_REGION_ORDER.find(reg) + 1
 		for p in GEAR_PARTS:
@@ -3479,25 +3517,70 @@ func merc_by_id(id: int):
 	return _find(mercs, id)
 
 
-func _recruit(e: Array) -> void: # one MERC_ROSTER entry joins, a stranger until trusted
-	var st := merc_stats(rank_to_lv(e[4]))
-	mercs.append({"id": next_merc_id, "name": e[1], "sprite": e[0], "lv": rank_to_lv(e[4]), "hp": st.x, "atk": st.y,
-		"exp": 0, "state": "idle", "rest_t": 0.0, "gear_slots": {}, "uses": {}, "plus": {},
-		"trait": e[5], "revealed": true, "joined": day_of(game_time), "wins": 0, "fails": 0, "kills": 0, "spent": 0})
+# 고용 (12-20 사용자: "42명이 덜컥나오는게 말이야"): HIRE_SEATS 지원자 at a time, their 직업·능력치·스킬 by luck, from any open region.
+# They wait until [새로 뽑기] is paid for; a hired one's place stays empty till then. 고용비 once, then 일급 each day. Numbers 임시.
+const WAGE_BASE := 15
+const WAGE_REGION := 12 # per region step (초원 0 … 용 4)
+const WAGE_RANK := 3    # per level step (5 levels = one region)
+const HIRE_WEEKS := 14  # 고용비 = 일급 × this (2주, 임시)
+const HIRE_SEATS := 3
+const REROLL_FEE := 50
+var applicants := []
+var applied := false # the first three have come (free, one of each 직업)
+
+
+static func _applicant(name: String, sprite: String, region: String) -> Dictionary:
+	var ri := maxi(FORGE_REGION_ORDER.find(region), 0)
+	var role := maxi(role_of(sprite), 0)
+	var luck := range(3).map(func(_i): return randf_range(STAT_SPREAD[0], STAT_SPREAD[1]))
+	var a := {"name": name, "sprite": sprite, "region": region, "lv": REGION_LV[region], "exp": 0,
+		"roll": range(3).map(func(i): return snappedf(ROLE_STATS[role][i] * luck[i], 0.001)),
+		"skill": SKILLS.keys().filter(func(k): return SKILLS[k]["role"] == role).pick_random(),
+		"wage": int(round((WAGE_BASE + (WAGE_REGION + WAGE_RANK) * ri) * (luck[0] + luck[1] + luck[2]) / 3.0))} # the better, the dearer
+	_lv_stats(a)
+	return a
+
+
+func _roll_applicants(each_role := false) -> void:
+	var taken := mercs.map(func(m): return m["name"])
+	var names := MERC_ROSTER.map(func(e): return e[1])
+	var free := names.filter(func(n): return not n in taken)
+	if free.size() < HIRE_SEATS: # shortcut: over 39 hired share names, fine until the guild can pay that many
+		free = names
+	free.shuffle()
+	applicants = []
+	for i in HIRE_SEATS:
+		var reg: String = unlocked_regions.pick_random()
+		applicants.append(_applicant(free[i], REGION_SPRITES[reg][i if each_role else randi() % ROLES.size()], reg))
+	applied = true
+	jobs_version += 1
+
+
+func reroll_applicants() -> bool: # [새로 뽑기]
+	if game_over or wallet < REROLL_FEE:
+		return false
+	wallet -= REROLL_FEE
+	_add_extra("고용", -REROLL_FEE)
+	_roll_applicants()
+	save_game()
+	return true
+
+
+func _join(a: Dictionary) -> void:
+	var m := a.duplicate(true)
+	m.merge({"id": next_merc_id, "state": "idle", "rest_t": 0.0, "gear_slots": {}, "uses": {}, "plus": {}, "trait": MERC_TRAITS.keys()[0],
+		"revealed": true, "joined": day_of(game_time), "wins": 0, "fails": 0, "kills": 0, "spent": 0})
+	mercs.append(m)
 	next_merc_id += 1
 
 
-# 고용 (12-19 사용자 17-2·14-1): roster heroes turn up as 지원자 when their region's record allows; 고용비 once, then 일급 each day.
-# 지원자 keep their level and record: {"name", "lv", "exp", "wins", "fails", "kills", "spent"}.
-# 일급 = 명단의 합류 랭크와 온 지역으로 고정, 레벨이 올라도 그대로 (12-19 사용자 22-1·22-2: "레벨은 빼고"). 숫자는 임시.
-const WAGE_BASE := 15
-const WAGE_REGION := 12 # per region step (초원 0 … 용 4)
-const WAGE_RANK := 3    # per 합류 랭크 (F 0 … S 6)
-const HIRE_WEEKS := 14  # 고용비 = 일급 × this (2주, 임시)
-var applicants := []
+func _recruit(e: Array) -> void: # a named one of MERC_ROSTER joins (test harnesses)
+	_join(_applicant(e[1], e[0], e[2]))
 
 
-static func merc_wage(who: Dictionary) -> int: # a merc or an applicant (anything with "name")
+static func merc_wage(who: Dictionary) -> int: # fixed at birth; members from before 12-20 by the old list
+	if who.has("wage"):
+		return int(who["wage"])
 	var e := _roster_entry(str(who.get("name", "")))
 	return WAGE_BASE if e.is_empty() else WAGE_BASE + WAGE_REGION * maxi(FORGE_REGION_ORDER.find(e[2]), 0) + WAGE_RANK * int(e[4])
 
@@ -3514,37 +3597,25 @@ static func _roster_entry(name: String) -> Array:
 
 
 func _check_roster() -> void:
-	var have := mercs.map(func(m): return m["name"]) + fallen.map(func(f): return f.get("name", "")) + applicants.map(func(a): return a["name"])
-	var added := 0
-	for e in MERC_ROSTER:
-		if e[1] in have or not sprites.has(e[0]) or not region_open(e[2]) or region_grade(e[2]) < e[3]:
-			continue
-		applicants.append({"name": e[1], "lv": rank_to_lv(e[4]), "exp": 0, "wins": 0, "fails": 0, "kills": 0, "spent": 0})
-		added += 1
-	if added > 0:
-		_pop("ui_member", "+%d" % added, Vector2(320, 448), 2.5)
-		jobs_version += 1
+	if not applied and not sprites.is_empty():
+		_roll_applicants(true)
 
 
 func hire_merc(name: String) -> bool:
 	var i := applicants.find_custom(func(a): return a["name"] == name)
-	if game_over or i < 0 or _roster_entry(name).is_empty() or wallet < hire_cost(applicants[i]):
+	if game_over or i < 0 or wallet < hire_cost(applicants[i]):
 		return false
 	var a: Dictionary = applicants[i]
 	wallet -= hire_cost(a)
 	_add_extra("고용", -hire_cost(a))
-	_recruit(_roster_entry(name))
-	var m: Dictionary = mercs[-1]
-	for k in ["lv", "exp", "wins", "fails", "kills", "spent"]:
-		m[k] = int(a.get(k, m[k]))
-	_lv_stats(m)
+	_join(a)
 	applicants.remove_at(i)
 	jobs_version += 1
 	save_game()
 	return true
 
 
-# Back to the 지원자 list (일급 stops); their gear goes to the chest and they leave any party. Not while out on a job.
+# Gone for good (일급 stops); their gear goes to the chest and they leave any party. Not while out on a job.
 func dismiss_merc(id: int) -> bool:
 	var m = merc_by_id(id)
 	if game_over or m == null or m["state"] == "job":
@@ -3565,8 +3636,6 @@ func _dismiss(m: Dictionary) -> void:
 		if m["id"] in p_ids:
 			p_ids.erase(m["id"])
 			j["party"] = p_ids
-	applicants.append({"name": m["name"], "lv": int(m["lv"]), "exp": int(m.get("exp", 0)), "wins": int(m.get("wins", 0)),
-		"fails": int(m.get("fails", 0)), "kills": int(m.get("kills", 0)), "spent": int(m.get("spent", 0))})
 	mercs.erase(m)
 
 
@@ -3624,6 +3693,9 @@ func _assign_roster() -> void:
 			used[fn] = true
 	for m in mercs:
 		var mn := str(m.get("name", ""))
+		if m.get("skill", "") != "": # came by luck (12-20): keeps their own picture and name
+			used[mn] = true
+			continue
 		if by_name.has(mn) and not used.has(mn):
 			used[mn] = true
 			m["sprite"] = by_name[mn][0]
@@ -4063,6 +4135,8 @@ func _finish_party_job(j: Dictionary) -> void:
 const GEAR_STAGE_MULT := [0.8, 1.0, 1.25] # 하·중·상 (임시)
 const GEAR_BAL_HP := 0.7   # 균형형: 체력 × this
 const GEAR_BAL_ATK := 0.08 # 균형형: 공격 = 그 부위 체력 × this
+const GEAR_BAL_MAG := 0.24 # 마력형 (12-20, 종류 2): 체력 × GEAR_BAL_HP, 마력 = 그 부위 체력 × this: the better pick only for a 마력 스킬
+const GEAR_MAG_WPN := [0.5, 1.5] # 마력형 무기: 공격 · 마력 = 무기 공격 × these
 var gear_bag := {}  # the guild's chest: {"key@q": count}, worn pieces are not in it
 var gear_shop := {} # 대장간 진열: {"key@q": count}, 2층 visitors buy these
 
@@ -4072,15 +4146,16 @@ static func gear_base(key: String) -> String:
 
 
 static func gear_q(key: String) -> int: # 중(1) for a plain product key (old saves)
-	return clampi(int(key.get_slice("@", 1)), 0, 12) if "@" in key else 1
+	return clampi(int(key.get_slice("@", 1)), 0, 22) if "@" in key else 1
 
 
 static func gear_grade(key: String) -> int: # 0 일반 … 4 전설 (테두리 색) = the piece's region
 	return clampi(FORGE_REGION_ORDER.find(str(PRODUCTS.get(gear_base(key), {}).get("region", ""))), 0, 4)
 
 
-static func gear_kind(key: String) -> int: # 0 체력형 · 1 균형형 (무기는 늘 0)
-	return clampi(gear_q(key) / 10, 0, 1) if PRODUCTS.get(gear_base(key), {}).get("gear", "") != "weapon" else 0
+static func gear_kind(key: String) -> int: # 0 체력형 (무기는 공격형) · 1 균형형 (무기에는 없음) · 2 마력형
+	var k := clampi(gear_q(key) / 10, 0, 2)
+	return 0 if k == 1 and PRODUCTS.get(gear_base(key), {}).get("gear", "") == "weapon" else k
 
 
 static func gear_stage(key: String) -> int: # 0 하 · 1 중 · 2 상
@@ -4138,7 +4213,7 @@ func open_box(key: String) -> String:
 		boxes.erase(key)
 	var part: String = GEAR_PARTS.pick_random()
 	var base := part_key(part, FORGE_REGION_ORDER.find(key.get_slice("@", 0)) + 1, randi() % ROLES.size())
-	var got := gear_key(base, 0 if part == "weapon" else randi() % 2, _roll(BOX_STAGE_P[int(key.get_slice("@", 1))]))
+	var got := gear_key(base, [0, 2].pick_random() if part == "weapon" else randi() % 3, _roll(BOX_STAGE_P[int(key.get_slice("@", 1))]))
 	gear_bag[got] = int(gear_bag.get(got, 0)) + 1
 	jobs_version += 1
 	save_game()
@@ -6609,7 +6684,7 @@ func save_game() -> void:
 			"research": research_lv, "researching": researching, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "region_day": region_day, "learned_recipes": learned_recipes, "recipe_frags": recipe_frags,
 			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "cut5_v": 1, "cut6_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 4, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
 			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
-			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread, "reports": reports, "reports_unread": reports_unread, "fall_v": 1, "gear_bag": gear_bag, "gear_shop": gear_shop, "drop_v": 1, "gear_v": 5, "applicants": applicants, "boxes": boxes}))
+			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread, "reports": reports, "reports_unread": reports_unread, "fall_v": 1, "gear_bag": gear_bag, "gear_shop": gear_shop, "drop_v": 1, "gear_v": 5, "applicants": applicants, "applied": applied, "boxes": boxes}))
 		f.close()
 		if not ok: # disk full: the good save stays
 			return
@@ -6872,7 +6947,10 @@ func load_game() -> void:
 				"joined": int(m.get("joined", 1)), "wins": int(m.get("wins", 0)), "fails": int(m.get("fails", 0)),
 				"kills": int(m.get("kills", 0)), "spent": int(m.get("spent", 0)), "auto_revive": bool(m.get("auto_revive", false)),
 				"gear_slots": gslots, "uses": mu, "plus": mp, "bag": _load_bag(m.get("bag")), "gems": _load_gems(m.get("gems")),
-				"revealed": true}) # no 낯선 용병 any more (2026-12-13 사용자: 처음부터 모습을 보여 줌)
+				"revealed": true, "skill": str(m.get("skill", ""))}) # no 낯선 용병 any more (2026-12-13 사용자: 처음부터 모습을 보여 줌)
+			if SKILLS.has(m.get("skill", "")):
+				for k in ["roll", "wage"]:
+					mercs[-1][k] = m[k]
 	gems.clear()
 	var sgems = data.get("gems", {})
 	if sgems is Dictionary:
@@ -6930,9 +7008,14 @@ func load_game() -> void:
 			if PRODUCTS[k].has("gear") and int(backroom.get(k, 0)) > 0:
 				wallet += int(backroom[k]) * int(PRODUCTS[k]["price"])
 				backroom[k] = 0
-	for m in mercs: # no growth but level (2026-12-12 사용자): stats are the level's own
-		_lv_stats(m)
 	_assign_roster()
+	for m in mercs: # from before 12-20: 체력·공격 as they were, 마력 and 스킬 by luck
+		if not SKILLS.has(m["skill"]):
+			var role := maxi(role_of(str(m["sprite"])), 0)
+			m["wage"] = merc_wage(m)
+			m["skill"] = SKILLS.keys().filter(func(k): return SKILLS[k]["role"] == role).pick_random()
+			m["roll"] = [1.0, 1.0, snappedf(ROLE_STATS[role][2] * randf_range(STAT_SPREAD[0], STAT_SPREAD[1]), 0.001)]
+		_lv_stats(m)
 	for m in mercs: # weapons of older saves become the member's own 직업's
 		_fit_weapons(m)
 	var old_auto: Dictionary = data.get("auto_jobs", {}) # 길드 서기 days: those hunts start with [자동 게시] on
@@ -7161,9 +7244,13 @@ func load_game() -> void:
 	var ap = data.get("applicants", [])
 	if ap is Array:
 		for a in ap:
-			if a is Dictionary and not _roster_entry(str(a.get("name", ""))).is_empty() and mercs.all(func(m): return m["name"] != str(a["name"])):
-				applicants.append({"name": str(a["name"]), "lv": clampi(int(a.get("lv", 1)), 1, MERC_LV_MAX), "exp": int(a.get("exp", 0)),
-					"wins": int(a.get("wins", 0)), "fails": int(a.get("fails", 0)), "kills": int(a.get("kills", 0)), "spent": int(a.get("spent", 0))})
+			if a is Dictionary and SKILLS.has(a.get("skill", "")) and sprites.has(a.get("sprite", "")):
+				var na: Dictionary = a.duplicate(true)
+				na["lv"] = clampi(int(a.get("lv", 1)), 1, MERC_LV_MAX)
+				na["exp"] = int(a.get("exp", 0))
+				_lv_stats(na)
+				applicants.append(na)
+	applied = bool(data.get("applied", false))
 	if not data.has("drop_v"): # 장비 드롭 (12-18): what members kept in their bags goes to the guild's chest; wear and 강화 are gone
 		for m in mercs:
 			for part in m.get("bag", {}):

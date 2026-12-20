@@ -65,11 +65,12 @@ func _plan(j: Dictionary) -> Dictionary:
 	var ms: Array = j.get("crew", []).map(func(id): return main.merc_by_id(int(id))).filter(func(m): return m != null)
 	var heroes := ms.map(func(m):
 		var st: Vector2i = S.merc_eff(m)
-		return {"name": m["name"], "tex": main.sprites[m["sprite"]], "hp": st.x, "atk": maxi(st.y, 1)})
+		return {"name": m["name"], "tex": main.sprites[m["sprite"]], "hp": st.x, "atk": maxi(st.y, 1),
+			"skill": S.SKILLS.get(m.get("skill", ""), {}).get("name", ""), "dmg": S.skill_dmg(m)})
 	var md: Dictionary = S.MONSTERS[j["monster"]]
 	var st: Vector2i = S.monster_stats(j["monster"])
 	var p := plan_fight(heroes, st.x, 1, float(j.get("t0", S.job_time(j))), main.roll_win(j),
-		st.y, hash(_run_key(j)))
+		st.y, hash(_run_key(j)), S.SKILL_EVERY)
 	var face := "res://art/monsters/face_%s.png" % j["monster"]
 	p.merge({"key": _run_key(j), "e": 0.0, "heroes": heroes, "name": md["name"],
 		"mon": load(face if ResourceLoader.exists(face) else "res://art/monsters/%s.png" % j["monster"])})
@@ -77,20 +78,28 @@ func _plan(j: Dictionary) -> Dictionary:
 
 
 # How one run goes: n monsters of mhp each, evenly over T seconds. A losing party falls somewhere along the row.
-static func plan_fight(heroes: Array, mhp: int, n: int, T: float, win: bool, matk: int, seed_: int) -> Dictionary:
+static func plan_fight(heroes: Array, mhp: int, n: int, T: float, win: bool, matk: int, seed_: int, every := 4) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var units := float(n) if win else n * rng.randf_range(0.35, 0.85)
 	var d := T / units # seconds per monster
-	var atk: float = heroes.reduce(func(t, h): return t + h["atk"], 0.0) / maxi(heroes.size(), 1)
-	var hits := maxi(1, ceili(mhp / maxf(atk, 1.0)))
+	var raw := {"hits": 1, "every": every, "atks": heroes.map(func(h): return float(h["atk"])), "dmgs": heroes.map(func(h): return float(h.get("dmg", 0)))}
+	var hits := 0
+	var left := mhp
+	while left > 0: # blow by blow: the 스킬 ones count more
+		left -= mon_damage(raw, 0, hits)
+		hits += 1
 	var fight := maxf(clampf(hits * 1.2, d * 0.65, d * 0.85), d - 3.0) # a long walk in would be an empty screen
 	var shown := clampi(hits, 1, maxi(1, int(fight / MIN_HIT)))
+	var up := 1.0 # fewer blows shown than needed: each shows bigger
+	if shown < hits:
+		up = maxf(1.0, mhp / range(shown).reduce(func(t, k): return t + mon_damage(raw, 0, k), 0.0))
 	var full: float = heroes.reduce(func(t, h): return t + h["hp"], 0.0)
 	var loss := minf(full * 0.9, matk * hits * n) if win else full # a blow for each of our hits; a lucky win ends with 10% left
 	var blows := clampi(ceili(loss / maxf(matk, 1.0) / units), 1, maxi(1, shown - 1)) # each takes its 공격, so they are as many as that needs (12-20)
 	var p := {"T": T, "n": n, "win": win, "d": d, "fight": fight, "walk": d - fight, "hits": shown, "mhp": mhp, "full": full,
-		"atks": heroes.map(func(h): return h["atk"] * maxf(1.0, mhp / (shown * atk))), "blows": blows, "loss": loss}
+		"atks": heroes.map(func(h): return h["atk"] * up), "every": every,
+		"dmgs": heroes.map(func(h): return h.get("dmg", 0) * up), "blows": blows, "loss": loss}
 	p["all_blows"] = maxi(1, _blows_by(p, T))
 	return p
 
@@ -116,8 +125,15 @@ static func party_hp(p: Dictionary, blows: int) -> int:
 	return int(round(p["full"] - p["loss"] * minf(1.0, blows / float(p["all_blows"]))))
 
 
+static func is_skill(p: Dictionary, i: int, k: int) -> bool: # the 2nd, 6th, 10th … blow of each member carries their 스킬
+	var t: int = i * int(p["hits"]) + k
+	var n: int = p["atks"].size()
+	return (t / n) % int(p["every"]) == 1 and p["dmgs"][t % n] > 0
+
+
 static func mon_damage(p: Dictionary, i: int, k: int) -> int: # our k-th hit on the i-th monster: the members take turns
-	return maxi(1, int(round(p["atks"][(i * int(p["hits"]) + k) % p["atks"].size()])))
+	var h: int = (i * int(p["hits"]) + k) % p["atks"].size()
+	return maxi(1, int(round(p["atks"][h] + (p["dmgs"][h] if is_skill(p, i, k) else 0.0))))
 
 
 static func mon_hp(p: Dictionary, i: int, landed: int) -> int:
@@ -215,7 +231,7 @@ func _draw() -> void:
 		for k in range(maxi(landed - 3, 0), landed):
 			var dt: float = u - hit_at(p, k)
 			if dt < HIT_SHOW:
-				_text(Vector2(mx - 26.0, 74.0 - dt * 24.0), str(mon_damage(p, i, k)), Color(1.0, 0.93, 0.5), 1.0 - dt / HIT_SHOW, 22)
+				_text(Vector2(mx - 26.0, 74.0 - dt * 24.0), str(mon_damage(p, i, k)), Color(0.55, 0.9, 1.0) if is_skill(p, i, k) else Color(1.0, 0.93, 0.5), 1.0 - dt / HIT_SHOW, 30 if is_skill(p, i, k) else 22)
 
 	# the log: newest at the bottom
 	var box := Rect2(10, 124, size.x - 20, size.y - 134)
@@ -229,7 +245,9 @@ func _draw() -> void:
 		match ev[0]:
 			"hit":
 				var h: int = (ev[1] * hits + ev[2]) % hs.size()
-				_row(y, [[hs[h]["name"], gold], ["→ " + p["name"], Color(0.85, 0.78, 0.68)], [str(mon_damage(p, ev[1], ev[2])), Color(1.0, 0.93, 0.5)]])
+				var sk := is_skill(p, ev[1], ev[2])
+				_row(y, [[hs[h]["name"], gold], ["★ " + hs[h]["skill"], Color(0.55, 0.9, 1.0)] if sk else ["→ " + p["name"], Color(0.85, 0.78, 0.68)],
+					[str(mon_damage(p, ev[1], ev[2])), Color(0.55, 0.9, 1.0) if sk else Color(1.0, 0.93, 0.5)]])
 			"blow":
 				var h: int = (ev[1] * blows + ev[2]) % hs.size()
 				var nth: int = ev[1] * blows + ev[2]
