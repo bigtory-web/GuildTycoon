@@ -1777,7 +1777,8 @@ func _upg_rows() -> Array:
 			if k.begins_with("r_"):
 				add.call(int(S.RESEARCH[k].get("rank", 0)), _lab_row(k, 1))
 		for k in S.FEST_PARTS:
-			add.call(S.fest_rank(k), _fest_upg_row(k))
+			if not S.fest_part_gone(k): # the four season goods left on 12-20: their ads go too
+				add.call(S.fest_rank(k), _fest_upg_row(k))
 	else:
 		for key in S.UPGRADE_FAC:
 			var steps: Array = S.UPGRADE_FAC[key][1]
