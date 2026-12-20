@@ -14,5 +14,9 @@ $ud = "$env:APPDATA\Godot\app_userdata\$Name"
 New-Item -ItemType Directory -Force $ud | Out-Null
 Copy-Item $real "$ud\save.json" -Force
 Copy-Item "$env:APPDATA\Godot\app_userdata\Desktop Convenience Store\fx.cfg" "$ud\fx.cfg" -Force -ErrorAction SilentlyContinue
-Start-Process $godot -ArgumentList @("--path", "`"$dst`"")
+$args_ = @("--path", "`"$dst`"")
+Add-Type -AssemblyName System.Windows.Forms
+$other = [System.Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1 # not the monitor the user works on (12-20)
+if ($other) { $args_ += @("--position", "$($other.Bounds.X + 16),$($other.Bounds.Y + 16)") }
+Start-Process $godot -ArgumentList $args_
 "started: $Name (save copied from the real one)"
