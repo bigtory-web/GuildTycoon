@@ -858,8 +858,8 @@ const MERC_NAMES := ["레온", "미라", "카일", "세라", "도윤", "에린",
 const LOOT_SPAN := [1.0, 1.25] # a hunt's loot rolls between these × its bundles
 const REST_TIME := 60.0 # 돌아오면 성공·실패 모두 쉼 (12-19 사용자 "복귀하면 바로 안보내고 휴식시간 있게", 임시)
 const TRADE_FEE := [5, 10, 18, 28, 40] # 출동비 per member of a trade, by region (12-19 사용자, 임시)
-const HUNT_FEE := [30, 50, 80, 120, 180] # of a hunt: 일반 as is, 중간 ×2, 보스 ×10/3; 슬라임 alone stays cheap, so there is always one to afford
-const SLIME_FEE := 10 # (12-20 사용자 40-1: "슬라임 토벌만 저렴하게", "다음부터는 의미가 있어야돼 그래도", 임시)
+const HUNT_FEE := [15, 25, 40, 60, 90] # of a hunt: 일반 as is, 중간 ×2, 보스 ×10/3 (halved 12-20 사용자 "의뢰비 전체적으로 낮추고", 임시)
+const SLIME_FEE := 0 # free, so a guild in the red can always send someone (12-20 사용자 "슬라임 토벌은 0원으로")
 const JOB_LEN := 3 # 의뢰 2~3분 (2026-12-12 사용자): about 3× the old trip, so one job counts as 3 (reward, loot, region, exp, audit)
 const REWARD_PER_POWER := 1.0 # the job's worth
 const REGION_FEE := {"meadow": 0.3} # a region's job worth (so its bounties) × this (2026-12-13 사용자: 초원 의뢰비 크게 낮춤)
@@ -3119,7 +3119,7 @@ func _dispatch_party(o: Dictionary) -> void:
 		o["reward"] = maxi(1, int(round(float(o["reward"]) * n / old_c)))
 		o["count"] = n
 	var fee := dispatch_fee(o)
-	if wallet < fee: # waits at home until there is money
+	if fee > 0 and wallet < fee: # waits at home until there is money
 		return
 	if is_trade(o) and not trade_ready(o, bills_today()): # its goods never eat today's 일급 and 주급
 		return
@@ -3130,9 +3130,10 @@ func _dispatch_party(o: Dictionary) -> void:
 		"merc": p_ids[0], "sprite": merc_by_id(p_ids[0])["sprite"],
 		"supply": "", "supply_n": 0, "stamina": "", "guard": false}, true)
 	var bx := BOARD.get_center().x
-	wallet -= fee
-	_add_extra("출동비", -fee)
-	_pop("ui_gold", "-%dG" % fee, Vector2(bx, 500), 1.8)
+	if fee > 0:
+		wallet -= fee
+		_add_extra("출동비", -fee)
+		_pop("ui_gold", "-%dG" % fee, Vector2(bx, 500), 1.8)
 	staff_act["staff_board"] = STAFF_ACT # the board keeper stamps it
 	if is_trade(j):
 		_send_trade_goods(j, bx)
