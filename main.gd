@@ -2985,13 +2985,11 @@ func merc_job(merc_id: int) -> Variant:
 func assign_party(job_id: int, merc_id: int) -> bool:
 	var j = find_request(job_id)
 	var m = merc_by_id(merc_id)
-	if game_over or j == null or m == null or m["state"] == "job": # out on a request: not movable (2026-12-18 사용자)
+	if game_over or j == null or m == null: # out on a request is fine: it counts from the next trip (12-20 사용자 "다음판부터 하게 하면 되잖아")
 		return false
 	var cur := job_party(j)
 	if merc_id in cur or cur.size() >= PARTY_MAX or not role_free(j, m):
 		return false
-	if cur.is_empty(): # a new party waits for [출동] (or its first member would leave alone)
-		j["go"] = false
 	var prev = merc_job(merc_id)
 	if prev != null:
 		var pp := job_party(prev)

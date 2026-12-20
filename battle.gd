@@ -10,6 +10,7 @@ signal closed
 const HIT_SHOW := 0.8    # seconds a number floats
 const SWING := 0.25      # seconds a face leans in before its blow, and back after
 const LINE := 18.0       # height of a log line
+const LOG_LINES := 4     # 12-20 사용자: "텍스트 로그는 4칸까지 정도만 해도 충분"
 const FACE := Rect2(19, 16, 26, 26) # a member's face in frame 0 (as on the 길드원 list)
 const MIN_HIT := 0.3     # no more than about three hits a second; a hopeless party's blows are bundled
 
@@ -170,6 +171,10 @@ func _draw() -> void:
 	if plan.is_empty():
 		return
 	var p := plan
+	var log_h := LOG_LINES * LINE + 8.0
+	var box := Rect2(10, size.y - 10.0 - log_h, size.x - 20, log_h)
+	var floor_y := box.position.y - 14.0 # the faces stand here
+	_backdrop(Rect2(0, 0, size.x, box.position.y - 8.0))
 	var e: float = p["T"] if ended else p["e"]
 	var i := mini(int(e / p["d"]), int(p["n"]) - 1)
 	var u: float = e - i * p["d"]
@@ -218,11 +223,13 @@ func _draw() -> void:
 	var mpx := px * 1.5
 	for h in hs.size(): # 기사 nearest the monster
 		var x: float = 10.0 + (hs.size() - 1 - h) * (px + 4.0) + lean[h] * 10.0
-		_face(Rect2(x, 114.0 - px, px, px), hs[h]["tex"], FACE, gold, hurt[h], fallen)
+		_face(Rect2(x, floor_y - px, px, px), hs[h]["tex"], FACE, gold, hurt[h], fallen)
 	var mx := size.x - 10.0 - mpx - mon_lean * 10.0
+	var vs := get_theme_default_font().get_string_size("VS", HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	_text(Vector2((10.0 + main.PARTY_MAX * (px + 4.0) + size.x - 10.0 - mpx - vs) / 2.0, floor_y - px / 2.0 + 8.0), "VS", Color(1.0, 0.85, 0.4), 1.0, 22)
 	var coming := clampf(u / minf(p["walk"], 0.4), 0.0, 1.0) if not ended else 1.0
 	if not (dead and (won or mon_hurt > 0.5)):
-		_face(Rect2(mx + (1.0 - coming) * 100.0, 114.0 - mpx, mpx, mpx), p["mon"], Rect2(Vector2.ZERO, p["mon"].get_size()), red, mon_hurt, dead)
+		_face(Rect2(mx + (1.0 - coming) * 100.0, floor_y - mpx, mpx, mpx), p["mon"], Rect2(Vector2.ZERO, p["mon"].get_size()), red, mon_hurt, dead)
 	if p["n"] > 1:
 		_text(Vector2(size.x / 2.0 + 8.0, 42), "%d/%d" % [int(p["n"]) if won else i + int(dead), p["n"]], Color(0.8, 0.72, 0.6), 1.0, 12)
 
@@ -231,10 +238,9 @@ func _draw() -> void:
 		for k in range(maxi(landed - 3, 0), landed):
 			var dt: float = u - hit_at(p, k)
 			if dt < HIT_SHOW:
-				_text(Vector2(mx - 26.0, 74.0 - dt * 24.0), str(mon_damage(p, i, k)), Color(0.55, 0.9, 1.0) if is_skill(p, i, k) else Color(1.0, 0.93, 0.5), 1.0 - dt / HIT_SHOW, 30 if is_skill(p, i, k) else 22)
+				_text(Vector2(mx - 26.0, floor_y - px - 2.0 - dt * 24.0), str(mon_damage(p, i, k)), Color(0.55, 0.9, 1.0) if is_skill(p, i, k) else Color(1.0, 0.93, 0.5), 1.0 - dt / HIT_SHOW, 30 if is_skill(p, i, k) else 22)
 
 	# the log: newest at the bottom
-	var box := Rect2(10, 124, size.x - 20, size.y - 134)
 	draw_rect(box, Color(0.07, 0.05, 0.04))
 	draw_rect(box, Color(0.4, 0.28, 0.16), false, 1.0)
 	var y := box.end.y - 7.0
@@ -255,6 +261,16 @@ func _draw() -> void:
 			"down":
 				_row(y, [[p["name"], Color(0.6, 0.52, 0.45)], ["✗", red]])
 		y -= LINE
+
+
+func _backdrop(r: Rect2) -> void: # the hunt's region, the same painting the street uses: its bottom part, uncut pixels
+	var j = main.find_request(job_id)
+	var tex: Texture2D = main.building.get("backdrop_" + main.job_region(j)) if j != null else null
+	if tex == null:
+		return
+	draw_rect(r, Color(0.33, 0.45, 0.55))
+	var ts := tex.get_size()
+	draw_texture_rect_region(tex, r, Rect2((ts.x - r.size.x) / 2.0, ts.y - r.size.y, r.size.x, r.size.y), Color(0.75, 0.75, 0.75)) # dimmed: the faces and bars stand out
 
 
 func _face(r: Rect2, tex: Texture2D, src: Rect2, edge: Color, hurt: float, out: bool) -> void:
