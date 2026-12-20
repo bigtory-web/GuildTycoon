@@ -1708,7 +1708,7 @@ func _spend_one(k: String) -> void:
 				return
 	if made_on_sale(k) and makeable(k) > 0:
 		_make_one(k)
-	elif bought(k) and wallet >= buy_cost(k): # bought from the supplier the moment it is used
+	elif bought(k): # bought from the supplier the moment it is used
 		wallet -= buy_cost(k)
 
 
@@ -1771,11 +1771,11 @@ static func sale_mats(k: String) -> Dictionary:
 	return UPGRADED[k]["mats"] if UPGRADED.has(k) else RECIPES[k]
 
 
-# How many of a 상품 its materials, the gold (and, for an upgraded one, its base goods) make now.
+# How many of a 상품 its materials (and, for an upgraded one, its base goods) make now.
 func makeable(k: String) -> int:
 	if UPGRADED.has(k) and not k in learned_recipes:
 		return 0
-	var n := maxi(int(wallet / gold_cost(k)), 0) # shortcut: base goods already in stock count as bought too, only matters when nearly broke
+	var n := 99 # no gold check (12-20 사용자: in the red the guild still trades its way out): a sale pays more than the making
 	var mats := sale_mats(k)
 	var left := _free_mats(k)
 	for m in mats:
@@ -3186,7 +3186,7 @@ static func hazard_item(j: Dictionary) -> String:
 
 # Units of a product the guild can hand over: warehouse plus shelves.
 func have_unit(key: String) -> int:
-	var more := makeable(key) if made_on_sale(key) else mini(int(wallet / buy_cost(key)), 99) if bought(key) else 0 # made or bought as it goes
+	var more := makeable(key) if made_on_sale(key) else 99 if bought(key) else 0 # made or bought as it goes, in the red too
 	return int(backroom.get(key, 0)) + int(stock.get(key, 0)) + more
 
 
@@ -4646,7 +4646,7 @@ func _have_all(needs: Dictionary) -> bool:
 	for x in needs:
 		if have_ingredient(x) < needs[x]:
 			return false
-	return _can_pay(needs)
+	return true # no gold check: the plate pays for itself
 
 
 func dish_ready(k: String) -> bool:
@@ -4707,7 +4707,7 @@ func menu_place(i: int, key: String) -> bool:
 	if from == i:
 		return true
 	if from < 0 and PRODUCTS.has(key):
-		if have_unit(key) <= 0:
+		if have_unit(key) <= 0 or int(backroom.get(key, 0)) <= 0 and wallet < gold_cost(key): # a 데코 is not sold: never on credit
 			return false
 		_spend_one(key)
 	if from >= 0:
