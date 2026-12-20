@@ -174,6 +174,13 @@ func _physics_process(_d: float) -> void:
 		backroom[POTION_TIERS[0]] = 8
 		backroom[POTION_TIERS[1]] = 8
 		backroom[STAMINA_TIERS[0]] = 3
+	if _s_f == _s_start - 6 and OS.get_environment("CS_OPENALL") != "": # every supplier tier and region open, the first goods half-kept
+		upgrades["supplier"]["level"] = 9
+		for r in REGIONS:
+			if not r in unlocked_regions:
+				unlocked_regions.append(r)
+		backroom["jelly_candy"] = 4
+		backroom["jelly_jerky"] = 10
 	if _s_f == _s_start - 5 and OS.get_environment("CS_CRAFT") != "": # this good picked in 제작, its kind's tab open
 		panel.craft_sel = OS.get_environment("CS_CRAFT")
 		panel.craft_cat = panel._craft_kind(panel.craft_sel)
