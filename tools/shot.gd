@@ -84,6 +84,9 @@ func _physics_process(_d: float) -> void:
 			j["state"] = OS.get_environment("CS_JOB")
 			j["t0"] = 100.0
 			j["t"] = 60.0
+			if OS.get_environment("CS_GOMIX") != "" and not mercs.is_empty(): # every other request: a party and 자동 출동 on
+				j["party"] = [mercs[0]["id"]]
+				j["go"] = jobs.find(j) % 2 == 0
 		jobs_version += 1
 	if _s_f == _s_start - 4 and OS.get_environment("CS_HUNT") != "" and not job_offers.is_empty(): # the last hunt offer picked on the 의뢰 tab
 		var ho: Dictionary = job_offers[-1]

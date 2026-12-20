@@ -1426,9 +1426,21 @@ func _offer_rows(list: Array, _k: String) -> void:
 		cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		oh.add_child(_ignore(cl))
 		_trip(oh, id)
+		var ai := _pic(_ui("auto")) # right of the gauge: shown while 자동 출동 is on
+		ai.custom_minimum_size = Vector2(14, 14)
+		ai.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ai.modulate.a = 0.0
+		oh.add_child(_ignore(ai))
+		trips.back()["ai"] = ai
 		var st := HBoxContainer.new()
-		st.custom_minimum_size = Vector2(MAP_BAR_W + MAP_GRADE_W + 8, 0)
-		oh.add_child(_ignore(st)) # empty: keeps the gauge in the same column as the region rows
+		var tl := Label.new() # right end: game hours until the party is back (blank at home)
+		tl.add_theme_font_size_override("font_size", 11)
+		tl.add_theme_color_override("font_color", Color(0.85, 0.8, 0.6))
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tl.custom_minimum_size.x = 44 # room for "99시간"
+		st.add_child(_ignore(tl))
+		trips.back()["tl"] = tl
+		oh.add_child(_ignore(st)) # keeps the gauge in the same column as the region rows
 		oh.get_parent().tooltip_text = S.job_title(o)
 
 
@@ -1460,6 +1472,9 @@ func _refresh_trips() -> void:
 		var j = main.find_request(t["id"])
 		var out: bool = j != null and j.get("state", "") == "taken"
 		t["box"].modulate.a = 1.0 if out else 0.0
+		if t.has("ai"):
+			t["ai"].modulate.a = 1.0 if j != null and j.get("go", false) and not main.job_party(j).is_empty() else 0.0
+			t["tl"].text = "%d시간" % S.game_hours(float(j["t"])) if out else ""
 		if out:
 			var t0: float = j["t0"] if j.has("t0") else S.job_time(j)
 			t["bar"].value = 1.0 - float(j["t"]) / maxf(t0, 0.001)
