@@ -35,7 +35,7 @@ func _physics_process(_d: float) -> void:
 		if quest >= 0:
 			_qcheck(("의뢰" in t) == (quest >= 2), "의뢰 tab from quest 2")
 			_qcheck(("연구" in t) == (quest >= 6), "연구 tab from quest 6")
-			_qcheck(has_f2() or quest < 6, "2층 by E급 (quest 6); 판매 명예로 더 일찍 올 수 있음 (고용을 기다리면 하루가 넘어감)")
+			_qcheck(has_f2() or quest < 6, "2층 by E급 (quest 6); 더 일찍 올 수 있음 (고용을 기다리면 하루가 넘어감)")
 			if QUEST_TAB[quest] != "":
 				_quest_go()
 				_qcheck(panel.tabs.get_tab_title(panel.tabs.current_tab) in [QUEST_TAB[quest], "진열"], "tapping the line opens its tab")
@@ -59,7 +59,7 @@ func _physics_process(_d: float) -> void:
 		7:
 			start_research("r_beer")
 		9:
-			honor = maxi(honor, research_cost("r_pudding")) # shortcut: the bot does not wait for 명예 from jobs
+			wallet = maxf(wallet, research_cost("r_pudding")) # shortcut: the bot does not wait for gold
 			start_research("r_pudding")
 		10:
 			materials["jelly"] = maxi(materials["jelly"], 4) # shortcut: or it waits days for jelly to come back

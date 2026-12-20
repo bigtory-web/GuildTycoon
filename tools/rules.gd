@@ -26,7 +26,6 @@ func _physics_process(_d: float) -> void:
 func _rules() -> void:
 	quest = -1
 	reputation = REP_NEED[4]
-	honor = 100000
 	wallet = 100000.0
 	_auto_open()
 	for k in MATERIALS:
@@ -115,10 +114,10 @@ func _rules() -> void:
 	_rc(v["id"] in job_party(sl), "자동 부활 returns to the party")
 	v["auto_revive"] = false
 	_merc_dies_member(v, sl)
-	for nm in ["태오", "지아", "민수"]: # 힐러 · 마법사 · 기사
+	for nm in ["지아", "민수"]: # 마법사 · 기사
 		assign_party(sl["id"], _rm(nm)["id"])
 	_rc(not assign_party(sl["id"], _rm("레온")["id"]), "one 기사 a party")
-	_rc(assign_party(sl["id"], _rm("하준")["id"]) and role_of(merc_by_id(job_party(sl)[0])["sprite"]) == 0, "four, in 직업 order")
+	_rc(assign_party(sl["id"], _rm("하준")["id"]) and role_of(merc_by_id(job_party(sl)[0])["sprite"]) == 0, "three, in 직업 order")
 	revive(fallen.size() - 1, true)
 	_rc(job_party(sl).size() == PARTY_MAX and not v["id"] in job_party(sl), "a filled place stays filled")
 	# a party waits for [출동], then repeats; a new party waits again (2026-12-16)

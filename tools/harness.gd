@@ -84,7 +84,7 @@ func _physics_process(_d: float) -> void:
 			pr.append("%s=%d" % [pk, int(round(ap[pk] * 100.0))])
 		print("PROMO ", " ".join(pr))
 		print("REC ", records, " TROPHY ", trophies)
-		print("RELIC ", relics, " honor=", honor, " research=", research_lv)
+		print("RELIC ", relics, " research=", research_lv)
 		_h_bought = []
 		_h_wallet_lo = 1e9
 	if game_over or day_of(game_time) > H_DAYS:
@@ -150,9 +150,9 @@ func _h_best_success(j: Dictionary) -> float:
 
 func _bot() -> void:
 	quest_saw["mat"] = true # bots do not open panel tabs; avoid stalling at quest 8
-	var reserve := next_payment() * (1.0 if days_until_due() <= 3 else 0.0) # the whole wage kept back in its last three days
+	var reserve := float(daily_wages()) # today's wages kept back
 	if _h_style == "saver":
-		reserve = next_payment() + 100.0
+		reserve = daily_wages() * 7 + 100.0
 	# --- jobs (party assignment) ---
 	var reqs := (job_offers + jobs).filter(func(q): return not is_trade(q) or trade_ready(q))
 	reqs.sort_custom(func(a, b):
@@ -201,10 +201,10 @@ func _bot() -> void:
 			_h_bought.append("REVIVE")
 	# --- regions ---
 	for k in REGIONS:
-		if not region_open(k) and region_ready(k) and honor >= REGIONS[k]["unlock"]:
+		if not region_open(k) and region_ready(k) and wallet >= REGIONS[k]["unlock"]:
 			unlock_region(k)
 			_h_bought.append("REGION:" + k)
-	var saving := 1e9 # honor is the currency of regions, upgrades and research: only small buys while a region waits
+	var saving := 1e9 # gold is the currency of regions, upgrades and research: only small buys while a region waits
 	for k in REGIONS:
 		if not region_open(k) and region_ready(k):
 			saving = minf(saving, REGIONS[k]["unlock"] * 0.15)
@@ -217,7 +217,7 @@ func _bot() -> void:
 		if not upgrades.has(uk) or uk in RANK_GIFTS:
 			continue
 		var u: Dictionary = upgrades[uk]
-		if u["level"] < mini(e[1], u["max"]) and upgrade_open(uk) and honor >= cost(u) and cost(u) <= saving \
+		if u["level"] < mini(e[1], u["max"]) and upgrade_open(uk) and wallet >= cost(u) and cost(u) <= saving \
 				and not (uk in UPGRADE_PARENT and lv(UPGRADE_PARENT[uk]) == 0):
 			var before := lv(uk)
 			buy(uk)
