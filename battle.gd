@@ -13,6 +13,8 @@ const LINE := 18.0       # height of a log line
 const LOG_LINES := 4     # 12-20 사용자: "텍스트 로그는 4칸까지 정도만 해도 충분"
 const FACE := Rect2(19, 16, 26, 26) # a member's face in frame 0 (as on the 길드원 list)
 const FIGHT := 0.2       # the last part of a trip that is the fight, the rest is the way there (12-20 사용자: 10시간이면 8시간은 가고 승부는 짧게)
+const ROAD := 14.0       # px the land slides by per second on the way (12-21 사용자: "화면이 멈춰보여")
+const STEP_TIME := 0.5   # seconds between the steps a walking face takes
 const MIN_HIT := 0.3     # no more than about three hits a second; a hopeless party's blows are bundled
 
 var main: Node
@@ -176,10 +178,11 @@ func _draw() -> void:
 	var log_h := LOG_LINES * LINE + 8.0
 	var box := Rect2(10, size.y - 10.0 - log_h, size.x - 20, log_h)
 	var floor_y := box.position.y - 14.0 # the faces stand here
-	_backdrop(Rect2(0, 0, size.x, box.position.y - 8.0))
 	var e: float = p["T"] if ended else p["e"]
 	var i := mini(int(e / p["d"]), int(p["n"]) - 1)
 	var u: float = e - i * p["d"]
+	var there: bool = ended or u >= p["walk"] - 0.4 # until then only the party is on the screen
+	_backdrop(Rect2(0, 0, size.x, box.position.y - 8.0), minf(u, p["walk"] - 0.4) * ROAD)
 	var hs: Array = p["heroes"]
 	var hits: int = p["hits"]
 	var blows: int = p["blows"]
@@ -197,7 +200,6 @@ func _draw() -> void:
 	var hp := party_hp(p, int(p["all_blows"]) if ended else _blows_by(p, e))
 	_bar(Rect2(10, 10, half, 16), hp / maxf(p["full"], 1.0), str(hp), Color(0.35, 0.78, 0.35), false)
 	var mh := 0 if dead else mon_hp(p, i, landed)
-	var there: bool = ended or u >= p["walk"] - 0.4 # until then only the party is on the screen
 	if there:
 		_bar(Rect2(size.x - 10 - half, 10, half, 16), mh / float(p["mhp"]), str(mh), Color(0.85, 0.3, 0.25), true)
 
@@ -227,7 +229,8 @@ func _draw() -> void:
 	var mpx := px * 1.5
 	for h in hs.size(): # 기사 nearest the monster
 		var x: float = 10.0 + (hs.size() - 1 - h) * (px + 4.0) + lean[h] * 10.0
-		_face(Rect2(x, floor_y - px, px, px), hs[h]["tex"], FACE, gold, hurt[h], fallen)
+		var step := 0.0 if there else roundf(5.0 * absf(sin(PI * (Time.get_ticks_msec() / 1000.0 / STEP_TIME + h * 0.4)))) # one after another, not all at once
+		_face(Rect2(x, floor_y - px - step, px, px), hs[h]["tex"], FACE, gold, hurt[h], fallen)
 	var mx := size.x - 10.0 - mpx - mon_lean * 10.0
 	var vs := get_theme_default_font().get_string_size("VS", HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	if there:
@@ -252,6 +255,8 @@ func _draw() -> void:
 	if ended:
 		_row(y, [[str(hp), Color(0.6, 0.95, 0.6)], ["✓" if won else "✗", Color(0.5, 0.95, 0.45) if won else Color(1.0, 0.4, 0.35)]])
 		y -= LINE
+	if not there:
+		draw_string(get_theme_default_font(), Vector2(18, y), "목적지를 향해 걷는 중" + ".".repeat(1 + int(Time.get_ticks_msec() / 500) % 3), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.85, 0.78, 0.68))
 	for ev in events(p, i, u, int((y - box.position.y) / LINE)):
 		match ev[0]:
 			"hit":
@@ -268,14 +273,21 @@ func _draw() -> void:
 		y -= LINE
 
 
-func _backdrop(r: Rect2) -> void: # the hunt's region, the same painting the street uses: its bottom part, uncut pixels
+func _backdrop(r: Rect2, gone: float) -> void: # the hunt's region, the same painting the street uses: its bottom part, uncut pixels
 	var j = main.find_request(job_id)
 	var tex: Texture2D = main.building.get("backdrop_" + main.job_region(j)) if j != null else null
 	if tex == null:
 		return
 	draw_rect(r, Color(0.33, 0.45, 0.55))
 	var ts := tex.get_size()
-	draw_texture_rect_region(tex, r, Rect2((ts.x - r.size.x) / 2.0, ts.y - r.size.y, r.size.x, r.size.y), Color(0.75, 0.75, 0.75)) # dimmed: the faces and bars stand out
+	var from := roundf((ts.x - r.size.x) / 2.0 + gone)
+	var n := int(from / ts.x)
+	while n * ts.x < from + r.size.x: # one painting after another, every second one mirrored so the edges meet
+		var at := Rect2(r.position.x + n * ts.x - from, r.position.y, ts.x, r.size.y)
+		draw_set_transform(Vector2(at.position.x + (ts.x if n % 2 else 0.0), at.position.y), 0.0, Vector2(-1.0 if n % 2 else 1.0, 1.0))
+		draw_texture_rect_region(tex, Rect2(0, 0, ts.x, r.size.y), Rect2(0, ts.y - r.size.y, ts.x, r.size.y), Color(0.75, 0.75, 0.75)) # dimmed: the faces and bars stand out
+		n += 1
+	draw_set_transform(Vector2.ZERO)
 
 
 func _face(r: Rect2, tex: Texture2D, src: Rect2, edge: Color, hurt: float, out: bool) -> void:
