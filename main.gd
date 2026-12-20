@@ -856,11 +856,11 @@ const MERC_NAMES := ["레온", "미라", "카일", "세라", "도윤", "에린",
 # emergency quests: a sudden horde in a region, pinned "!!" on the map
 const BASE_MATS := ["wildherb", "meat", "ore", "ice", "sulfur"] # each region's base: every hunt there brings it
 const HAUL := [8, 6, 1] # how many a hunt brings of a 흔함 (BASE_MATS) · 보통 · 귀함 (원석) material, wherever it drops (12-20 사용자)
-const REST_TIME := 60.0 # 돌아오면 성공·실패 모두 쉼 (12-19 사용자 "복귀하면 바로 안보내고 휴식시간 있게", 임시)
+const REST_TIME := 30.0 # 돌아오면 성공·실패 모두 쉼 (12-19 사용자 "복귀하면 바로 안보내고 휴식시간 있게", 12-21 절반으로)
 const TRADE_FEE := [5, 10, 18, 28, 40] # 출동비 per member of a trade, by region (12-19 사용자, 임시)
 const HUNT_FEE := [15, 25, 40, 60, 90] # of a hunt: 일반 as is, 중간 ×2, 보스 ×10/3 (halved 12-20 사용자 "의뢰비 전체적으로 낮추고", 임시)
 const SLIME_FEE := 0 # free, so a guild in the red can always send someone (12-20 사용자 "슬라임 토벌은 0원으로")
-const JOB_LEN := 3 # 의뢰 2~3분 (2026-12-12 사용자): about 3× the old trip, so one job counts as 3 (reward, loot, region, exp, audit)
+const JOB_LEN := 3 # 의뢰 1~1.5분 (2026-12-21 사용자: 2~3분에서 절반): about 3× the old trip, so one job counts as 3 (reward, loot, region, exp, audit)
 const REWARD_PER_POWER := 1.0 # the job's worth
 const REGION_FEE := {"meadow": 0.3} # a region's job worth (so its bounties) × this (2026-12-13 사용자: 초원 의뢰비 크게 낮춤)
 const CRAFT_RATE := 0.2 # making anything costs this share of its price in gold, on top of its materials (2026-12-16 사용자)
@@ -2962,7 +2962,7 @@ static func potion_survive(sup: String) -> float:
 
 
 static func job_time(j: Dictionary) -> float:
-	return clampf(120.0 + mdef(j["monster"]).get("power", 0) * j["count"] * 0.1, 120.0, 180.0) \
+	return clampf(60.0 + mdef(j["monster"]).get("power", 0) * j["count"] * 0.05, 60.0, 90.0) \
 		* REGION_FAR[mdef(j["monster"])["region"]] * (1.0 - STAMINA.get(j.get("stamina", ""), 0.0))
 
 
