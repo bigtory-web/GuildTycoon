@@ -709,7 +709,7 @@ static func trade_get(j: Dictionary) -> Dictionary: # what comes back
 	return out
 
 
-# "loot" = the region's base material first, then the monster's own; 중간 brings both of its region, 보스 a 원석 on top (12-20 사용자).
+# "loot" = the region's base material first, then the monster's own; 중간 brings both of its region. 보스: one of its own and a 원석, the box is what it is hunted for (12-21 사용자 "5개 말고 3개로").
 # How many is the material's, not the monster's (mat_haul): the same wherever it drops. What you want to make
 # picks the hunt. Seasonal monsters bring only their own.
 const MONSTERS := {
@@ -717,23 +717,23 @@ const MONSTERS := {
 	"slime": {"name": "슬라임", "region": "meadow", "power": 1, "count": [20, 60], "loot": {"wildherb": 1, "jelly": 1}},
 	"horn_rabbit": {"name": "뿔토끼", "region": "meadow", "power": 1, "count": [20, 60], "loot": {"wildherb": 1, "fur": 1}}, # 무기의 철 (들쥐가 빠진 뒤, 12-16)
 	"giant_bee": {"name": "거대 벌", "region": "meadow", "power": 8, "count": [5, 15], "mid": true, "loot": {"wildherb": 1, "jelly": 1, "fur": 1}},
-	"slime_king": {"name": "킹 슬라임", "region": "meadow", "power": 15, "count": [1, 3], "deep": true, "loot": {"wildherb": 1, "jelly": 1, "fur": 1, "gem": 1}},
+	"slime_king": {"name": "킹 슬라임", "region": "meadow", "power": 15, "count": [1, 3], "deep": true, "loot": {"jelly": 1, "gem": 1}},
 	"wolf": {"name": "늑대", "region": "forest", "power": 2, "count": [30, 100], "loot": {"meat": 1, "pelt": 1}},
 	"spider": {"name": "독거미", "region": "forest", "power": 3, "count": [10, 50], "loot": {"meat": 1, "silk": 1}},
 	"wolf_alpha": {"name": "늑대 우두머리", "region": "forest", "power": 25, "count": [1, 3], "mid": true, "loot": {"meat": 1, "pelt": 1, "silk": 1}},
-	"goblin_chief": {"name": "고블린 족장", "region": "forest", "power": 30, "count": [1, 2], "deep": true, "loot": {"meat": 1, "pelt": 1, "silk": 1, "gem": 1}},
+	"goblin_chief": {"name": "고블린 족장", "region": "forest", "power": 30, "count": [1, 2], "deep": true, "loot": {"pelt": 1, "gem": 1}},
 	"kobold": {"name": "코볼트", "region": "mine", "power": 4, "count": [10, 40], "loot": {"ore": 1, "mushroom": 1}},
 	"skeleton": {"name": "해골 광부", "region": "mine", "power": 5, "count": [10, 30], "loot": {"ore": 1, "bone": 1}},
 	"cave_spider": {"name": "동굴 거미", "region": "mine", "power": 15, "count": [2, 8], "mid": true, "loot": {"ore": 1, "mushroom": 1, "bone": 1}},
-	"mine_wyrm": {"name": "광산 웜", "region": "mine", "power": 40, "count": [1, 2], "deep": true, "loot": {"ore": 1, "mushroom": 1, "bone": 1, "gem": 1}},
+	"mine_wyrm": {"name": "광산 웜", "region": "mine", "power": 40, "count": [1, 2], "deep": true, "loot": {"bone": 1, "gem": 1}},
 	"icewolf": {"name": "얼음 늑대", "region": "snow", "power": 6, "count": [10, 30], "loot": {"ice": 1, "pelt": 1}},
 	"ice_spirit": {"name": "얼음 정령", "region": "snow", "power": 7, "count": [10, 30], "loot": {"ice": 1, "frost_crystal": 1}},
 	"mammoth": {"name": "매머드", "region": "snow", "power": 30, "count": [1, 4], "mid": true, "loot": {"ice": 1, "pelt": 1, "frost_crystal": 1}},
-	"frost_giant": {"name": "서리 거인", "region": "snow", "power": 80, "count": [1, 2], "deep": true, "loot": {"ice": 1, "pelt": 1, "frost_crystal": 1, "gem": 1}},
+	"frost_giant": {"name": "서리 거인", "region": "snow", "power": 80, "count": [1, 2], "deep": true, "loot": {"frost_crystal": 1, "gem": 1}},
 	"imp": {"name": "화염 임프", "region": "dragon", "power": 35, "count": [5, 15], "loot": {"sulfur": 1, "tail": 1}},
 	"lava_slime": {"name": "용암 슬라임", "region": "dragon", "power": 25, "count": [5, 20], "loot": {"sulfur": 1, "scale": 1}},
 	"drake": {"name": "드레이크", "region": "dragon", "power": 100, "count": [1, 4], "mid": true, "loot": {"sulfur": 1, "tail": 1, "scale": 1}},
-	"dragon": {"name": "레드 드래곤", "region": "dragon", "power": 400, "count": [1, 1], "deep": true, "loot": {"sulfur": 1, "tail": 1, "scale": 1, "gem": 1}},
+	"dragon": {"name": "레드 드래곤", "region": "dragon", "power": 400, "count": [1, 1], "deep": true, "loot": {"scale": 1, "gem": 1}},
 	# seasonal: posted any time, but members go out only in their season; each brings back its own material ("loot")
 	"flower_sprite": {"name": "꽃 정령", "region": "meadow", "power": 2, "count": [10, 30], "season": 0, "loot": {"petal": 1}},
 	"firefly": {"name": "반딧불 정령", "region": "forest", "power": 3, "count": [10, 30], "season": 1, "loot": {"firefly_dust": 1}},
@@ -853,7 +853,7 @@ const MERC_REST := 120.0      # seconds a mercenary rests after failing a job
 const MERC_NAMES := ["레온", "미라", "카일", "세라", "도윤", "에린", "바크", "루나", "가렌", "티아", "오웬", "하나",
 	"브람", "시엘", "케인", "노아", "릴리", "단테", "소라", "볼크"]
 # emergency quests: a sudden horde in a region, pinned "!!" on the map
-const BASE_MATS := ["wildherb", "meat", "ore", "ice", "sulfur"] # each region's base: every hunt there brings it
+const BASE_MATS := ["wildherb", "meat", "ore", "ice", "sulfur"] # each region's base: every hunt there but the 보스 brings it
 const HAUL := [8, 6, 1] # how many a hunt brings of a 흔함 (BASE_MATS) · 보통 · 귀함 (원석) material, wherever it drops (12-20 사용자)
 const REST_TIME := 30.0 # 돌아오면 성공·실패 모두 쉼 (12-19 사용자 "복귀하면 바로 안보내고 휴식시간 있게", 12-21 절반으로)
 const TRADE_FEE := [5, 10, 18, 28, 40] # 출동비 per member of a trade, by region (12-19 사용자, 임시)
@@ -1995,7 +1995,7 @@ func _ready() -> void:
 			and TRADES[t]["get"].keys().all(func(k): return FURNITURE.has(k) or PRODUCTS.has(k) or MATERIALS.has(k)) and not MONSTERS.has(t), t)
 	assert(trade_get({"monster": "tr_meadow_bed", "reward": 200}) == {"bed_straw": 2} and job_title({"monster": "tr_meadow_bed"}) == "초원 마을 교역")
 	assert(game_hours(DAY_LENGTH) == 24 and game_hours(DAY_LENGTH / 2.0) == 12)
-	assert(hunt_haul("slime") == {"wildherb": 8, "jelly": 6} and hunt_haul("slime_king") == {"wildherb": 8, "jelly": 6, "fur": 6, "gem": 1})
+	assert(hunt_haul("slime") == {"wildherb": 8, "jelly": 6} and hunt_haul("slime_king") == {"jelly": 6, "gem": 1})
 	for sk in STEP: # every chain ends at a 1차 within three steps, and no material comes twice in it (makeable counts each step alone)
 		assert(RECIPES.has(sk) and craft_tier(sk) in [2, 3] and PRODUCTS[sk]["price"] > PRODUCTS[STEP[sk]]["price"], sk)
 		var seen := sale_mats(sk).keys()
