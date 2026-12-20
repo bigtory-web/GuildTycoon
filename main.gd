@@ -506,7 +506,6 @@ const UPGRADE_REP := {"pub": 1, "workshop": 1, "inn": 2, "trade": 2}
 # key -> [시설, [단계마다 필요한 길드 등급 0 F · 1 E · 2 D · 3 C · 4 B]] (12-15: 시설 등급 없앰, 연구는 [길드] 한 묶음)
 const UPGRADE_FAC := {
 	"supplier": ["shop", [0, 1, 1, 2]], "auto_shelf": ["shop", [4]],
-	"fridge": ["board", [0]], "stamina_lab": ["board", [1]], "elixir_lab": ["board", [2]],
 	"pub": ["pub", [0]],
 	"inn": ["inn", [0]],
 }
@@ -1207,6 +1206,8 @@ func lv(key: String) -> int:
 
 
 func unlocked(key: String) -> bool:
+	if PRODUCTS.get(key, {}).get("storage", "") == "fridge": # 물약·엘릭서 are put away (12-19 출동비로 바꿈); 연금실 연구 줄도 UPGRADE_FAC에서 뺌
+		return false
 	if PRODUCTS.get(key, {}).has("season"): # 계절 상품 4가지 are put away for now (12-20 사용자 "계절상품은 일단 빼자"); take this line out to bring them back
 		return false
 	if STEP.has(key) and not unlocked(STEP[key]): # 2차 · 3차: what it is made from first
