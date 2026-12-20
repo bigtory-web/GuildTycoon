@@ -225,6 +225,9 @@ func _physics_process(_d: float) -> void:
 			o["lost"] = 1
 		jobs_version += 1
 		panel.refresh()
+	if _s_f == _s_start - 6 and OS.get_environment("CS_WINS") != "" and not mercs.is_empty(): # big record numbers
+		mercs[0]["wins"] = 123
+		mercs[0]["fails"] = 456
 	if _s_f == _s_start - 5 and OS.get_environment("CS_GMAKE") != "": # gear pieces: 3 = 진열, 4 = worn (관리), 8 = 장비 보관함, 9 = 관리 with applicants
 		upgrades["workshop"]["level"] = 1
 		wallet = 900

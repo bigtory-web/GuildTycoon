@@ -5115,9 +5115,11 @@ func _merc_tab() -> Control:
 		inv["gear"][part] = {"slot": gs, "gem": gg, "stars": gstars, "pic": gp, "uses": gu, "empty": gs.get_theme_stylebox("panel")}
 	gbox.add_child(kit)
 	_part_line(mbody)
-	inv["wins"] = _chip(mbody, "ok") # one record a line, as the 요리 pane's sales
-	inv["fails"] = _chip(mbody, "fail", "의뢰 실패")
-	inv["spent"] = _chip(mbody, "gold")
+	var rec := HBoxContainer.new() # 성공 and 실패 on one line
+	rec.add_theme_constant_override("separation", 14)
+	mbody.add_child(rec)
+	inv["wins"] = _chip(rec, "ok")
+	inv["fails"] = _chip(rec, "fail")
 	var abody := VBoxContainer.new() # 고용비 (지원자) and 일급 (길드원)
 	abody.add_theme_constant_override("separation", 3)
 	inv["body"].add_child(abody)
@@ -5423,9 +5425,8 @@ func _fill_merc(m: Dictionary, known: bool) -> void:
 			cell["pic"].custom_minimum_size = gt.get_size() * maxi(1, floori(30.0 / maxf(gt.get_width(), gt.get_height())))
 		cell["uses"].text = ""
 		cell["slot"].tooltip_text = str(st["name"]) if st["ok"] else PART_NAMES[part]
-	p["wins"].text = "의뢰 성공 %d" % m.get("wins", 0)
-	p["fails"].text = "의뢰 실패 %d" % m.get("fails", 0)
-	p["spent"].text = "쓴 돈 %dG" % m.get("spent", 0)
+	p["wins"].text = "성공 %d" % m.get("wins", 0)
+	p["fails"].text = "실패 %d" % m.get("fails", 0)
 
 
 const APPEAL_COL := Color(1.0, 0.6, 0.7) # ♥ on the 메뉴판 cards
