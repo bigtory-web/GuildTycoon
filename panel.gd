@@ -4619,24 +4619,15 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var fill := Control.new() # info on top, the touch rows at the bottom
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(fill)
-	var lower := HBoxContainer.new() # one row: [출동] at the left end, the trip
-	lower.add_theme_constant_override("separation", 2)
-	var go := Button.new() # the party waits for this, then repeats by itself
-	go.focus_mode = Control.FOCUS_NONE
-	_button_face(go, "auto", "출동") # AUTO mark while it can start (green); 멈춤 is red, no mark
-	go.custom_minimum_size = Vector2(64, 28)
-	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	go.pressed.connect(func():
-		var now = main.find_request(id)
-		main.set_go(id, now != null and not now.get("go", false))
-		refresh())
-	var room := Control.new() # pushes the fee and [출동] to the right end
+	var lower := HBoxContainer.new() # the fee at the right end, over the toggle
+	var room := Control.new()
 	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lower.add_child(room)
-	lower.add_child(go) # at the card's right end (12-19 사용자)
-	var fee := _chip(lower, "gold", "출동비: 한 번 나갈 때마다") # what each trip costs
-	lower.move_child(fee.get_parent(), go.get_index())
+	var fee := _chip(lower, "gold", "출동비") # what each trip costs
 	box.add_child(lower)
+	var go := _auto_toggle(box, "자동 출동", func(v): # the party leaves and repeats by itself
+		main.set_go(id, v)
+		refresh())
 	side = {"id": id, "o": o, "subs": subs, "pwr": pwr, "fee": fee, "zzs": zzs, "go": go, "haul": haul, "give": give, "gets": gets}
 
 
@@ -4712,12 +4703,7 @@ func _refresh_jobs() -> void:
 		var o: Dictionary = live_o if live_o != null else side["o"]
 		var going_on: bool = o.get("go", false)
 		side["go"].disabled = main.job_party(o).is_empty()
-		var stop: bool = going_on and not side["go"].disabled
-		side["go"].set_meta("label", "멈춤" if stop else "출동")
-		side["go"].set_meta("noicon", stop)
-		_yes_no(side["go"], not stop) # 출동 green, 멈춤 red
-		side["go"].queue_redraw()
-		side["go"].tooltip_text = "멈춤" if stop else "출동"
+		side["go"].set_pressed_no_signal(going_on and not side["go"].disabled)
 		var preview := o.duplicate()
 		preview.erase("state") # the next trip's party, not the crew out now
 		var ms: Array = main.dressed_party(preview)
