@@ -17,7 +17,10 @@ func _physics_process(_d: float) -> void:
 		upgrades["supplier"]["level"] = 4
 
 		quest = -1
-		for k in ["fridge", "workshop", "pub", "forge"]:
+		if mercs.is_empty(): # a new guild has nobody (12-20)
+			_recruit(MERC_ROSTER[0])
+			applicants = applicants.filter(func(a): return a["name"] != mercs[0]["name"])
+		for k in ["fridge", "workshop", "pub"]:
 			upgrades[k]["level"] = 1
 		learned_recipes = ["salve", "sandwich", "scroll2"]
 		if OS.get_environment("CS_FOREST") != "":

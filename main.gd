@@ -51,7 +51,7 @@ const SLOT_W := 34.0       # one display (shelf / cabinet / chest / rack) per sl
 const DESK := Rect2(98, 518, 48, 30) # where the desk stood (gone 2026-12-12 사용자): loot sellers still stop here, effects still land here
 # upgrade tree (drawn by panel.gd): a child can only be bought once its parent has a level
 const UPGRADE_PARENT := {
-		"forge": "workshop", "inn": "pub", "inn_rooms": "inn", "fridge": "workshop", "stamina_lab": "fridge", "elixir_lab": "fridge", "auto_fit": "workshop"}
+		"inn": "pub", "inn_rooms": "inn", "fridge": "workshop", "stamina_lab": "fridge", "elixir_lab": "fridge"}
 const SLOT_PROPS := {"shelf": "shelf", "fridge": "cabinet_mana", "freezer": "chest_ice", "forge": "rack_weapon", "cold": "shelf_cold", "hot": "shelf_hot"}
 const SHOP_ORDER := ["shelf"] # the 1층 displays drawn side by side (얼음·화염 매대 gone 12-20: every good goes on the one 매대)
 const MAX_QUEUE := 10 # shoppers inside at once: the rest of an hour's group waits outside until one leaves
@@ -119,7 +119,7 @@ const SAVE_PATH := "user://save.json"
 const SAVE_BAK := "user://save.bak.json" # the save before the last one: loaded when save.json is missing or broken
 const SAVE_TMP := "user://save.tmp.json" # written first, then renamed: a crash mid-write never touches save.json
 const START_STOCK := {"herb": 8, "bread": 6}
-const START_WALLET := 30.0
+const START_WALLET := 500.0 # two 초원 members (210 each) and a few days of 일급·출동비; nobody joins free (12-20 사용자: "차라리 기본 지급금을 높여서 예외처리를 방지하자", 임시)
 
 # "craft": true items are never ordered, only made in the workshop (box_qty/box_cost unused for them)
 # shape = cells one block takes on a display grid; bundle = units one block holds; tier = 거래처 확장 level needed
@@ -416,6 +416,7 @@ const CUT2_UPGRADES := {"ad": [30.0, 1.35], "board_appeal": [400.0, 2.5], "pub_t
 const CUT3_UPGRADES := {"pub_bard": [2500.0, 1.0]} # 음유시인 (2026-12-14 사용자: 필요없어, cut3_v)
 const CUT4_UPGRADES := {"cleaner": [150.0, 2.0], "candle": [1200.0, 1.0], "toilet": [1500.0, 1.0]} # 청결 (2026-12-14 사용자: 의미없어, cut4_v)
 const CUT5_UPGRADES := {"auto_supply": [1500.0, 1.0]} # 자동 보급 (2026-12-16 사용자: 물약에서 자동 제거, cut5_v)
+const CUT6_UPGRADES := {"forge": [1500.0, 2.5], "auto_fit": [1500.0, 1.0]} # 강화·자동 맞춤 (2026-12-20 사용자: 효과 없는 연구 빼기, cut6_v)
 const STORAGE_NAMES := {"pub": "호프", "shelf": "선반", "fridge": "연금실", "freezer": "얼음 상자", "forge": "대장간", "cold": "얼음 매대", "hot": "화염 매대"}
 const STORAGE_COLORS := {"shelf": Color(0.62, 0.45, 0.3), "fridge": Color(0.55, 0.45, 0.8), "freezer": Color(0.8, 0.92, 1.0),
 	"forge": Color(0.42, 0.34, 0.3), "cold": Color(0.6, 0.85, 1.0), "hot": Color(0.95, 0.45, 0.25)}
@@ -484,11 +485,10 @@ const UPGRADE_FAC := {
 	"supplier": ["shop", [0, 1, 1, 2]], "auto_shelf": ["shop", [4]],
 	"fridge": ["board", [0]], "stamina_lab": ["board", [1]], "elixir_lab": ["board", [2]], "trade": ["board", [3]],
 	"pub": ["pub", [0]],
-	"forge": ["forge", [0, 1, 2]], "auto_fit": ["forge", [3]],
 	"inn": ["inn", [0]],
 }
 # 공간 보상(RANK_GIFTS)도 그 시설 등급으로 (2026-12-14 사용자; 2026-12-15: 게시판 확장 제거)
-const GIFT_FAC := {"forge_size": "forge", "inn_rooms": "inn"}
+const GIFT_FAC := {"inn_rooms": "inn"} # 대장간 확장(마네킹 +1) not shown: no 마네킹 any more (12-18)
 const DAY_GOALS := [80, 400, 900, 1400, 2000, 2000] # a good day's takings at each guild rank
 const AUDIT_EVERY := 3 # days between the guild inspector's visits
 # what the inspector wants to see since the last promotion
@@ -851,7 +851,6 @@ const REGION_FEE := {"meadow": 0.3} # a region's job worth (so its bounties) × 
 const CRAFT_RATE := 0.2 # making anything costs this share of its price in gold, on top of its materials (2026-12-16 사용자)
 const REVIVE_COST := [50, 150, 350, 750, 1500, 2500, 2500] # 골드, by the member's joining rank: back at once (else free after REVIVE_WAIT)
 const REVIVE_WAIT := DAY_LENGTH * 7.0 # a fallen member comes back by itself 7 days later (2026-12-16 사용자)
-const FORGE_STEP := 3         # reinforcement levels (+n) each forge level allows per piece
 const FORGE_HP := 12          # 대장간 +1 on 투구·갑옷: 체력 +12
 const FORGE_ATK := 2          # 대장간 +1 on 무기: 공격 +2
 const SET_USES := 10          # jobs a piece lasts
@@ -927,7 +926,6 @@ var upgrades := {
 	"stamina_lab": {"label": "스테미너 물약", "desc": "연금술사가 스테미너 물약을 만듦", "base": 300.0, "mult": 1.0, "max": 1, "level": 0},
 	"elixir_lab": {"label": "지역 엘릭서", "desc": "연금술사가 지역 엘릭서를 만듦", "base": 600.0, "mult": 1.0, "max": 1, "level": 0},
 	"trade": {"label": "교역 의뢰", "desc": "열린 지역의 교역 의뢰가 들어옴", "base": 800.0, "mult": 1.0, "max": 1, "level": 0},
-	"auto_fit": {"label": "자동 맞춤", "desc": "첫 마네킹의 빈 부위에 열린 지역 중 가장 높은 장비를 자동으로 놓음 (보석은 그대로)", "base": 1500.0, "mult": 1.0, "max": 1, "level": 0},
 	"pub": {"label": "호프 개장", "desc": "2층에 호프: 손님이 메뉴에서 골라 먹고 감, 맥주를 배움", "base": 0.0, "mult": 1.0, "max": 1, "level": 0},
 
 
@@ -935,7 +933,6 @@ var upgrades := {
 
 	"inn": {"label": "다락방", "desc": "2층 왼쪽에 여관: 하루 마감 때 침대마다 (8G + 방 매력도)를 받음", "base": 400.0, "mult": 1.0, "max": 1, "level": 0},
 	"inn_rooms": {"label": "여관 확장", "desc": "여관 방 +1 (방2 → 방3)", "base": 800.0, "mult": 2.5, "max": 2, "level": 0},
-	"forge": {"label": "대장간", "desc": "의뢰를 마친 길드원의 입은 세트를 철광석과 골드로 강화 (단계마다 +3강까지, 세트가 낡으면 같이 사라짐)", "base": 1500.0, "mult": 2.5, "max": 3, "level": 0},
 }
 var wallet := START_WALLET:
 	set(v): # the day's receipt counts every gold in and out (today has the keys once a day has started)
@@ -3460,7 +3457,7 @@ func _recruit(e: Array) -> void: # one MERC_ROSTER entry joins, a stranger until
 
 
 # 고용 (12-19 사용자 17-2·14-1): roster heroes turn up as 지원자 when their region's record allows; 고용비 once, then 일급 each day.
-# The 초원 founders join free so a new guild can work at once. 지원자 keep their level and record: {"name", "lv", "exp", "wins", "fails", "kills", "spent"}.
+# 지원자 keep their level and record: {"name", "lv", "exp", "wins", "fails", "kills", "spent"}.
 # 일급 = 명단의 합류 랭크와 온 지역으로 고정, 레벨이 올라도 그대로 (12-19 사용자 22-1·22-2: "레벨은 빼고"). 숫자는 임시.
 const WAGE_BASE := 15
 const WAGE_REGION := 12 # per region step (초원 0 … 용 4)
@@ -3491,10 +3488,7 @@ func _check_roster() -> void:
 	for e in MERC_ROSTER:
 		if e[1] in have or not sprites.has(e[0]) or not region_open(e[2]) or region_grade(e[2]) < e[3]:
 			continue
-		if e == MERC_ROSTER[0]: # 기사 레온 alone joins free; the other founders are 지원자 (12-19 사용자 23-1)
-			_recruit(e)
-		else:
-			applicants.append({"name": e[1], "lv": rank_to_lv(e[4]), "exp": 0, "wins": 0, "fails": 0, "kills": 0, "spent": 0})
+		applicants.append({"name": e[1], "lv": rank_to_lv(e[4]), "exp": 0, "wins": 0, "fails": 0, "kills": 0, "spent": 0})
 		added += 1
 	if added > 0:
 		_pop("ui_member", "+%d" % added, Vector2(320, 448), 2.5)
@@ -3920,30 +3914,6 @@ static func _load_parts(m: Dictionary, key: String, old_key: String, dflt: int) 
 		if int(g[p]) > 0:
 			out[p] = int(m[key].get(p, dflt)) if m.get(key) is Dictionary else int(m.get(old_key, dflt))
 	return out
-
-
-static func forge_ore(plus: int) -> int: # iron ore for the next reinforcement
-	return 1 + plus / 2
-
-
-# Back from a won job, a member has the worn assembled piece with the least reinforcement upgraded at the forge.
-func _forge(m: Dictionary) -> void:
-	var part := ""
-	for p in GEAR_PARTS:
-		if part_tier(m, p) > 0 and (part == "" or part_plus(m, p) < part_plus(m, part)):
-			part = p
-	if part == "":
-		return
-	var plus := part_plus(m, part)
-	var st := gear_stats(worn(m, part))
-	var fee := maxi(1, int(int(st["price"]) * 0.5))
-	if plus >= FORGE_STEP * lv("forge") or materials["ore"] < forge_ore(plus) or wallet < fee:
-		return
-	materials["ore"] -= forge_ore(plus)
-	m["plus"][part] = plus + 1
-	wallet -= fee
-	_add_extra("장비 강화", -fee)
-	_pop("item_" + str(st["icon"]), "+%d  -%dG" % [plus + 1, fee], Vector2(WORKSHOP_X + 50, WORKSHOP_FEET - 50), 2.0)
 
 
 # The worn piece that stands for the whole outfit in a popup: body, else head, else weapon.
@@ -5464,7 +5434,6 @@ func _auto_open() -> void:
 	if Engine.get_process_frames() % 20 == 0:
 		if lv("auto_shelf") > 0:
 			_auto_shelf()
-		pass # [자동 맞춤]: no 마네킹 any more (12-18)
 	_sync_rank_gifts()
 	for k in AUTO_OPEN:
 		if lv(k) == 0 and upgrade_open(k):
@@ -5485,28 +5454,12 @@ func _auto_shelf() -> void:
 				place_block(id, k, at[0], at[1])
 
 
-# 자동 맞춤 (대장간 C): the bare parts of 세트 1's 마네킹 get the furthest open region's piece.
-func _auto_fit() -> void:
-	_sync_forge_blueprints()
-	if forge_blueprints.is_empty():
-		return
-	for r in ROLES.size():
-		for part in GEAR_PARTS:
-			if forge_blueprints[0][r][part] != "":
-				continue
-			for t in range(FORGE_REGION_ORDER.size(), 0, -1):
-				if unlocked(part_key(part, t, r)):
-					forge_blueprints[0][r][part] = part_key(part, t, r)
-					forge_version += 1
-					break
-
-
 # ---------- 1~3일차 퀘스트 (2026-12-13 사용자: 튜토리얼 대신, 직접 하고 퀘스트는 안내만) ----------
 # [icon, text, goal]: goal > 0 shows "n/goal". The line sits under the clock; done = the next one, by itself.
 const QUESTS := [
 	["ui_shelf", "매대에 상품 놓기", 3], # 1일차: no visitors until then (3 goods: 약초·여행용 빵·귀환 주문서)
 	["ui_gold", "물건 팔기", 10], # opens the 의뢰 tab
-	["ui_member", "길드원 고용", 0], # 12-19 사용자: 출동 전에 고용 (레온 혼자 무료)
+	["ui_member", "길드원 고용", 0], # 12-19 사용자: 출동 전에 고용
 	["ui_bounty", "길드원 넣고 출동", 0],
 	["ui_bounty", "토벌 1회 완료", 0],
 	["ui_moon", "내일 아침 E급 승급", 0], # 2일차: 2층 appears with E급
@@ -5562,7 +5515,7 @@ func _quest_done() -> bool:
 	match quest:
 		0: return _shelved_kinds() >= QUESTS[0][2]
 		1: return records["sold"] >= QUESTS[1][2]
-		2: return mercs.size() >= 2
+		2: return not mercs.is_empty()
 		3: return job_offers.any(func(q): return q.get("go", false)) or not jobs.is_empty() or today.get("jobs", 0) > 0
 		4: return today.get("jobs", 0) > 0 or hunts.values().any(func(n): return n > 0)
 		5: return rep_level() >= 1
@@ -6401,10 +6354,7 @@ func _draw() -> void:
 	# 2층 workshop: bench, anvil and the artisan hammering while something is being made
 	if lv("workshop") > 0:
 		var busy: bool = crafting["product"] != ""
-		if lv("forge") > 0: # the forge is lit
-			_glow(Vector2(WORKSHOP_X + 58, WORKSHOP_FEET - 10), 16.0, Color(1.0, 0.5, 0.15, 0.5))
-		if not _bump_on("upg:forge", Vector2(WORKSHOP_X + 58, WORKSHOP_FEET)):
-			_bump_on("upg:workshop", Vector2(WORKSHOP_X + 58, WORKSHOP_FEET))
+		_bump_on("upg:workshop", Vector2(WORKSHOP_X + 58, WORKSHOP_FEET))
 		draw_texture(props["anvil"], Vector2(WORKSHOP_X + 50, WORKSHOP_FEET - 14))
 		draw_set_transform(Vector2.ZERO)
 		draw_hero("staff_smith", WORKSHOP_X + 46, WORKSHOP_FEET, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_smith", WORKSHOP_X + 46))
@@ -6623,7 +6573,7 @@ func save_game() -> void:
 		var ok := f.store_string(JSON.stringify({"wallet": wallet, "levels": levels, "backroom": back,
 			"orders": orders, "stats": stats, "game_time": game_time, "red_days": red_days,
 			"research": research_lv, "researching": researching, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "region_day": region_day, "learned_recipes": learned_recipes, "recipe_frags": recipe_frags,
-			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "cut5_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 4, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
+			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "cut5_v": 1, "cut6_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 4, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
 			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
 			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread, "reports": reports, "reports_unread": reports_unread, "fall_v": 1, "gear_bag": gear_bag, "gear_shop": gear_shop, "drop_v": 1, "gear_v": 5, "applicants": applicants, "boxes": boxes}))
 		f.close()
@@ -6750,6 +6700,10 @@ func load_game() -> void:
 		for k in CUT5_UPGRADES:
 			for l in clampi(int(levels.get(k, 0)), 0, 99):
 				gift_refund += int(floor(CUT5_UPGRADES[k][0] * PRICE_SCALE * pow(CUT5_UPGRADES[k][1], l)))
+	if not data.has("cut6_v"): # 강화·자동 맞춤을 없앰 (2026-12-20)
+		for k in CUT6_UPGRADES:
+			for l in clampi(int(levels.get(k, 0)), 0, 99):
+				gift_refund += int(floor(CUT6_UPGRADES[k][0] * PRICE_SCALE * pow(CUT6_UPGRADES[k][1], l)))
 	wallet += scribe_refund + gift_refund # 남은 명예("honor")는 골드로 바꾸지 않음: 한꺼번에 들어오면 돈이 남아돎 (2026-12-20)
 	var stt: Dictionary = data.get("sold_total", {})
 	for k in stt:

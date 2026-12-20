@@ -5,8 +5,7 @@ var H_DAYS := int(OS.get_environment("CS_DAYS")) if OS.get_environment("CS_DAYS"
 const H_BUY := [
 	["pub", 1], ["supplier", 2], ["workshop", 1], ["fridge", 1], ["stamina_lab", 1],
 	["inn", 1], ["supplier", 4], ["elixir_lab", 1], ["trade", 1],
-	["forge", 1], ["forge", 3],
-	["auto_shelf", 1], ["auto_fit", 1],
+	["auto_shelf", 1],
 ]
 var _h_day := 0
 var _h_bought: Array = []
