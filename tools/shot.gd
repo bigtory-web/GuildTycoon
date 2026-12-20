@@ -104,6 +104,10 @@ func _physics_process(_d: float) -> void:
 				assign_party(ho["id"], pm["id"])
 			mercs[-1]["state"] = "rest"
 			mercs[-1]["rest_t"] = 30.0
+			if OS.get_environment("CS_WEAR") != "": # the first of them in a head and a body piece
+				gear_bag = {"head_meadow@12": 1, "body_meadow@12": 1}
+				for mk4 in gear_bag.keys():
+					equip(mercs[0]["id"], PRODUCTS[gear_base(mk4)]["gear"], mk4)
 		panel.refresh()
 	if _s_f == _s_start + 5 and OS.get_environment("CS_HUNT") == "2":
 		print("RESTCHK ", mercs.map(func(m): return [m["state"], m.get("rest_t", 0)]), " zz=", panel.side["zzs"].map(func(z): return z[1].visible))

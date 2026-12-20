@@ -4669,21 +4669,8 @@ func _reward_slot(parent: Control, tex: Texture2D, num: String, tip: String, spe
 
 
 # A party member's hover (see below).
-func _merc_tip(m) -> String: # a party member: name, 직업 at the line's end (the tab), then 레벨 · 능력치 · 장비 · 스킬 (2026-12-20 사용자)
-	var role: int = S.role_of(str(m["sprite"]))
-	var eff: Vector2i = S.merc_eff(m)
-	var lines: Array = [main.merc_label(m) + ("\t" + S.ROLES[role] if role >= 0 else ""), "Lv.%d" % m["lv"],
-		"체력 %d · 공격력 %d · 마력 %d" % [eff.x, eff.y, S.merc_mag(m)]]
-	var worn: Array = []
-	for part in S.GEAR_PARTS:
-		var st: Dictionary = S.gear_stats(S.worn(m, part))
-		if st["ok"]:
-			worn.append(str(st["name"]))
-	if not worn.is_empty():
-		lines.append(" · ".join(worn))
-	if S.SKILLS.has(m.get("skill", "")):
-		lines.append(str(S.SKILLS[m["skill"]]["name"]))
-	return "\n".join(lines)
+func _merc_tip(m) -> String: # a party member: drawn by _tip_open as the card is (name, Lv, 직업 · icons · 스킬 · 장비)
+	return "@merc:%d" % int(m["id"])
 
 
 func _refresh_jobs() -> void:
@@ -5965,7 +5952,12 @@ func _tip_split(text: String) -> Array:
 func _tip_open(at: Vector2, hover: bool) -> void:
 	tip_key = ""
 	var under := _ctl_at(self, at)
-	var parts := _tip_split(_hold_text(under, at))
+	var raw := _hold_text(under, at)
+	var mm = main.merc_by_id(int(raw.substr(6))) if raw.begins_with("@merc:") else null
+	if mm != null:
+		var role: int = S.role_of(str(mm["sprite"]))
+		raw = main.merc_label(mm) + ("\t" + S.ROLES[role] if role >= 0 else "") + "\n-"
+	var parts := _tip_split(raw)
 	if tip_key != "": # every item: its name and what it is, framed in its rarity colour
 		var lines: Array = [ITEM_DESC.get(tip_key, "")]
 		var fx := _potion_fx(tip_key)
@@ -6013,6 +6005,14 @@ func _tip_open(at: Vector2, hover: bool) -> void:
 	name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(name_l)
+	if mm != null: # the level right after the name, as on the card
+		var lvl := Label.new()
+		lvl.text = "Lv.%d" % int(mm["lv"])
+		lvl.add_theme_font_size_override("font_size", 10)
+		lvl.add_theme_color_override("font_color", Color(0.85, 0.8, 0.6))
+		lvl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		lvl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		head.add_child(lvl)
 	if job_txt != "":
 		var jl := Label.new()
 		jl.text = job_txt
@@ -6035,6 +6035,10 @@ func _tip_open(at: Vector2, hover: bool) -> void:
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.visible = head.visible
 		v.add_child(line)
+		if mm != null:
+			_merc_tip_rows(v, mm)
+			add_child(hold_box)
+			return
 		var body: Array = []
 		var green: Array = [] # lines starting with § are shown green (an active effect)
 		for ln in parts[1].split("\n"):
@@ -6052,6 +6056,54 @@ func _tip_open(at: Vector2, hover: bool) -> void:
 				l.custom_minimum_size = Vector2(220, 0)
 			v.add_child(l)
 	add_child(hold_box)
+
+
+# The rows of a member's tip: 체력 · 공격력 · 마력 as on the card, the 스킬 with its stat's icon, the worn gear as the cards draw it.
+func _merc_tip_rows(v: VBoxContainer, m: Dictionary) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(row)
+	for seg in _merc_segs(S.merc_eff(m), S.merc_mag(m)):
+		var pic := _pic(_ui(seg[0]))
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(pic)
+		var l := Label.new()
+		l.text = seg[1]
+		l.add_theme_font_size_override("font_size", 11)
+		l.add_theme_color_override("font_color", seg[2])
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(l)
+	if S.SKILLS.has(m.get("skill", "")):
+		var sk: Dictionary = S.SKILLS[m["skill"]]
+		var srow := HBoxContainer.new()
+		srow.add_theme_constant_override("separation", 4)
+		srow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sp := _pic(_ui(str(sk["stat"])))
+		sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		srow.add_child(sp)
+		var sl := Label.new()
+		sl.text = str(sk["name"])
+		sl.add_theme_font_size_override("font_size", 11)
+		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		srow.add_child(sl)
+		v.add_child(srow)
+	var gear := HBoxContainer.new()
+	gear.add_theme_constant_override("separation", 2)
+	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part in S.GEAR_PARTS:
+		var key: String = S.worn(m, part)
+		if not S.gear_stats(key)["ok"]:
+			continue
+		var cell := Button.new() # drawn the way the list cards draw a piece: frame in its 등급 colour, 별 below
+		cell.flat = true
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.focus_mode = Control.FOCUS_NONE
+		cell.custom_minimum_size = Vector2(40, 42)
+		cell.draw.connect(func(): _gear_card_icon(cell, key))
+		gear.add_child(cell)
+	gear.visible = gear.get_child_count() > 0
+	v.add_child(gear)
 
 
 # The deepest shown control under at (mouse filters ignored: plain pictures count too).
