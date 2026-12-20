@@ -453,6 +453,12 @@ const MATERIALS := {
 	"sulfur": {"name": "유황", "price": 25, "color": Color(0.95, 0.85, 0.2)},
 	# seasonal monsters' own materials
 	"petal": {"name": "꽃잎", "price": 3, "color": Color(1.0, 0.6, 0.75)},
+	# 가구 재료: only a 교역 brings them, and 여관 가구 is made of nothing else (2026-12-20 사용자 "이쪽에서만 주도록")
+	"linen": {"name": "천", "price": 7, "color": Color(0.9, 0.85, 0.72)},
+	"timber": {"name": "목재", "price": 20, "color": Color(0.62, 0.42, 0.24)},
+	"brass": {"name": "놋쇠", "price": 30, "color": Color(0.85, 0.65, 0.25)},
+	"down": {"name": "깃털", "price": 58, "color": Color(0.92, 0.95, 1.0)},
+	"goldthread": {"name": "금실", "price": 95, "color": Color(1.0, 0.82, 0.3)},
 	"firefly_dust": {"name": "반딧불 가루", "price": 5, "color": Color(0.8, 1.0, 0.4)},
 	"autumn_shroom": {"name": "가을 버섯", "price": 8, "color": Color(0.85, 0.5, 0.2)},
 	"snowflake": {"name": "눈 결정", "price": 10, "color": Color(0.85, 0.95, 1.0)},
@@ -491,11 +497,11 @@ const MERC_TRAITS := {
 }
 const GUILD_RANKS := ["F", "E", "D", "C", "B", "A"] # guild rank name per reputation level; reaching the last one (A) clears the game
 # furniture and facilities that need a guild rank (reputation level) before they can be bought; the rest are open from F
-const UPGRADE_REP := {"pub": 1, "workshop": 1, "inn": 2}
+const UPGRADE_REP := {"pub": 1, "workshop": 1, "inn": 2, "trade": 2}
 # key -> [시설, [단계마다 필요한 길드 등급 0 F · 1 E · 2 D · 3 C · 4 B]] (12-15: 시설 등급 없앰, 연구는 [길드] 한 묶음)
 const UPGRADE_FAC := {
 	"supplier": ["shop", [0, 1, 1, 2]], "auto_shelf": ["shop", [4]],
-	"fridge": ["board", [0]], "stamina_lab": ["board", [1]], "elixir_lab": ["board", [2]], "trade": ["board", [3]],
+	"fridge": ["board", [0]], "stamina_lab": ["board", [1]], "elixir_lab": ["board", [2]],
 	"pub": ["pub", [0]],
 	"inn": ["inn", [0]],
 }
@@ -668,17 +674,15 @@ const TRAIT_LOSS := {"meadow": 0.06, "forest": 0.14, "mine": 0.18, "snow": 0.22,
 # A serious injury (critical) kills this often, by the potion sent along; 약제학 research makes potions save more.
 # bounty jobs: reward = power x count x REWARD_PER_POWER is the job's worth. A trip costs no gold
 # (2026-12-16 사용자: 현상금 없앰, 제작에 골드가 들어서).
-# 교역 (2026-12-12 사용자): each region's trading partners. A trade poster hangs on the hunt board like a hunt (자동 게시,
-# rank by region, stamina potions), but nobody dies: the member takes the "give" goods out of the
-# warehouse and brings the "get" goods back. No region progress, no loot.
+# 교역 (2026-12-12 사용자, 2026-12-21 다시): each region's trading partner. ONE member carries goods made from hunts there
+# and brings back what 여관 가구 is made of, which nothing else gives. Nobody falls; no region progress, no loot.
 const TRADES := {
-	"tr_meadow_bed": {"name": "초원 마을", "region": "meadow", "give": {"herb": 8, "bread": 6}, "get": {"bed_straw": 1}},
-	"tr_forest_table": {"name": "숲 목공소", "region": "forest", "give": {"rope": 6, "antidote": 3}, "get": {"deco_table": 1}},
-	"tr_mine_bed": {"name": "광부 마을", "region": "mine", "give": {"rope": 6, "tent": 2}, "get": {"bed_wood": 1}},
-	"tr_snow_bed": {"name": "설원 털가죽 상인", "region": "snow", "give": {"tent": 3, "icecandy": 4}, "get": {"bed_feather": 1}},
-	"tr_dragon_bed": {"name": "용의 둥지 순례자", "region": "dragon", "give": {"skewer": 3, "tent": 4}, "get": {"bed_dragon": 1}},
+	"tr_meadow_bed": {"name": "초원 마을", "region": "meadow", "give": {"jelly_candy": 3}, "get": {"linen": 3}},
+	"tr_forest_table": {"name": "숲 목공소", "region": "forest", "give": {"smoked_meat": 3}, "get": {"timber": 3}},
+	"tr_mine_bed": {"name": "광부 마을", "region": "mine", "give": {"iron_lantern": 3}, "get": {"brass": 3}},
+	"tr_snow_bed": {"name": "설원 털가죽 상인", "region": "snow", "give": {"frost_lamp": 3}, "get": {"down": 3}},
+	"tr_dragon_bed": {"name": "용의 둥지 순례자", "region": "dragon", "give": {"tail_jerky": 3}, "get": {"goldthread": 3}},
 }
-const TRADE_GET := 2 # 받는 수 × the trade's "get"
 
 
 static func is_trade(j: Dictionary) -> bool:
@@ -703,10 +707,7 @@ func trade_ready(j: Dictionary, held := 0) -> bool: # every good the trade sends
 
 
 static func trade_get(j: Dictionary) -> Dictionary: # what comes back
-	var out := {}
-	for k in TRADES[j["monster"]]["get"]:
-		out[k] = int(TRADES[j["monster"]]["get"][k]) * TRADE_GET
-	return out
+	return TRADES[j["monster"]]["get"].duplicate()
 
 
 # "loot" = the region's base material first, then the monster's own; 중간 brings both of its region, 보스 a 원석 on top (12-20 사용자).
@@ -939,7 +940,7 @@ var upgrades := {
 	"auto_shelf": {"label": "자동 진열", "desc": "창고에 있는 상품을 매대 빈 칸에 저절로 놓음", "base": 1500.0, "mult": 1.0, "max": 1, "level": 0},
 	"stamina_lab": {"label": "스테미너 물약", "desc": "연금술사가 스테미너 물약을 만듦", "base": 300.0, "mult": 1.0, "max": 1, "level": 0},
 	"elixir_lab": {"label": "지역 엘릭서", "desc": "연금술사가 지역 엘릭서를 만듦", "base": 600.0, "mult": 1.0, "max": 1, "level": 0},
-	"trade": {"label": "교역 의뢰", "desc": "열린 지역의 교역 의뢰가 들어옴", "base": 800.0, "mult": 1.0, "max": 1, "level": 0},
+	"trade": {"label": "교역", "desc": "열린 지역의 교역이 들어옴", "base": 800.0, "mult": 1.0, "max": 1, "level": 0},
 	"pub": {"label": "호프 개장", "desc": "2층에 호프: 손님이 메뉴에서 골라 먹고 감, 맥주를 배움", "base": 0.0, "mult": 1.0, "max": 1, "level": 0},
 
 
@@ -1993,7 +1994,10 @@ func _ready() -> void:
 	for t in TRADES:
 		assert(REGIONS.has(TRADES[t]["region"]) and TRADES[t]["give"].keys().all(func(k): return PRODUCTS.has(k)) \
 			and TRADES[t]["get"].keys().all(func(k): return FURNITURE.has(k) or PRODUCTS.has(k) or MATERIALS.has(k)) and not MONSTERS.has(t), t)
-	assert(trade_get({"monster": "tr_meadow_bed", "reward": 200}) == {"bed_straw": 2} and job_title({"monster": "tr_meadow_bed"}) == "초원 마을 교역")
+	assert(trade_get({"monster": "tr_meadow_bed", "reward": 200}) == {"linen": 3} and job_title({"monster": "tr_meadow_bed"}) == "초원 마을 교역")
+	var trade_mats: Array = TRADES.values().map(func(t): return t["get"].keys()[0])
+	assert(FURNITURE.values().all(func(fu): return fu["base"].is_empty() and fu["mats"].keys().all(func(m): return m in trade_mats)) and trade_mats.all(func(m): return not MONSTERS.values().any(func(mo): return mo["loot"].has(m))))
+	assert(TRADES.values().all(func(t): return t["give"].keys().all(func(k): return made_on_sale(k) and not UPGRADED.has(k) and not UPGRADED.has(STEP.get(k, "")))), "a 교역 must not need a bought recipe")
 	assert(game_hours(DAY_LENGTH) == 24 and game_hours(DAY_LENGTH / 2.0) == 12)
 	assert(hunt_haul("slime") == {"wildherb": 8, "jelly": 6} and hunt_haul("slime_king") == {"wildherb": 8, "jelly": 6, "fur": 6, "gem": 1})
 	for sk in STEP: # every chain ends at a 1차 within three steps, and no material comes twice in it (makeable counts each step alone)
@@ -2068,7 +2072,7 @@ func _ready() -> void:
 			var ap := _applicant("", sp, r)
 			assert(SKILLS[ap["skill"]]["role"] == role_of(sp) and skill_dmg(ap) > 0 and merc_wage(ap) > 0 and merc_power(ap) > ap["hp"] * ap["atk"] / POWER_DIV)
 	assert(gear_stats("wpn_mine@21")["mag"] > 0 and gear_stats("head_mine@21")["mag"] > 0 and gear_stats("head_mine@11")["mag"] == 0)
-	assert(craft_cost("herb_pouch") == 5 and gold_cost("salve") == 4 and craft_cost("hit_1") == 12 and craft_cost("hit_3") == 48 and craft_cost("bed_straw") == 3)
+	assert(craft_cost("herb_pouch") == 5 and gold_cost("salve") == 4 and craft_cost("hit_1") == 12 and craft_cost("hit_3") == 48 and craft_cost("bed_straw") == 4)
 	assert(craft_cost("head_meadow") == 3 and recipe_gold_cost("salve") == 200 and recipe_gold_cost("tent2") == 1200)
 	assert(PRODUCTS.keys().filter(func(k): return made_on_sale(k)).all(func(k): return gold_cost(k) <= discounted(PRODUCTS[k]["price"], DISCOUNTS[-1]))) # never sold under cost
 	assert(GUILD_RANKS.size() == REP_NEED.size() and DAY_GOALS.size() == REP_NEED.size() and UPGRADE_REP.values().all(func(l): return l < REP_NEED.size()))
@@ -2988,12 +2992,17 @@ func find_request(id: int) -> Variant:
 const PARTY_MAX := 3 # one of each 직업 at most, on any request (2026-12-18 사용자: 3명)
 
 
+# How many may go on a request: one on a 교역 (2026-12-21 사용자 "교역 1사람 보내").
+static func party_cap(j: Dictionary) -> int:
+	return 1 if is_trade(j) else PARTY_MAX
+
+
 # Alive member IDs currently assigned to a request's party.
 func job_party(j: Dictionary) -> Array:
 	var out := []
 	for mid in j.get("party", []):
 		var id := int(mid)
-		if merc_by_id(id) != null and not id in out and out.size() < PARTY_MAX: # an older save's 4th member drops off
+		if merc_by_id(id) != null and not id in out and out.size() < party_cap(j): # an older save's 4th member drops off
 			out.append(id)
 	return out
 
@@ -3023,7 +3032,7 @@ func assign_party(job_id: int, merc_id: int) -> bool:
 	if game_over or j == null or m == null: # out on a request is fine: it counts from the next trip (12-20 사용자 "다음판부터 하게 하면 되잖아")
 		return false
 	var cur := job_party(j)
-	if merc_id in cur or cur.size() >= PARTY_MAX or not role_free(j, m):
+	if merc_id in cur or cur.size() >= party_cap(j) or not role_free(j, m):
 		return false
 	var prev = merc_job(merc_id)
 	if prev != null:
@@ -3089,7 +3098,7 @@ func _find(list: Array, id: int) -> Variant:
 # through the festival poster). One request per monster, kept for good (2026-12-13 사용자: 간격 없이 한꺼번에).
 func _new_job_offer() -> void:
 	var ms := MONSTERS.keys().filter(func(m): return region_open(MONSTERS[m]["region"]) and not MONSTERS[m].has("season") and mon_seen(m))
-	if lv("trade") > 0: # 교역 의뢰는 게시판 C 업그레이드부터 (2026-12-14)
+	if lv("trade") > 0: # 길드 D급에 여관과 같이 (AUTO_OPEN, 2026-12-21)
 		ms += TRADES.keys().filter(func(t): return region_open(TRADES[t]["region"]))
 	var taken := (jobs + job_offers).map(func(o): return o["monster"])
 	for m in ms.filter(func(k): return not k in taken):
@@ -3832,7 +3841,7 @@ func revive(i: int, free := false) -> bool:
 	m.erase("back_to")
 	if q != null:
 		var ids := job_party(q)
-		if ids.size() < PARTY_MAX and role_free(q, m):
+		if ids.size() < party_cap(q) and role_free(q, m):
 			ids.append(int(m["id"]))
 			q["party"] = _by_role(ids)
 	_celebrate(merc_label(m), "", "ui_member")
@@ -3901,7 +3910,7 @@ const TODO := [
 	["사용자 고민 중", "길드원 등급 이름 (7단계 유지, T1~T5 같은 표기로 바꿀지)"],
 	["사용자 고민 중", "여관 세트처럼 돈을 올려 주는 보너스, 침대·장식 소모품 여부"],
 	["사용자 고민 중", "트로피·유물: 화면에서 숨기고 효과도 끔(12-18). 아웃게임 업적으로 옮길지"],
-	["확정, 아직 안 만듦", "교역 의뢰 되살리기: 제작 밸런스를 맞춘 다음 (지금은 길드 C급에 연구에서 열림)"],
+	["밸런스", "교역: 물건 3개 → 가구 재료 3개, 가구 27종에 드는 수가 맞는지(임시)"],
 	["확정, 아직 안 만듦", "다국어: 글자를 아이콘·숫자로 줄여 둔 상태, 번역은 시작 전"],
 	["밸런스", "목표 속도(초원 A급 7일, 숲 A급 14일)가 맞는지: 직접 플레이로 확인"],
 	["밸런스", "제작 비용(판매가 20%)이 맞는지, 현상금을 없앤 뒤 골드가 너무 쌓이지 않는지"],
@@ -4859,35 +4868,35 @@ const INN_FRONT_W := 96.0     # one room's front wall (art/building/inn_front.pn
 const INN_FRONT_X1 := 620.0   # 3층 right end: the rooms' doors stand side by side from here leftwards (2026-12-12 사용자)
 const INN_DOOR_X := INN_FRONT_X1 - INN_FRONT_W / 2.0 # 방1's door, rightmost: the one sleepers go through
 const FURNITURE := {
-	"bed_straw": {"name": "짚 침대", "bed": true, "appeal": 1, "grade": 0, "rank": 0, "mats": {"pelt": 2}, "base": {"rope": 1}},
-	"bed_wood": {"name": "나무 침대", "bed": true, "appeal": 2, "grade": 0, "rank": 1, "mats": {"ore": 2, "pelt": 2}, "base": {"rope": 2}},
-	"bed_feather": {"name": "깃털 침대", "bed": true, "appeal": 3, "grade": 1, "rank": 1, "mats": {"pelt": 4, "ice": 2}, "base": {"tent": 1}},
-	"bed_dragon": {"name": "용비늘 침대", "bed": true, "appeal": 5, "grade": 2, "rank": 3, "mats": {"scale": 2, "pelt": 4}, "base": {"tent": 1}},
-	"deco_plant": {"name": "화분", "bed": false, "appeal": 2, "grade": 0, "rank": 0, "mats": {"wildherb": 3}, "base": {"herb": 1}, "shape": "v2"},
-	"deco_candle": {"name": "촛대", "bed": false, "appeal": 1, "grade": 0, "rank": 0, "mats": {"ore": 1}, "base": {"torch": 1}},
-	"deco_lamp": {"name": "수정등", "bed": false, "appeal": 4, "grade": 1, "rank": 2, "mats": {"frost_crystal": 2, "ice": 2}, "base": {}},
-	"deco_table": {"name": "탁자", "bed": false, "appeal": 2, "grade": 0, "rank": 1, "mats": {"ore": 1, "pelt": 1}, "base": {"rope": 1}, "shape": "h2"},
-	"deco_wardrobe": {"name": "옷장", "bed": false, "appeal": 2, "grade": 0, "rank": 2, "mats": {"ore": 2, "pelt": 2}, "base": {}, "shape": "v2"},
+	"bed_straw": {"name": "짚 침대", "bed": true, "appeal": 1, "grade": 0, "rank": 0, "mats": {"linen": 3}, "base": {}},
+	"bed_wood": {"name": "나무 침대", "bed": true, "appeal": 2, "grade": 0, "rank": 1, "mats": {"timber": 3, "linen": 2}, "base": {}},
+	"bed_feather": {"name": "깃털 침대", "bed": true, "appeal": 3, "grade": 1, "rank": 1, "mats": {"down": 3, "linen": 3}, "base": {}},
+	"bed_dragon": {"name": "용비늘 침대", "bed": true, "appeal": 5, "grade": 2, "rank": 3, "mats": {"goldthread": 3, "brass": 3}, "base": {}},
+	"deco_plant": {"name": "화분", "bed": false, "appeal": 2, "grade": 0, "rank": 0, "mats": {"linen": 3}, "base": {}, "shape": "v2"},
+	"deco_candle": {"name": "촛대", "bed": false, "appeal": 1, "grade": 0, "rank": 0, "mats": {"linen": 2}, "base": {}},
+	"deco_lamp": {"name": "수정등", "bed": false, "appeal": 4, "grade": 1, "rank": 2, "mats": {"down": 3, "linen": 2}, "base": {}},
+	"deco_table": {"name": "탁자", "bed": false, "appeal": 2, "grade": 0, "rank": 1, "mats": {"timber": 3, "linen": 1}, "base": {}, "shape": "h2"},
+	"deco_wardrobe": {"name": "옷장", "bed": false, "appeal": 2, "grade": 0, "rank": 2, "mats": {"timber": 3, "linen": 2}, "base": {}, "shape": "v2"},
 	# 12-15 사용자: 후반에도 열 가구 (새 재료)
-	"fur_stool": {"name": "토끼털 의자", "bed": false, "appeal": 2, "grade": 0, "rank": 1, "mats": {"fur": 3}, "base": {}},
-	"bookshelf": {"name": "책장", "bed": false, "appeal": 5, "grade": 1, "rank": 2, "mats": {"ore": 1, "silk": 2}, "base": {"scroll": 1}, "shape": "h3"},
-	"bone_chair": {"name": "뼈 의자", "bed": false, "appeal": 3, "grade": 1, "rank": 3, "mats": {"bone": 3, "pelt": 1}, "base": {}},
-	"bed_silk": {"name": "비단 침대", "bed": true, "appeal": 4, "grade": 1, "rank": 3, "mats": {"silk": 3, "pelt": 2}, "base": {"tent": 1}},
-	"deco_frostlamp": {"name": "서리 등", "bed": false, "appeal": 6, "grade": 2, "rank": 4, "mats": {"frost_crystal": 3}, "base": {}, "shape": "v2"},
-	"deco_brazier": {"name": "화로", "bed": false, "appeal": 7, "grade": 2, "rank": 4, "mats": {"sulfur": 2, "ore": 3}, "base": {}, "shape": "h2"},
-	"bed_royal": {"name": "왕실 침대", "bed": true, "appeal": 7, "grade": 2, "rank": 4, "mats": {"scale": 3, "silk": 4}, "base": {"tent": 1}},
-	"deco_statue": {"name": "용 조각상", "bed": false, "appeal": 10, "grade": 2, "rank": 4, "mats": {"scale": 4}, "base": {}, "shape": "sq2"},
+	"fur_stool": {"name": "토끼털 의자", "bed": false, "appeal": 2, "grade": 0, "rank": 1, "mats": {"linen": 3}, "base": {}},
+	"bookshelf": {"name": "책장", "bed": false, "appeal": 5, "grade": 1, "rank": 2, "mats": {"timber": 4, "linen": 2}, "base": {}, "shape": "h3"},
+	"bone_chair": {"name": "뼈 의자", "bed": false, "appeal": 3, "grade": 1, "rank": 3, "mats": {"brass": 2, "timber": 3}, "base": {}},
+	"bed_silk": {"name": "비단 침대", "bed": true, "appeal": 4, "grade": 1, "rank": 3, "mats": {"timber": 3, "linen": 6}, "base": {}},
+	"deco_frostlamp": {"name": "서리 등", "bed": false, "appeal": 6, "grade": 2, "rank": 4, "mats": {"down": 5, "linen": 3}, "base": {}, "shape": "v2"},
+	"deco_brazier": {"name": "화로", "bed": false, "appeal": 7, "grade": 2, "rank": 4, "mats": {"goldthread": 3, "brass": 6}, "base": {}, "shape": "h2"},
+	"bed_royal": {"name": "왕실 침대", "bed": true, "appeal": 7, "grade": 2, "rank": 4, "mats": {"goldthread": 5, "brass": 4}, "base": {}},
+	"deco_statue": {"name": "용 조각상", "bed": false, "appeal": 10, "grade": 2, "rank": 4, "mats": {"goldthread": 8, "brass": 6}, "base": {}, "shape": "sq2"},
 	# 12-19 사용자: "칸 모양을 매대처럼 다양하게" — 새 10종 (매력·재료·등급은 임시)
-	"deco_chest": {"name": "보물 상자", "bed": false, "appeal": 3, "grade": 1, "rank": 2, "mats": {"ore": 3}, "base": {}},
-	"deco_globe": {"name": "지구본", "bed": false, "appeal": 4, "grade": 1, "rank": 2, "mats": {"ore": 2}, "base": {"scroll": 1}, "shape": "h2"},
-	"deco_bathtub": {"name": "욕조", "bed": false, "appeal": 4, "grade": 1, "rank": 2, "mats": {"ore": 3, "ice": 1}, "base": {}, "shape": "h2"},
-	"deco_piano": {"name": "피아노", "bed": false, "appeal": 5, "grade": 1, "rank": 3, "mats": {"bone": 2, "ore": 2}, "base": {}, "shape": "h2"},
-	"deco_sofa": {"name": "소파", "bed": false, "appeal": 5, "grade": 1, "rank": 2, "mats": {"pelt": 3, "silk": 2}, "base": {}, "shape": "L3"},
-	"deco_roundtable": {"name": "둥근 식탁", "bed": false, "appeal": 5, "grade": 1, "rank": 2, "mats": {"ore": 2, "pelt": 2}, "base": {"rope": 1}, "shape": "sq2"},
-	"deco_fireplace": {"name": "벽난로", "bed": false, "appeal": 7, "grade": 2, "rank": 3, "mats": {"ore": 4, "sulfur": 2}, "base": {}, "shape": "h3"},
-	"deco_aquarium": {"name": "수조", "bed": false, "appeal": 7, "grade": 2, "rank": 3, "mats": {"ice": 3, "jelly": 2}, "base": {}, "shape": "v3"},
-	"deco_weaponrack": {"name": "무기 걸이", "bed": false, "appeal": 7, "grade": 2, "rank": 3, "mats": {"ore": 4, "bone": 2}, "base": {}, "shape": "T4"},
-	"deco_bigrug": {"name": "큰 카펫", "bed": false, "appeal": 8, "grade": 2, "rank": 3, "mats": {"fur": 4, "silk": 3}, "base": {}, "shape": "r23"},
+	"deco_chest": {"name": "보물 상자", "bed": false, "appeal": 3, "grade": 1, "rank": 2, "mats": {"timber": 4, "linen": 1}, "base": {}},
+	"deco_globe": {"name": "지구본", "bed": false, "appeal": 4, "grade": 1, "rank": 2, "mats": {"brass": 3, "timber": 2}, "base": {}, "shape": "h2"},
+	"deco_bathtub": {"name": "욕조", "bed": false, "appeal": 4, "grade": 1, "rank": 2, "mats": {"brass": 4, "timber": 2}, "base": {}, "shape": "h2"},
+	"deco_piano": {"name": "피아노", "bed": false, "appeal": 5, "grade": 1, "rank": 3, "mats": {"brass": 4, "timber": 4}, "base": {}, "shape": "h2"},
+	"deco_sofa": {"name": "소파", "bed": false, "appeal": 5, "grade": 1, "rank": 2, "mats": {"down": 4, "linen": 4}, "base": {}, "shape": "L3"},
+	"deco_roundtable": {"name": "둥근 식탁", "bed": false, "appeal": 5, "grade": 1, "rank": 2, "mats": {"timber": 4, "linen": 3}, "base": {}, "shape": "sq2"},
+	"deco_fireplace": {"name": "벽난로", "bed": false, "appeal": 7, "grade": 2, "rank": 3, "mats": {"brass": 5, "timber": 3}, "base": {}, "shape": "h3"},
+	"deco_aquarium": {"name": "수조", "bed": false, "appeal": 7, "grade": 2, "rank": 3, "mats": {"brass": 5, "timber": 3}, "base": {}, "shape": "v3"},
+	"deco_weaponrack": {"name": "무기 걸이", "bed": false, "appeal": 7, "grade": 2, "rank": 3, "mats": {"brass": 5, "timber": 3}, "base": {}, "shape": "T4"},
+	"deco_bigrug": {"name": "큰 카펫", "bed": false, "appeal": 8, "grade": 2, "rank": 3, "mats": {"down": 6, "linen": 6}, "base": {}, "shape": "r23"},
 }
 # Floor piece shapes (no turning). ㄴ·T 모양도 됨 (12-19 사용자가 12-12 "ㄱ·ㄴ 없음"을 뒤집음). 모두 가운데 3줄(x 1~3)에 들어감.
 const FURN_SHAPES := {"1": [Vector2i(0, 0)], "h2": [Vector2i(0, 0), Vector2i(1, 0)], "v2": [Vector2i(0, 0), Vector2i(0, 1)],
@@ -5473,7 +5482,7 @@ func _update_lab(delta: float) -> void:
 # No inspector: the guild moves up the moment every goal since the last promotion is met.
 # 연구 탭 묶음의 머리(공방)는 사지 않고 길드 등급이 되면 저절로 열림 (2026-12-12 사용자).
 # 호프 개장은 직접 누름 (2026-12-13 사용자: 퀘스트가 안내)
-const AUTO_OPEN := ["workshop", "inn"] # 다락방도 길드 D급이면 저절로 (2026-12-15 사용자: 연구 탭 [여관][길드] 없앰)
+const AUTO_OPEN := ["workshop", "inn", "trade"] # 다락방도 길드 D급이면 저절로 (2026-12-15 사용자: 연구 탭 [여관][길드] 없앰)
 
 
 func _auto_open() -> void:
@@ -6626,7 +6635,7 @@ func save_game() -> void:
 		var ok := f.store_string(JSON.stringify({"wallet": wallet, "levels": levels, "backroom": back,
 			"orders": orders, "stats": stats, "game_time": game_time, "red_days": red_days, "next_due_day": next_due_day,
 			"research": research_lv, "researching": researching, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "region_day": region_day, "learned_recipes": learned_recipes, 
-			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "cut5_v": 1, "cut6_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 4, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
+			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "cut5_v": 1, "cut6_v": 1, "trade_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 4, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
 			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
 			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread, "reports": reports, "reports_unread": reports_unread, "fall_v": 1, "gear_bag": gear_bag, "gear_shop": gear_shop, "drop_v": 1, "gear_v": 5, "applicants": applicants, "applied": applied, "boxes": boxes}))
 		f.close()
@@ -6758,6 +6767,8 @@ func load_game() -> void:
 		for k in CUT6_UPGRADES:
 			for l in clampi(int(levels.get(k, 0)), 0, 99):
 				gift_refund += int(floor(CUT6_UPGRADES[k][0] * PRICE_SCALE * pow(CUT6_UPGRADES[k][1], l)))
+	if not data.has("trade_v"): # 교역 opens by itself now (2026-12-21)
+		gift_refund += 800 * clampi(int(levels.get("trade", 0)), 0, 1)
 	wallet += scribe_refund + gift_refund # 남은 명예("honor")는 골드로 바꾸지 않음: 한꺼번에 들어오면 돈이 남아돎 (2026-12-20)
 	var stt: Dictionary = data.get("sold_total", {})
 	for k in stt:
@@ -7014,7 +7025,7 @@ func load_game() -> void:
 		for mid in (q.get("party", []) if q.get("party", []) is Array else []):
 			var id := int(mid)
 			var mm = merc_by_id(id)
-			if mm != null and not seen_party.has(id) and clean.size() < PARTY_MAX \
+			if mm != null and not seen_party.has(id) and clean.size() < party_cap(q) \
 					and not clean.any(func(c): return role_of(str(merc_by_id(c)["sprite"])) == role_of(str(mm["sprite"]))): # one of each 직업: the first stays
 				seen_party[id] = true
 				clean.append(id)
