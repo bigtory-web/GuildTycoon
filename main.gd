@@ -846,7 +846,9 @@ const MERC_NAMES := ["레온", "미라", "카일", "세라", "도윤", "에린",
 # emergency quests: a sudden horde in a region, pinned "!!" on the map
 const LOOT_SPAN := [1.0, 1.25] # a hunt's loot rolls between these × its bundles
 const REST_TIME := 60.0 # 돌아오면 성공·실패 모두 쉼 (12-19 사용자 "복귀하면 바로 안보내고 휴식시간 있게", 임시)
-const DISPATCH_FEE := [5, 10, 18, 28, 40] # 출동비 per member, by region (12-19 사용자 "물약은 제거하고 출동할때마다 다시 골드나가게", 임시)
+const TRADE_FEE := [5, 10, 18, 28, 40] # 출동비 per member of a trade, by region (12-19 사용자, 임시)
+const HUNT_FEE := [30, 50, 80, 120, 180] # of a hunt: 일반 as is, 중간 ×2, 보스 ×10/3; 슬라임 alone stays cheap, so there is always one to afford
+const SLIME_FEE := 10 # (12-20 사용자 40-1: "슬라임 토벌만 저렴하게", "다음부터는 의미가 있어야돼 그래도", 임시)
 const JOB_LEN := 3 # 의뢰 2~3분 (2026-12-12 사용자): about 3× the old trip, so one job counts as 3 (reward, loot, region, exp, audit)
 const REWARD_PER_POWER := 1.0 # the job's worth
 const REGION_FEE := {"meadow": 0.3} # a region's job worth (so its bounties) × this (2026-12-13 사용자: 초원 의뢰비 크게 낮춤)
@@ -3065,7 +3067,17 @@ func edit_job(id: int, supply := "", guard := true, stamina := "") -> void:
 
 
 func dispatch_fee(o: Dictionary) -> int: # what sending its party costs, each time
-	return DISPATCH_FEE[maxi(FORGE_REGION_ORDER.find(job_region(o)), 0)] * job_party(o).size()
+	return member_fee(o["monster"]) * job_party(o).size()
+
+
+static func member_fee(key: String) -> int:
+	var i := maxi(FORGE_REGION_ORDER.find(mdef(key)["region"]), 0)
+	if TRADES.has(key):
+		return TRADE_FEE[i]
+	if key == "slime":
+		return SLIME_FEE
+	var md: Dictionary = MONSTERS[key]
+	return roundi(HUNT_FEE[i] / 3.0) * 10 if md.get("deep", false) else HUNT_FEE[i] * (2 if md.get("mid", false) else 1)
 
 
 func _rest(m: Dictionary) -> void:
