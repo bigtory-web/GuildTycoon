@@ -2277,12 +2277,13 @@ func _chip_pressed(act: String) -> void:
 		_show_letter()
 		return
 	panel.visible = true
-	if act == "부활": # 관리 탭의 [길드원]: 쓰러진 사람이 흐리게, 골라서 부활
-		act = "관리"
-		panel._store_go("관리", "merc")
-	if act == "상자": # 관리 [장비]의 [상자]
-		act = "관리"
-		panel._store_go("관리", "merc")
+	if act == "부활": # 길드원 탭의 [길드원]: 쓰러진 사람이 흐리게, 골라서 부활
+		act = "길드원"
+		panel._store_go("길드원", "merc")
+		panel.merc_page = "merc"
+	if act == "상자": # 길드원 탭 [장비]의 [상자]
+		act = "길드원"
+		panel._store_go("길드원", "merc")
 		panel.merc_page = "gear"
 		panel.gear_view = "box"
 	for i in panel.tabs.get_tab_count():
@@ -3945,7 +3946,7 @@ const TODO := [
 	["밸런스", "몬스터 지역마다 일반 3·중간 2(C)·보스 1(B)로 바꾼 뒤 의뢰 수·난이도"],
 	["밸런스", "가구·행사 부품을 올릴 때 바로 만들면서 재료가 상품과 겹치는지 (우선순위로 충분한지)"],
 	["확인 안 함", "예전 세이브: 6×6 토벌 판에서 커진 포스터가 다시 붙는지, 자리 없으면 새 의뢰로 돌아가는지"],
-	["확인 안 함", "관리 [길드원]에서 쓰러진 길드원 골라 부활, 자동 부활 마크"],
+	["확인 안 함", "길드원 탭에서 쓰러진 길드원 골라 부활, 자동 부활 마크"],
 	["확인 안 함", "제작 [상품]: 공방 있는 세이브에서 사 오는 상품 정보 칸"],
 	["확인 안 함", "요리사 NPC가 화덕 옆에서 요리할 때만 요리 동작인지"],
 	["확인 안 함", "거리 호버팁 n시간, 연구 중 n시간 글자"],
@@ -5562,7 +5563,7 @@ const QUESTS := [
 	["ui_gold", "물건 팔기", 10], # opens the 의뢰 tab
 	["ui_member", "길드원 고용", 0], # 12-19 사용자: 출동 전에 고용
 	["ui_bounty", "길드원 넣고 출동", 0],
-	["ui_bounty", "토벌 1회 완료", 0],
+	["ui_bounty", "토벌 1회 완료", 0], # done once a party is out (12-20 사용자 "보내는 것만으로도 클리어")
 	["ui_moon", "내일 아침 E급 승급", 0], # 2일차: 2층 appears with E급
 	["ui_upg_pub", "연구: 호프 개장", 0],
 	["dish_beer", "연구: 맥주", 0], # no pub guests until then
@@ -5593,7 +5594,7 @@ func quest_count() -> int: # progress toward a quest's goal
 
 
 # Tapping the quest line opens the screen where it is done (2026-12-13 사용자). "" = nothing to press for it.
-const QUEST_TAB := ["진열", "", "관리", "의뢰", "", "", "연구", "연구", "", "연구", "메뉴판"] # 메뉴판: a 진열 page, 관리: [길드원]
+const QUEST_TAB := ["진열", "", "길드원", "의뢰", "", "", "연구", "연구", "", "연구", "메뉴판"] # 메뉴판: a 진열 page, 길드원: [고용]
 var quest_rect := Rect2()
 
 
@@ -5607,8 +5608,9 @@ func _quest_go() -> void:
 		panel.upg_pick = "u:pub:1" if quest == 6 else "r:r_beer" if quest == 7 else "r:r_pudding"
 	elif tab == "메뉴판":
 		panel.show_left("메뉴판")
-	elif tab == "관리":
-		panel._store_go("관리", "merc")
+	elif tab == "길드원":
+		panel._store_go("길드원", "merc")
+		panel.merc_page = "hire"
 	panel.refresh()
 
 
@@ -5618,7 +5620,7 @@ func _quest_done() -> bool:
 		1: return records["sold"] >= QUESTS[1][2]
 		2: return not mercs.is_empty()
 		3: return job_offers.any(func(q): return q.get("go", false)) or not jobs.is_empty() or today.get("jobs", 0) > 0
-		4: return today.get("jobs", 0) > 0 or hunts.values().any(func(n): return n > 0)
+		4: return not jobs.is_empty() or today.get("jobs", 0) > 0 or hunts.values().any(func(n): return n > 0)
 		5: return rep_level() >= 1
 		6: return lv("pub") > 0
 		7: return rlv("r_beer") > 0
@@ -6617,9 +6619,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				if e.pressed and rect_of(ids[i]).has_point(p):
 					open_slot_panel(ids[i])
 					return
-			if e.pressed and lv("workshop") > 0 and FORGE_RECT.has_point(p): # 장비는 관리 [길드원]에서 입힘 (12-18)
-				panel._store_go("관리", "merc")
-				_chip_pressed("관리")
+			if e.pressed and lv("workshop") > 0 and FORGE_RECT.has_point(p): # 장비는 길드원 탭 [길드원]에서 입힘 (12-18)
+				panel._store_go("길드원", "merc")
+				panel.merc_page = "merc"
+				_chip_pressed("길드원")
 				return
 			if e.pressed and BOARD.grow(2).has_point(p) and not quest_hides_jobs():
 				_chip_pressed("의뢰")

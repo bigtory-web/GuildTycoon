@@ -14,6 +14,10 @@ $main = [IO.File]::ReadAllText("$src\main.gd") + [IO.File]::ReadAllText("$src\to
 if ($fresh) { & $godot --headless --path $dst --import 2>$null | Out-Null }
 Remove-Item "$env:APPDATA\Godot\app_userdata\CS Shot\save*.json" -ErrorAction SilentlyContinue
 $env:CS_TABS = $Tabs; $env:CS_OUT = $scratch.Replace("\", "/"); $env:CS_HOUR = $Hour; $env:CS_START = $Start
-$p = Start-Process $godot -ArgumentList "--path", "`"$dst`"" -RedirectStandardOutput "$scratch\shot_out.txt" -RedirectStandardError "$scratch\shot_err.txt" -PassThru -WindowStyle Hidden
+$args_ = @("--path", "`"$dst`"")
+Add-Type -AssemblyName System.Windows.Forms
+$other = [System.Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1 # not the monitor the user works on (12-20)
+if ($other) { $args_ += @("--position", "$($other.Bounds.X + 16),$($other.Bounds.Y + 16)") }
+$p = Start-Process $godot -ArgumentList $args_ -RedirectStandardOutput "$scratch\shot_out.txt" -RedirectStandardError "$scratch\shot_err.txt" -PassThru -WindowStyle Hidden
 if (-not $p.WaitForExit(60000)) { $p.Kill(); "TIMEOUT" }
 Get-Content "$scratch\shot_err.txt" -Encoding utf8 | Select-String "SCRIPT|ERROR|at: " | Select-Object -First 12

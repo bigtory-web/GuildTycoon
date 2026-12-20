@@ -144,7 +144,7 @@ func _physics_process(_d: float) -> void:
 		panel.turn_btn.visible = true
 		panel._set_hover(panel.palette_key, Vector2i(4, 2))
 	if _s_f == _s_start - 2 and OS.get_environment("CS_SEL") != "": # 창고 [트로피] with this entry picked, scrolled to it
-		panel._store_go("관리", "trophy")
+		panel._store_go("길드원", "trophy")
 		panel.order_sel = OS.get_environment("CS_SEL")
 		panel.refresh()
 	if _s_f == _s_start - 1 and OS.get_environment("CS_SEL").begins_with("relic:"):
@@ -224,6 +224,14 @@ func _physics_process(_d: float) -> void:
 			o["won"] = 3
 			o["lost"] = 1
 		jobs_version += 1
+		panel.refresh()
+	if _s_f == _s_start - 3 and OS.get_environment("CS_MPAGE") != "": # 길드원 tab page: merc / hire / gear; CS_NOMERC, CS_NOAPP empty a list
+		panel.merc_page = OS.get_environment("CS_MPAGE")
+		if OS.get_environment("CS_NOMERC") != "":
+			mercs.clear()
+		if OS.get_environment("CS_NOAPP") != "":
+			applicants.clear()
+		panel.merc_seen = ""
 		panel.refresh()
 	if _s_f == _s_start - 6 and OS.get_environment("CS_WINS") != "" and not mercs.is_empty(): # big record numbers
 		mercs[0]["wins"] = 123
@@ -490,7 +498,7 @@ func _physics_process(_d: float) -> void:
 			if want.size() > 2 and want[2] != "": # the same key picks the list item on 제작 / 창고
 				panel.craft_sel = want[2]
 				panel.order_sel = want[2]
-				if want[0] in ["관리", "제작"] and (MATERIALS.has(want[2]) or PRODUCTS.has(want[2]) and not PRODUCTS[want[2]].get("craft", false)): # the 창고 group that holds the key
+				if want[0] in ["길드원", "제작"] and (MATERIALS.has(want[2]) or PRODUCTS.has(want[2]) and not PRODUCTS[want[2]].get("craft", false)): # the 창고 group that holds the key
 					var sc: String = "mat" if MATERIALS.has(want[2]) else "pub" if PRODUCTS[want[2]]["storage"] == "pub" else "goods" # bought shelf goods: 제작 [상품]
 					panel._store_go("제작" if sc == "goods" else panel.STORE_HOST[sc], sc)
 		if step == 12 and _s_tabs[i].split(":").size() > 3 and panel.tabs.get_current_tab_control() is ScrollContainer:

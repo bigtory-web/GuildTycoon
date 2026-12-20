@@ -12,6 +12,7 @@ const SWING := 0.25      # seconds a face leans in before its blow, and back aft
 const LINE := 18.0       # height of a log line
 const LOG_LINES := 4     # 12-20 사용자: "텍스트 로그는 4칸까지 정도만 해도 충분"
 const FACE := Rect2(19, 16, 26, 26) # a member's face in frame 0 (as on the 길드원 list)
+const FIGHT := 0.2       # the last part of a trip that is the fight, the rest is the way there (12-20 사용자: 10시간이면 8시간은 가고 승부는 짧게)
 const MIN_HIT := 0.3     # no more than about three hits a second; a hopeless party's blows are bundled
 
 var main: Node
@@ -83,14 +84,15 @@ static func plan_fight(heroes: Array, mhp: int, n: int, T: float, win: bool, mat
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var units := float(n) if win else n * rng.randf_range(0.35, 0.85)
-	var d := T / units # seconds per monster
+	var before := ceilf(units) - 1.0 # beaten whole
+	var d := T / (before + 1.0 - FIGHT * (1.0 - (units - before))) # seconds per monster; a losing party falls within its last fight, not on the way
 	var raw := {"hits": 1, "every": every, "atks": heroes.map(func(h): return float(h["atk"])), "dmgs": heroes.map(func(h): return float(h.get("dmg", 0)))}
 	var hits := 0
 	var left := mhp
 	while left > 0: # blow by blow: the 스킬 ones count more
 		left -= mon_damage(raw, 0, hits)
 		hits += 1
-	var fight := maxf(clampf(hits * 1.2, d * 0.65, d * 0.85), d - 3.0) # a long walk in would be an empty screen
+	var fight := d * FIGHT
 	var shown := clampi(hits, 1, maxi(1, int(fight / MIN_HIT)))
 	var up := 1.0 # fewer blows shown than needed: each shows bigger
 	if shown < hits:
@@ -195,7 +197,9 @@ func _draw() -> void:
 	var hp := party_hp(p, int(p["all_blows"]) if ended else _blows_by(p, e))
 	_bar(Rect2(10, 10, half, 16), hp / maxf(p["full"], 1.0), str(hp), Color(0.35, 0.78, 0.35), false)
 	var mh := 0 if dead else mon_hp(p, i, landed)
-	_bar(Rect2(size.x - 10 - half, 10, half, 16), mh / float(p["mhp"]), str(mh), Color(0.85, 0.3, 0.25), true)
+	var there: bool = ended or u >= p["walk"] - 0.4 # until then only the party is on the screen
+	if there:
+		_bar(Rect2(size.x - 10 - half, 10, half, 16), mh / float(p["mhp"]), str(mh), Color(0.85, 0.3, 0.25), true)
 
 	# the faces: each leans in as it strikes, shakes and flashes as it is struck
 	var lean := []
@@ -226,9 +230,10 @@ func _draw() -> void:
 		_face(Rect2(x, floor_y - px, px, px), hs[h]["tex"], FACE, gold, hurt[h], fallen)
 	var mx := size.x - 10.0 - mpx - mon_lean * 10.0
 	var vs := get_theme_default_font().get_string_size("VS", HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	_text(Vector2((10.0 + main.PARTY_MAX * (px + 4.0) + size.x - 10.0 - mpx - vs) / 2.0, floor_y - px / 2.0 + 8.0), "VS", Color(1.0, 0.85, 0.4), 1.0, 22)
-	var coming := clampf(u / minf(p["walk"], 0.4), 0.0, 1.0) if not ended else 1.0
-	if not (dead and (won or mon_hurt > 0.5)):
+	if there:
+		_text(Vector2((10.0 + main.PARTY_MAX * (px + 4.0) + size.x - 10.0 - mpx - vs) / 2.0, floor_y - px / 2.0 + 8.0), "VS", Color(1.0, 0.85, 0.4), 1.0, 22)
+	var coming := clampf((u - p["walk"]) / 0.4 + 1.0, 0.0, 1.0) if not ended else 1.0
+	if there and not (dead and (won or mon_hurt > 0.5)):
 		_face(Rect2(mx + (1.0 - coming) * 100.0, floor_y - mpx, mpx, mpx), p["mon"], Rect2(Vector2.ZERO, p["mon"].get_size()), red, mon_hurt, dead)
 	if p["n"] > 1:
 		_text(Vector2(size.x / 2.0 + 8.0, 42), "%d/%d" % [int(p["n"]) if won else i + int(dead), p["n"]], Color(0.8, 0.72, 0.6), 1.0, 12)
