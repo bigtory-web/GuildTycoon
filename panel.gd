@@ -1463,7 +1463,9 @@ func _trip(parent: Control, id: int) -> void:
 	h.modulate.a = 0.0
 	parent.add_child(_ignore(h))
 	_ignore(bar)
-	trips.append({"id": id, "box": h, "bar": bar})
+	var blue := _flat(REST_COL, REST_COL, 0, 0)
+	blue.set_expand_margin_all(-1)
+	trips.append({"id": id, "box": h, "bar": bar, "blue": blue, "gold": bar.get_theme_stylebox("fill")})
 
 
 func _refresh_trips() -> void:
@@ -1471,10 +1473,19 @@ func _refresh_trips() -> void:
 	for t in trips:
 		var j = main.find_request(t["id"])
 		var out: bool = j != null and j.get("state", "") == "taken"
-		t["box"].modulate.a = 1.0 if out else 0.0
+		var rest := 0.0 # else the longest rest in the party, shown blue in the same place
+		if j != null and not out:
+			for mid in main.job_party(j):
+				var rm = main.merc_by_id(mid)
+				if rm != null and rm["state"] == "rest":
+					rest = maxf(rest, float(rm["rest_t"]))
+		t["box"].modulate.a = 1.0 if out or rest > 0.0 else 0.0
+		t["bar"].add_theme_stylebox_override("fill", t["gold"] if out else t["blue"])
+		if rest > 0.0:
+			t["bar"].value = 1.0 - rest / S.REST_TIME
 		if t.has("ai"):
 			t["ai"].modulate.a = 1.0 if j != null and j.get("go", false) and not main.job_party(j).is_empty() else 0.0
-			t["tl"].text = "%d시간" % S.game_hours(float(j["t"])) if out else ""
+			t["tl"].text = "%d시간" % S.game_hours(float(j["t"]) if out else rest) if out or rest > 0.0 else ""
 		if out:
 			var t0: float = j["t0"] if j.has("t0") else S.job_time(j)
 			t["bar"].value = 1.0 - float(j["t"]) / maxf(t0, 0.001)
@@ -1519,9 +1530,12 @@ func _bar_wins(bar: ProgressBar, k: String) -> void:
 	l.text = "" if p["grade"] >= S.GRADES.size() - 1 else "%d/%d" % [int(p.get("n", 0)), S.GRADE_WINS[p["grade"]]]
 
 
-func _gauge_skin(bar: ProgressBar) -> void:
+const REST_COL := Color(0.35, 0.65, 1.0) # the rest gauges (the trip gauges are yellow)
+
+
+func _gauge_skin(bar: ProgressBar, col := Color(1.0, 0.82, 0.25)) -> void:
 	bar.add_theme_stylebox_override("background", _flat(Color(0.03, 0.02, 0.01), Color(0.78, 0.62, 0.38), 1, 0))
-	var fill := _flat(Color(1.0, 0.82, 0.25), Color(1.0, 0.82, 0.25), 0, 0)
+	var fill := _flat(col, col, 0, 0)
 	fill.set_expand_margin_all(-1) # inside the outline
 	bar.add_theme_stylebox_override("fill", fill)
 
@@ -4577,6 +4591,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var p_ids: Array = main.job_party(o)
 	var cap: int = S.PARTY_MAX
 	var zzs := []
+	var rbs := [] # [member id, its rest gauge]
 	var slots := [] # [member id, its slot button] of the filled slots
 	for i in cap: # filled slots first, then the empty ones: no fixed 직업 per slot (2026-12-18 사용자: 3명)
 		var scol := VBoxContainer.new()
@@ -4598,6 +4613,14 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 			zz.visible = m != null and m["state"] == "rest"
 			slot_btn.add_child(zz)
 			zzs.append([mid, zz])
+			var rb := ProgressBar.new() # under the face: this member's rest left (blue, only while resting)
+			rb.show_percentage = false
+			rb.max_value = 1.0
+			rb.step = 0.0
+			rb.custom_minimum_size = Vector2(0, 5)
+			_gauge_skin(rb, REST_COL)
+			rb.modulate.a = 0.0
+			rbs.append([mid, rb])
 			slot_btn.tooltip_text = _merc_tip(m) if m != null else ""
 			slot_btn.toggle_mode = true # a tap only picks (gold edge); the X right of the third slot takes the member out
 			slots.append([mid, slot_btn])
@@ -4611,6 +4634,8 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 				party_sel = Vector2i(-1, -1)
 				_open_pick("party"))
 		scol.add_child(slot_btn)
+		if i < p_ids.size():
+			scol.add_child(_ignore(rbs.back()[1]))
 		prow.add_child(scol)
 	var xb := Button.new() # right of the third slot: takes the picked member out
 	xb.focus_mode = Control.FOCUS_NONE
@@ -4647,7 +4672,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var go := _auto_toggle(box, "자동 출동", func(v): # the party leaves and repeats by itself
 		main.set_go(id, v)
 		refresh())
-	side = {"id": id, "o": o, "pwr": pwr, "cnt": cnt, "detail": detail, "zzs": zzs, "slots": slots, "xb": xb, "go": go, "haul": haul, "give": give, "gets": gets}
+	side = {"id": id, "o": o, "pwr": pwr, "cnt": cnt, "detail": detail, "zzs": zzs, "rbs": rbs, "slots": slots, "xb": xb, "go": go, "haul": haul, "give": give, "gets": gets}
 
 
 # A 36 px pick cell of the hunt card (party, potions): a dark square, gold edge while picked.
@@ -4731,6 +4756,12 @@ func _refresh_jobs() -> void:
 			sp[1].set_pressed_no_signal(is_sel) # a tap on the picked slot does not un-pick it
 			sel_on = sel_on or is_sel
 		side["xb"].visible = sel_on
+		for rp in side["rbs"]:
+			var rm = main.merc_by_id(rp[0])
+			var resting: bool = rm != null and rm["state"] == "rest"
+			rp[1].modulate.a = 1.0 if resting else 0.0
+			if resting:
+				rp[1].value = 1.0 - float(rm["rest_t"]) / S.REST_TIME
 		for zp in side["zzs"]:
 			var zm = main.merc_by_id(zp[0])
 			zp[1].visible = zm != null and zm["state"] == "rest"
