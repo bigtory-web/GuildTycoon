@@ -594,8 +594,9 @@ func _draw_craft_card(b: Button, k: String) -> void:
 		return
 	if furn:
 		var fu := _by_hand(k)
-		b.draw_string(get_theme_default_font(), Vector2(40, 16), fu["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
-		_draw_segs(b, Vector2(40, 33), [["gold", "+%d" % fu["appeal"], GOLD_COL] if S.FURNITURE.has(k) else ["up", _part_short(k), GOLD_COL], _cost_seg(k)], b.size.x - 4)
+		var room := _draw_price(b, _cost_seg(k), 24.0) # left of the priority box
+		_draw_name(b, fu["name"], b.size.x - 44 - room)
+		_draw_segs(b, Vector2(40, 33), [["gold", "+%d" % fu["appeal"], GOLD_COL] if S.FURNITURE.has(k) else ["up", _part_short(k), GOLD_COL]], b.size.x - 4)
 		_draw_prio(b, int(main.craft_settings[k]["prio"]), true, false)
 		return
 	var nm: String = S.PRODUCTS[k]["name"]
@@ -606,8 +607,8 @@ func _draw_craft_card(b: Button, k: String) -> void:
 		_draw_role(b, Vector2(b.size.x - 30, 4), S.gear_role(k))
 		_draw_segs(b, Vector2(40, 33), [["atk", "+%d" % st["atk"], Color(1.0, 0.72, 0.45)] if st["atk"] > 0 else ["hp", "+%d" % st["hp"], Color(0.6, 0.95, 0.6)], _cost_seg(k)], b.size.x - 4)
 		return
-	b.draw_string(get_theme_default_font(), Vector2(40, 16), nm, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
-	_draw_segs(b, Vector2(40, 33), [_cost_seg(k)]) # made as it is used: its cost and priority
+	var room2 := _draw_price(b, _cost_seg(k), 24.0) # made as it is used: its cost (left of the priority box)
+	_draw_name(b, nm, b.size.x - 44 - room2)
 	_draw_prio(b, int(main.craft_settings[k]["prio"]), true, false) # a bought good too: no materials to share, same look
 
 
@@ -617,9 +618,10 @@ func _cost_seg(k: String) -> Array: # 제작: what one costs me (the sale price 
 
 func _draw_gem_craft_card(b: Button, gem: String) -> void:
 	_card_icon(b, _gem_tex(gem), _gem_edge(gem))
-	b.draw_string(get_theme_default_font(), Vector2(40, 16), S.gem_name(gem).replace(" 보석", ""), HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
+	var room := _draw_price(b, _cost_seg(gem))
+	_draw_name(b, S.gem_name(gem).replace(" 보석", ""), b.size.x - 44 - room)
 	var n: int = main.gems.get(gem, 0)
-	_draw_segs(b, Vector2(40, 33), [["box", "%d" % n, Color.WHITE if n > 0 else EMPTY_COL], _cost_seg(gem)], b.size.x - 4)
+	_draw_segs(b, Vector2(40, 33), [["box", "%d" % n, Color.WHITE if n > 0 else EMPTY_COL]], b.size.x - 4)
 
 
 # The pane for a 보석: what it takes (원석, or three loose ones of the level below), what it does, [깎기] or [합치기].
@@ -3152,9 +3154,9 @@ func _draw_furn_card(b: Button, k: String) -> void:
 	_card_icon(b, _top_tex(k, _furn_tex(k)), S.RARITY_COLORS[fu["grade"]])
 	var font := get_theme_default_font()
 	var shape: Array = S.furn_shape(k)
-	b.draw_string(font, Vector2(40, 16), fu["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 48 - _shape_width(shape) * 8, 12, Color.WHITE)
+	var room := _draw_price(b, ["gold", "+%d" % fu["appeal"], GOLD_COL], 11.0 + _shape_width(shape) * 8) # left of the shape mark
+	_draw_name(b, fu["name"], b.size.x - 44 - room)
 	_draw_shape_mark(b, shape)
-	_draw_segs(b, Vector2(40, 33), [["gold", "+%d" % fu["appeal"], GOLD_COL]])
 
 
 func _refresh_inn() -> void:
@@ -3491,11 +3493,12 @@ func _menu_input(e: InputEvent) -> void:
 func _draw_menu_card(b: Button, k: String) -> void:
 	var deco: bool = S.PRODUCTS.has(k)
 	_card_icon(b, _icon(k), _item_edge(k) if deco else Color(0.75, 0.55, 0.3))
-	b.draw_string(get_theme_default_font(), Vector2(40, 16), S.PRODUCTS[k]["name"] if deco else S.DISHES[k]["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44, 12, Color.WHITE)
+	var room := 0.0 if deco else _draw_price(b, ["gold", "%d" % main.dish_price_now(k), GOLD_COL])
+	_draw_name(b, S.PRODUCTS[k]["name"] if deco else S.DISHES[k]["name"], b.size.x - 44 - room)
 	if deco:
 		_draw_segs(b, Vector2(40, 33), [["emote_love", "%d" % S.deco_appeal(k), APPEAL_COL]])
 	else:
-		_draw_segs(b, Vector2(40, 33), [["gold", "%d" % main.dish_price_now(k), GOLD_COL], ["emote_love", "%d" % main.dish_appeal(k), APPEAL_COL]])
+		_draw_segs(b, Vector2(40, 33), [["emote_love", "%d" % main.dish_appeal(k), APPEAL_COL]])
 
 
 func _refresh_menu() -> void:
@@ -3581,10 +3584,10 @@ func _gem_fx(gem: String) -> String:
 	var g: Dictionary = S.GEMS[kind]
 	match kind:
 		"atk":
-			return "공격 +%d · 모든 특징 +%d" % [int(g["atk"][i]), int(g["power"][i])]
+			return "+%d · 모든 특징 +%d" % [int(g["atk"][i]), int(g["power"][i])] # the chip before it carries the 공격 icon
 		"hp":
-			return "체력 +%d · 성공 +%d%%" % [int(g["hp"][i]), int(round(float(g["surv"][i]) * 100.0))]
-	return "%s +%d" % [S.TRAIT_NAMES[S.TRAIT_GEM.find_key(kind)], int(g["power"][i])]
+			return "+%d · 성공 +%d%%" % [int(g["hp"][i]), int(round(float(g["surv"][i]) * 100.0))] # the chip before it carries the 체력 icon
+	return "+%d" % int(g["power"][i]) # the chip before it carries the 특징 icon
 
 
 func _gem_keys() -> Array:
@@ -3593,12 +3596,6 @@ func _gem_keys() -> Array:
 		for i in S.GEM_LEVELS:
 			out.append("%s_%d" % [kind, i + 1])
 	return out
-
-
-func _forge_stat_text(st: Dictionary, plus := 0, kind := "") -> String:
-	if kind == "weapon":
-		return "공격 +%d" % (int(st["atk"]) + plus * S.FORGE_ATK)
-	return "체력 +%d" % (int(st["hp"]) + plus * S.FORGE_HP)
 
 
 func _forge_item_tip(key: String) -> String: # the name only (2026-12-20 사용자: 호버팁은 이름과 설명)
@@ -3796,10 +3793,11 @@ func _draw_forge_card(b: Button, k: String) -> void:
 	var st: Dictionary = S.gear_stats(k)
 	_card_icon(b, _icon(k), S.RARITY_COLORS[clampi(int(st["tier"]) - 1, 0, 2)])
 	b.set_meta("key", "") # the card's own tip, not the plain item one
-	b.draw_string(font, Vector2(40, 16), st["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - (58 if S.gear_role(k) < 0 else 72), 12, Color.WHITE)
+	var room := _draw_price(b, ["gold", "%d" % st["price"], GOLD_COL], 20.0 if S.gear_role(k) < 0 else 34.0) # left of the danger and 직업 marks
+	_draw_name(b, st["name"], b.size.x - 44 - room)
 	b.draw_texture_rect(_hazard_tex(st["guard"]), Rect2(b.size.x - 16, 4, 12, 12), false)
 	_draw_role(b, Vector2(b.size.x - 30, 4), S.gear_role(k))
-	_draw_segs(b, Vector2(40, 33), [["atk", "+%d" % st["atk"], Color(1.0, 0.72, 0.45)] if st["atk"] > 0 else ["hp", "+%d" % st["hp"], Color(0.6, 0.95, 0.6)], ["gold", "%d" % st["price"], GOLD_COL]], b.size.x - 16)
+	_draw_segs(b, Vector2(40, 33), [["atk", "+%d" % st["atk"], Color(1.0, 0.72, 0.45)] if st["atk"] > 0 else ["hp", "+%d" % st["hp"], Color(0.6, 0.95, 0.6)]], b.size.x - 16)
 	if main.forge_blueprints.any(func(fs): return fs.any(func(bp): return bp.get(S.PRODUCTS[k]["gear"], "") == k)) and _ui("ok"):
 		b.draw_texture(_ui("ok"), b.size - _ui("ok").get_size() - Vector2(4, 4))
 
@@ -4113,17 +4111,9 @@ func _draw_price_tag(font: Font, top_mid: Vector2, text: String, sale: bool, max
 		Color(0.75, 0.12, 0.08) if sale else Color(0.22, 0.14, 0.07))
 
 
-# The one way goods are written on this tab: price (gold) · on display (white).
-func _draw_stats(c: CanvasItem, at: Vector2, key: String, price_only := false) -> void: # price_only: 발주 (auto-order keeps the shelves)
-	var font := get_theme_default_font()
+# A good's second line: on a shelf (발주) = the shelf icon. The price is at the card's top right (_draw_price).
+func _draw_stats(c: CanvasItem, at: Vector2, key: String, price_only := false) -> void:
 	var blk_at: Array = main.block_of(key)
-	for seg in [["cost" if price_only else "gold", "%d" % S.gold_cost(key) if price_only else "%d" % main.base_price(key), GOLD_COL]]: # price only: no count (12-15 사용자), sold out = the red ring
-		var ic := _ui(seg[0])
-		if ic:
-			c.draw_texture(ic, at + Vector2(0, -10))
-			at.x += 14
-		c.draw_string(font, at, seg[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, seg[2])
-		at.x += font.get_string_size(seg[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 9
 	if price_only and not blk_at.is_empty(): # 창고: on a shelf = the shelf icon, else nothing
 		var sh := _ui("shelf")
 		if sh:
@@ -4147,6 +4137,34 @@ func _card_icon(b: Button, tex: Texture2D, edge: Color, known := true) -> void:
 
 
 # icon + text pieces along a card's second line
+# A card's name at (40, 16): too long for w, it shrinks to 9 px, then ends in "…" (never a letter cut in half).
+func _draw_name(b: Control, text: String, w: float, fs := 12) -> void:
+	var font := get_theme_default_font()
+	var t := text
+	while fs > 9 and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w: # a little smaller first, then the "…"
+		fs -= 1
+	if font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+		while t.length() > 1 and font.get_string_size(t + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+			t = t.left(t.length() - 1)
+		t += "…"
+	b.draw_string(font, Vector2(40, 16), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+# A card's money at the top right of its name line (icon + number, right-aligned, `right` px from the edge: room left for a mark
+# there). Returns the width it takes from the edge, so the name stops before it (2026-12-20 사용자).
+func _draw_price(b: Control, seg: Array, right := 6.0) -> float:
+	var font := get_theme_default_font()
+	var t: String = seg[1]
+	var ic := _ui(seg[0])
+	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + (14.0 if ic else 0.0)
+	var x: float = b.size.x - right - w
+	if ic:
+		b.draw_texture(ic, Vector2(x, 5))
+		x += 14.0
+	b.draw_string(font, Vector2(x, 16), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, seg[2])
+	return w + right
+
+
 func _draw_segs(c: CanvasItem, at: Vector2, segs: Array, right := 0.0) -> void: # right > 0: the line stays left of it
 	var font := get_theme_default_font()
 	var fs := 11
@@ -4244,14 +4262,14 @@ func _draw_card(b: Button, key: String) -> void:
 		b.draw_rect(Rect2(9, 9, 22, 22), p["color"])
 	var order_card: bool = b.get_parent() != palette_box # 식재료 list: never placed, no shape mark
 	var cells := 0 if order_card else _shape_width(p["shape"])
-	b.draw_string(get_theme_default_font(), Vector2(40, 16), p["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 48 - cells * 8, 12, Color.WHITE)
+	var room := _draw_price(b, ["cost", "%d" % S.gold_cost(key), GOLD_COL] if order_card else ["gold", "%d" % main.base_price(key), GOLD_COL], 6.0 if order_card else 9.0 + cells * 8)
+	_draw_name(b, p["name"], b.size.x - 41 - room)
 	var heat := _storage_mark(key)
-	if heat: # the good's kind: a small mark after the name
-		var nw := get_theme_default_font().get_string_size(p["name"], HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 60 - cells * 8, 12).x
-		b.draw_texture_rect(heat, Rect2(Vector2(43 + nw, 6), Vector2(10, 10)), false)
+	if heat: # the good's kind: a small mark on the second line, under the name's start
+		b.draw_texture_rect(heat, Rect2(Vector2(40, 23), Vector2(10, 10)), false)
 	if not order_card:
 		_draw_shape_mark(b, p["shape"])
-	_draw_stats(b, Vector2(40, 33), key, order_card)
+	_draw_stats(b, Vector2(40 + (14 if heat else 0), 33), key, order_card)
 	if order_card: # 발주 keys: the shelf block's price tags after the price, the auto-order mark in the bottom-right corner
 		return
 
