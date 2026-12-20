@@ -3015,11 +3015,18 @@ func _by_role(ids: Array) -> Array: # party IDs in slot order: 기사, 궁수, �
 	return ids
 
 
-# [출동] / [멈춤] on the hunt card: on = the party leaves and keeps repeating, off = it rests once it is back.
+# [자동 출동] on the hunt card: on = the party leaves and repeats GO_MAX times ("go_n" done, "go_won" of them won, 12-20 사용자
+# "20회 끝나면 자동 출동하지 않음"), off = it rests once it is back. The counts stay on the card till it is turned on again.
+const GO_MAX := 20
+
+
 func set_go(job_id: int, on: bool) -> void:
 	var j = find_request(job_id)
 	if j == null:
 		return
+	if on and not j.get("go", false):
+		j["go_n"] = 0
+		j["go_won"] = 0
 	j["go"] = on and not job_party(j).is_empty()
 	jobs_version += 1
 	save_game()
@@ -3168,6 +3175,10 @@ func _return_to_offer(j: Dictionary, won = null) -> void:
 		"supply_pref": j.get("supply_pref", ""), "guard_pref": j.get("guard_pref", true),
 		"stamina_pref": j.get("stamina_pref", ""), "runs": int(j.get("runs", 0)) + 1, "set": job_set(j), "go": j.get("go", false),
 		"won": int(j.get("won", 0)) + (1 if won == true else 0), "lost": int(j.get("lost", 0)) + (1 if won == false else 0)} # 성공 n · 실패 n on the card
+	o["go_n"] = int(j.get("go_n", 0)) + 1
+	o["go_won"] = int(j.get("go_won", 0)) + (1 if won == true else 0)
+	if o["go_n"] >= GO_MAX:
+		o["go"] = false
 	if j.has("special"):
 		o["special"] = j["special"]
 	job_offers.append(o)
@@ -7019,7 +7030,7 @@ func load_game() -> void:
 	for m in mercs: # weapons of older saves become the member's own 직업's
 		_fit_weapons(m)
 	var old_auto: Dictionary = data.get("auto_jobs", {}) # 길드 서기 days: those hunts start with [자동 게시] on
-	var extra_keys := ["urgent", "expire", "special", "supply", "supply_n", "supply_pref", "guard", "guard_pref", "stamina", "stamina_pref", "runs", "won", "lost", "t0", "new", "party", "crew", "set", "go", "win"]
+	var extra_keys := ["urgent", "expire", "special", "supply", "supply_n", "supply_pref", "guard", "guard_pref", "stamina", "stamina_pref", "runs", "won", "lost", "t0", "new", "party", "crew", "set", "go", "go_n", "go_won", "win"]
 	var best_set := 0 # hunts saved before sets were picked per hunt: the strongest one
 	var set_score := func(bs): return bs.reduce(func(t, mq): return t + GEAR_PARTS.reduce(func(t2, p): return t2 + gear_score(gear_stats(mq[p])), 0), 0)
 	for i in forge_blueprints.size():
