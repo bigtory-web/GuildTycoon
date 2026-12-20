@@ -201,8 +201,8 @@ func _legend(pairs: Array) -> Control:
 
 # The 창고 lists (goods to order, pub food, materials, trophies): one pane, moved under whichever tab shows them.
 var store_root: Control
-var store_on := {"제작": false, "관리": false} # that tab shows the 창고 list instead of its own
-const STORE_HOST := {"pub": "제작", "mat": "관리", "trophy": "관리"}
+var store_on := {"제작": false, "길드원": false} # that tab shows the 창고 list instead of its own
+const STORE_HOST := {"pub": "제작", "mat": "길드원", "trophy": "길드원"}
 
 
 # A group button on 제작 / 관리 / the 창고 list: a 창고 group, or back to the tab's own (제작 kinds, 길드원).
@@ -240,7 +240,7 @@ func _order_tab() -> Control:
 		var cat: String = c[0]
 		var cb := _sub_button(c[1])
 		cb.set_meta("kind", cat)
-		cb.set_meta("host", "관리" if cat in ["merc", "mat", "trophy"] else "제작")
+		cb.set_meta("host", "길드원" if cat in ["merc", "mat", "trophy"] else "제작")
 		if STORE_HOST.has(cat):
 			cb.set_meta("cat", cat)
 		cb.pressed.connect(func(): _store_go(cb.get_meta("host"), cat))
@@ -4833,10 +4833,10 @@ var gear_rows := {}
 func _gear_tab() -> Control:
 	var box := VBoxContainer.new()
 	box.name = "장비"
-	box.size_flags_vertical = Control.SIZE_EXPAND_FILL # a child of the 관리 tab now
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL # a child of the 길드원 tab now
 	var inv := _std_tab(box)
 	gear_pane = inv
-	for c in [["merc", "길드원"], ["gear", "장비"]]: # the 관리 chips again, 장비 lit
+	for c in [["merc", "길드원"], ["hire", "고용"], ["gear", "장비"]]: # the 길드원 chips again, 장비 lit
 		var pb := _sub_button(c[1])
 		var page: String = c[0]
 		pb.set_meta("page", page)
@@ -5017,7 +5017,7 @@ var merc_box: VBoxContainer
 var merc_seen := ""          # merc ids the list was built for
 var merc_rows := {}          # merc id -> inventory slot
 var merc_sel := -1           # member shown on the right
-var merc_page := "merc"      # "merc" = 길드원, "gear" = 장비 (the 보관함·진열 lists)
+var merc_page := "merc"      # "merc" = 길드원 (members), "hire" = 고용 (applicants), "gear" = 장비 (the 보관함·진열 lists)
 var fire_armed := -1         # member whose [내보내기] was pressed once
 var merc_app := ""           # a 지원자's name picked instead (hire it with the foot button)
 var merc_gear := ""          # a gear slot of that member is tapped: the right list shows the chest's pieces for it ("weapon" · "head" · "body")
@@ -5027,10 +5027,10 @@ const MERC_STATES := {"idle": "대기", "visit": "방문 중", "job": "의뢰 �
 
 func _merc_tab() -> Control:
 	merc_box = VBoxContainer.new()
-	merc_box.name = "관리" # 길드원 + the 창고's 재료·트로피 (2026-12-15 사용자)
+	merc_box.name = "길드원" # 길드원 + the 창고's 재료·트로피 (2026-12-15 사용자)
 	var inv := _std_tab(merc_box) # the 진열 frame: info card left, card bag right with its groups on top
 	merc_pane = inv
-	for c in [["merc", "길드원"], ["gear", "장비"]] + ([["trophy", "트로피"]] if main.ACHIEVEMENTS_ON else []):
+	for c in [["merc", "길드원"], ["hire", "고용"], ["gear", "장비"]] + ([["trophy", "트로피"]] if main.ACHIEVEMENTS_ON else []):
 		var mb := _sub_button(c[1])
 		var kind: String = c[0]
 		mb.set_meta("kind", kind)
@@ -5040,8 +5040,8 @@ func _merc_tab() -> Control:
 				merc_page = "gear"
 				refresh()
 			else:
-				merc_page = "merc"
-				_store_go("관리", kind))
+				merc_page = "hire" if kind == "hire" else "merc"
+				_store_go("길드원", "merc" if kind == "hire" else kind))
 		inv["bar"].add_child(mb)
 	var gap := Control.new() # the chips sit at the bar's right end
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5248,17 +5248,18 @@ func _refresh_mercs() -> void:
 	var p := merc_pane
 	var grid: GridContainer = p["grid"]
 	var gear_off: bool = main.lv("workshop") <= 0 and main.gear_bag.is_empty() and main.gear_shop.is_empty() and main.box_count() == 0 # the 장비 chip hides as the old tab did
-	if gear_off:
+	if gear_off and merc_page == "gear":
 		merc_page = "merc"
+	var hire_page: bool = merc_page == "hire"
 	for mb in p["bar"].get_children():
 		if mb is Button:
-			mb.set_pressed_no_signal(mb.get_meta("kind", "") == "merc")
+			mb.set_pressed_no_signal(mb.get_meta("kind", "") == merc_page)
 			if mb.get_meta("kind", "") == "gear":
 				mb.visible = not gear_off
-	gear_pane["root"].get_parent().visible = merc_page == "gear" and not store_on["관리"]
+	gear_pane["root"].get_parent().visible = merc_page == "gear" and not store_on["길드원"]
 	if merc_page == "gear":
 		p["root"].visible = false
-	elif not store_on["관리"]:
+	elif not store_on["길드원"]:
 		p["root"].visible = true
 	for pb in gear_pane["bar"].get_children():
 		if pb is Button and pb.has_meta("page"):
@@ -5268,7 +5269,7 @@ func _refresh_mercs() -> void:
 	var cur = main.merc_by_id(merc_sel)
 	if merc_gear != "" and cur == null:
 		merc_gear = "" # gone: nothing to dress (out or resting can be dressed: it counts from the next trip)
-	var key: String = ",".join(main.mercs.map(func(m): return "%d:%d:%s:%s:%s" % [m["id"], m["lv"], str(m.get("revealed", true)), str(S.merc_eff(m)), m["state"] == "job"])) + "|A" + ",".join(main.applicants.map(func(a): return "%s:%s:%d:%d" % [a["name"], a["skill"], a["hp"], a["wage"]])) + "|" + str(main.wallet >= S.REROLL_FEE)
+	var key: String = ",".join(main.mercs.map(func(m): return "%d:%d:%s:%s:%s" % [m["id"], m["lv"], str(m.get("revealed", true)), str(S.merc_eff(m)), m["state"] == "job"])) + "|" + merc_page + "|A" + ",".join(main.applicants.map(func(a): return "%s:%s:%d:%d" % [a["name"], a["skill"], a["hp"], a["wage"]])) + "|" + str(main.wallet >= S.REROLL_FEE)
 	if merc_gear != "":
 		key += "|%s|%d|%s|%s" % [merc_gear, merc_sel, str(main.gear_bag), S.worn(cur, merc_gear)]
 	if key != merc_seen:
@@ -5278,7 +5279,7 @@ func _refresh_mercs() -> void:
 		merc_rows.clear()
 		if merc_gear != "":
 			_build_gear_cards(grid, cur)
-		for m in main.mercs if merc_gear == "" else []:
+		for m in main.mercs if merc_gear == "" and not hire_page else []:
 			var mid: int = m["id"]
 			var mm: Dictionary = m
 			merc_rows["m%d" % mid] = _card_button(grid, func(b):
@@ -5286,7 +5287,7 @@ func _refresh_mercs() -> void:
 					main.merc_label(mm) if mm.get("revealed", true) else "???", _merc_segs(S.merc_eff(mm), S.merc_mag(mm)), false, [], mm["state"] == "job"), func():
 				merc_sel = mid
 				merc_app = "")
-		for a in main.applicants if merc_gear == "" else []: # the applicants after them, faded
+		for a in main.applicants if merc_gear == "" and hire_page else []: # the applicants on [고용]
 			var an: String = a["name"]
 			var ad: Dictionary = a
 			merc_rows["a:" + an] = _card_button(grid, func(b):
@@ -5294,28 +5295,27 @@ func _refresh_mercs() -> void:
 					["%dG" % S.hire_cost(ad), GOLD_COL if main.wallet >= S.hire_cost(ad) else Color(1.0, 0.5, 0.45), "gold"]), func():
 				merc_app = an)
 	# the pick: kept if still there, else the first card
-	var sel := "a:" + merc_app if merc_app != "" else "m%d" % merc_sel
+	var sel := ("a:" + merc_app) if hire_page else "m%d" % merc_sel
 	if merc_gear == "" and not merc_rows.has(sel):
-		merc_app = ""
-		sel = "m%d" % merc_sel
-		if not merc_rows.has(sel):
-			sel = merc_rows.keys()[0] if not merc_rows.is_empty() else ""
-			if sel != "":
-				if sel.begins_with("a:"):
-					merc_app = sel.substr(2)
-				else:
-					merc_sel = int(sel.substr(1))
+		sel = merc_rows.keys()[0] if not merc_rows.is_empty() else ""
+		if sel.begins_with("a:"):
+			merc_app = sel.substr(2)
+		elif sel != "":
+			merc_sel = int(sel.substr(1))
+		elif hire_page:
+			merc_app = ""
 	for id in merc_rows:
 		merc_rows[id].set_pressed_no_signal(id == sel)
 		merc_rows[id].queue_redraw()
 	var info_v: Control = p["info"].get_child(0)
-	info_v.visible = sel != "" # an empty list leaves the card blank
+	for ch in info_v.get_children(): # an empty list leaves the card blank, but its foot ([새로 뽑기]) stays
+		ch.visible = sel != "" or ch == p["foot"] or ch.is_ancestor_of(p["foot"]) or (ch.size_flags_vertical & Control.SIZE_EXPAND) != 0
 	var is_app: bool = sel.begins_with("a:")
 	p["hire"].visible = is_app # set once per refresh: hide-then-show cancels a press
 	p["fire"].visible = not is_app and sel != "" and merc_gear == ""
 	p["abody"].visible = sel != ""
 	p["sbody"].visible = sel != ""
-	p["reroll"].visible = merc_gear == ""
+	p["reroll"].visible = hire_page
 	p["reroll"].disabled = main.wallet < S.REROLL_FEE
 	p["reroll"].set_meta("label", "새로 뽑기 %d" % S.REROLL_FEE)
 	p["fire"].text = "정말? 한 번 더" if fire_armed == merc_sel else "내보내기"
