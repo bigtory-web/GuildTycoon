@@ -114,6 +114,8 @@ const SLEEP_STAFF := ["ev_swampshop", "alchemist", "npc_researcher", "npc_barten
 # staff_*: the guild's own staff, drawn facing the viewer at their spot by the wall (2026-12-14 사용자), unlike the side-on visitors
 const START_TIME := DAY_LENGTH * 7.0 / 24.0 # day 1, 07:00
 const JOB_NEAR_RANK := 4.0 # members pick posters near their own rank this much more often (else high ranks idle on meadow jobs and the dragon waits)
+const PAY_EVERY := 7 # 주급: every week, apart from the members' 일급 and whoever is hired (12-20 사용자 39-2: "주급은 길드원 고용 수랑 관계없잖아")
+const WEEKLY_FEE := [50, 150, 300, 600, 1000, 1500] # by guild rank F..A (임시)
 const RED_DAYS := 7 # this many days in the red without a break and the guild is dissolved (12-20 사용자)
 const SAVE_PATH := "user://save.json"
 const SAVE_BAK := "user://save.bak.json" # the save before the last one: loaded when save.json is missing or broken
@@ -952,6 +954,7 @@ var orders: Array = [] # {product, t}
 var sold_total := {}       # product -> units sold over the whole game
 var stats := {"sales": 0, "served": 0, "missed": 0, "stolen": 0, "caught": 0, "visits": 0} # visits: everyone who came in (receipt r["visits"])
 var game_time := START_TIME
+var next_due_day := 1 + PAY_EVERY # the 주급 goes out at the close of the day before
 var red_days := 0 # days in a row that closed with the wallet still below zero
 var hunts := {}           # monster -> jobs done (won)
 var relics := []          # monsters wiped out for good (hall of fame), in order
@@ -1858,9 +1861,25 @@ func daily_wages() -> int:
 	return mercs.reduce(func(t, m): return t + merc_wage(m), 0)
 
 
-# The bottom chip and the letter: what goes out today, and in the red the days left until 해산.
-func wage_text() -> String:
-	return ("D-%d  " % (RED_DAYS - red_days) if wallet < 0.0 else "") + "-%dG" % daily_wages()
+func weekly_fee() -> int:
+	return WEEKLY_FEE[clampi(rep_level(), 0, WEEKLY_FEE.size() - 1)]
+
+
+func days_until_due() -> int:
+	return maxi(1, next_due_day - day_of(game_time))
+
+
+func bills_today() -> int: # what the coming close takes
+	return daily_wages() + (weekly_fee() if days_until_due() <= 1 else 0)
+
+
+# The money chips, the letter: [text, short of gold] for the 일급, the 주급 and, in the red, the days left until 해산.
+func bill_lines() -> Array:
+	var out := [["일급 -%dG" % daily_wages(), wallet < daily_wages()],
+		["주급 D-%d  -%dG" % [days_until_due(), weekly_fee()], wallet < weekly_fee()]]
+	if wallet < 0.0:
+		out.append(["해산 D-%d" % (RED_DAYS - red_days), true])
+	return out
 
 
 func _ready() -> void:
@@ -2192,8 +2211,8 @@ func _ui_tex(k: String) -> Texture2D:
 # Bottom-left chips: [icon text], bordered; rebuilt only when what they show changes.
 func _update_chips() -> void:
 	var list := [] # [icon, text, border colour, action]
-	var short := wallet < daily_wages()
-	list.append(["gold", wage_text(), Color(1, 0.4, 0.35) if short else Color(0.95, 0.8, 0.35), "letter"])
+	for bl in bill_lines():
+		list.append(["gold", bl[0], Color(1, 0.4, 0.35) if bl[1] else Color(0.95, 0.8, 0.35), "letter"])
 	var fresh := job_offers.filter(func(o): return o.get("new", false)) # hunts stay on the map: only unseen ones are news
 	if not fresh.is_empty() and not quest_hides_jobs():
 		list.append(["wanted", "새 의뢰 %d" % fresh.size(), Color(0.95, 0.8, 0.35), "의뢰"])
@@ -2389,9 +2408,9 @@ func _show_letter() -> void:
 	box.add_theme_constant_override("separation", 6)
 	paper.add_child(box)
 	var ink := Color(0.3, 0.2, 0.12)
-	var short := wallet < daily_wages()
-	var rows := [["rank_" + rank_name(), guild_name, ink],
-		["member", "일급 %s  (%d명)" % [wage_text(), mercs.size()], Color(0.75, 0.2, 0.15)], ["gold", "%dG" % wallet, Color(0.75, 0.2, 0.15) if short else Color(0.2, 0.45, 0.2)]]
+	var short := wallet < bills_today()
+	var rows := [["rank_" + rank_name(), guild_name, ink]] + bill_lines().map(func(bl): return ["clock", bl[0], Color(0.75, 0.2, 0.15) if bl[1] else ink]) + [
+		["gold", "%dG" % wallet, Color(0.75, 0.2, 0.15) if short else Color(0.2, 0.45, 0.2)]]
 	for r in rows:
 		var line := HBoxContainer.new()
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3067,7 +3086,7 @@ func _dispatch_party(o: Dictionary) -> void:
 	var fee := dispatch_fee(o)
 	if wallet < fee: # waits at home until there is money
 		return
-	if is_trade(o) and not trade_ready(o, daily_wages()): # its goods never eat today's 일급
+	if is_trade(o) and not trade_ready(o, bills_today()): # its goods never eat today's 일급 and 주급
 		return
 	job_offers.erase(o)
 	var j: Dictionary = o.duplicate(true)
@@ -5577,12 +5596,15 @@ func audit_progress() -> Dictionary:
 func _pay_wages() -> void: # at the day's close, after the inn's takings
 	if wallet < 0.0: # still in the red since the last close
 		red_days += 1
-	var amount := daily_wages()
-	if amount <= 0:
-		return
-	wallet -= amount
-	_add_extra("일급", -amount)
-	_pop("ui_gold", "-%dG" % amount, Vector2(320, 390), 3.0)
+	var bills := {"일급": daily_wages()}
+	if int(today["day"]) + 1 >= next_due_day:
+		bills["주급"] = weekly_fee()
+		next_due_day = int(today["day"]) + 1 + PAY_EVERY
+	for k in bills:
+		if bills[k] > 0:
+			wallet -= bills[k]
+			_add_extra(k, -bills[k])
+			_pop("ui_gold", "-%dG" % bills[k], Vector2(320, 390 if k == "일급" else 366), 3.0)
 
 
 func _go_bankrupt() -> void:
@@ -5871,8 +5893,8 @@ func _update_hud() -> void:
 	var h := hour_of(game_time)
 	info_label.text = "%dG (%.1f/초)  %d일차 %02d:%02d%s" % [wallet, gold_per_sec(), day_of(game_time), int(h), int(fmod(h, 1.0) * 60.0),
 		" (밤)" if is_night() else ""]
-	due_label.text = "일급 " + wage_text()
-	var warn := wallet < daily_wages()
+	due_label.text = bill_lines().map(func(bl): return bl[0]).reduce(func(a, e): return a + " · " + e)
+	var warn := wallet < bills_today()
 	due_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if warn else Color(0.85, 0.85, 0.85))
 	var notes := []
 	if fest_now() >= 0:
@@ -6571,7 +6593,7 @@ func save_game() -> void:
 	var f := FileAccess.open(SAVE_TMP, FileAccess.WRITE)
 	if f:
 		var ok := f.store_string(JSON.stringify({"wallet": wallet, "levels": levels, "backroom": back,
-			"orders": orders, "stats": stats, "game_time": game_time, "red_days": red_days,
+			"orders": orders, "stats": stats, "game_time": game_time, "red_days": red_days, "next_due_day": next_due_day,
 			"research": research_lv, "researching": researching, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "region_day": region_day, "learned_recipes": learned_recipes, "recipe_frags": recipe_frags,
 			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "cut5_v": 1, "cut6_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 4, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
 			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
@@ -6659,6 +6681,7 @@ func load_game() -> void:
 	for k in stats:
 		stats[k] = int(saved_stats.get(k, 0))
 	game_time = float(data.get("game_time", START_TIME))
+	next_due_day = int(data.get("next_due_day", day_of(game_time) + PAY_EVERY)) # a save of 12-20 had no 주급
 	red_days = int(data.get("red_days", 0)) # 일급 a 12-19 save had piled up for its 주급날 ("wage_owed") is let go
 	var hd: Dictionary = data.get("hunts", {})
 	for m in hd:
