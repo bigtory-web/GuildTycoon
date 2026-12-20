@@ -86,7 +86,6 @@ func _physics_process(_d: float) -> void:
 			j["t"] = 60.0
 		jobs_version += 1
 	if _s_f == _s_start - 4 and OS.get_environment("CS_HUNT") != "" and not job_offers.is_empty(): # the last hunt offer picked on the 의뢰 tab
-		learned_recipes = [] # so a fragment can drop
 		var ho: Dictionary = job_offers[-1]
 		if OS.get_environment("CS_HUNT") in ["3", "4"]: # the boss hunt of the meadow (4: the red dragon)
 			ho = {"id": 970, "monster": "slime_king" if OS.get_environment("CS_HUNT") == "3" else "dragon", "count": 1, "reward": 100}
@@ -146,6 +145,8 @@ func _physics_process(_d: float) -> void:
 	if _s_f == _s_start - 4 and OS.get_environment("CS_UPG") != "": # 연구 row to pick ("u:supplier:2", "g:pub_tables:1", "r:r_stew")
 		panel.upg_group = int(OS.get_environment("CS_UGRP")) # which group button
 		panel.upg_pick = OS.get_environment("CS_UPG")
+		if OS.get_environment("CS_UPG").begins_with("p:"): # a recipe still unlearned, to see its lock / price
+			learned_recipes.erase(OS.get_environment("CS_UPG").substr(2))
 		panel.refresh()
 	if _s_f == _s_start + 20 and OS.get_environment("CS_TIP") != "": # a hover tip opened at x,y (screen coordinates of the window)
 		var tp := OS.get_environment("CS_TIP").split(",")

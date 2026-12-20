@@ -827,10 +827,7 @@ func _refresh_craft() -> void:
 
 	p["where"].visible = not known
 	if not known:
-		if premium and int(main.recipe_frags.get(k, 0)) >= S.FRAGS_NEEDED:
-			p["where"].text = "조각 %d/%d 완료 · 연구 > 레시피에서 %dG로 해금" % [S.FRAGS_NEEDED, S.FRAGS_NEEDED, S.recipe_gold_cost(k)]
-		else:
-			p["where"].text = ("레시피 조각 %d/%d · %s 전리품에서 나와요" % [main.recipe_frags.get(k, 0), S.FRAGS_NEEDED, S.REGIONS[S.UPGRADED[k]["region"]]["name"]]) if premium else ("%s이(가) 필요해요" % S.STORAGE_NAMES[S.PRODUCTS[k]["storage"]])
+		p["where"].text = ("연구 > 레시피에서 %dG로 해금" % S.recipe_gold_cost(k)) if premium else ("%s이(가) 필요해요" % S.STORAGE_NAMES[S.PRODUCTS[k]["storage"]])
 	p["foot"].visible = known # 1..5: who gets the materials first; gear: [만들기]
 	if not known:
 		return
@@ -1693,10 +1690,10 @@ func _fest_upg_row(k: String) -> Dictionary:
 	return _upg_row("f:" + k, 1, S.FEST_PARTS[k]["name"], _icon(k), state, 1 if known else 0, 1)
 
 
-# An upgraded product's recipe: learned once 3 fragments are found and gold is paid.
+# An upgraded product's recipe: unlocked for gold once its region is open.
 func _prod_upg_row(k: String) -> Dictionary:
 	var known: bool = k in main.learned_recipes
-	var ready: bool = int(main.recipe_frags.get(k, 0)) >= S.FRAGS_NEEDED
+	var ready: bool = main.region_open(S.UPGRADED[k]["region"])
 	var state := "max" if known else "open" if ready else "locked"
 	return _upg_row("p:" + k, 1, S.PRODUCTS[k]["name"], _icon(k), state, 1 if known else 0, 1)
 
@@ -2002,17 +1999,16 @@ func _refresh_fest(k: String) -> void:
 		pn["buy"].disabled = off
 
 
-# An upgraded product's recipe: 3 fragments from loot, then unlock for gold.
+# An upgraded product's recipe: unlock for gold once its region is open (else the region is shown as the lock).
 func _refresh_prod_recipe(k: String) -> void:
 	upg_prod = k
 	var pn := upgrade_pane
 	var known: bool = k in main.learned_recipes
-	var frags: int = int(main.recipe_frags.get(k, 0))
 	var reg: String = S.UPGRADED[k]["region"]
 	_pane_head(pn, _icon(k), S.PRODUCTS[k]["name"], "", false)
 	pn["price"].get_parent().visible = false
 	pn["desc"].text = "제작 탭에서 만들 수 있게 됨 · " + main.recipe_text(k)
-	var reqs := [] if known or frags >= S.FRAGS_NEEDED else [[_icon(k), "레시피 조각 %d/%d (%s)" % [frags, S.FRAGS_NEEDED, S.REGIONS[reg]["name"]]]]
+	var reqs := [] if known or main.region_open(reg) else [[_region_tex(reg), S.REGIONS[reg]["name"]]]
 	_show_reqs(reqs)
 	pn["need"].visible = false
 	var gcost: int = S.recipe_gold_cost(k)
@@ -4540,12 +4536,6 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var sp: Dictionary = o.get("special", {})
 	for m in sp:
 		_cell_under(rew, _icon(m), Color(1.0, 0.6, 0.3), "특별 보상: %s ×%d" % [S.MATERIALS[m]["name"], sp[m]]).text = "×%d" % sp[m]
-	if not trade: # a recipe fragment may come with the haul (main._find_fragment: this region's recipe first)
-		var open: Array = S.UPGRADED.keys().filter(func(u): return not u in main.learned_recipes and main.region_open(S.UPGRADED[u]["region"]))
-		var here: Array = open.filter(func(u): return S.UPGRADED[u]["region"] == region)
-		if not open.is_empty():
-			var fk: String = (here if not here.is_empty() else open)[0]
-			_cell_under(rew, _icon(fk), Color(0.7, 0.5, 0.95), "레시피 조각 %d%%: %s (%d/%d)" % [int(S.FRAG_CHANCE * 100), S.PRODUCTS[fk]["name"], main.recipe_frags.get(fk, 0), S.FRAGS_NEEDED]).text = "%d%%" % int(S.FRAG_CHANCE * 100)
 	var bo: Array = [] if trade else S.box_odds(o["monster"])
 	if not bo.is_empty() and bo[0] + bo[1] + bo[2] > 0.0: # the 장비 상자 a win may bring (bosses only): the likeliest one pictured, the three odds summed under it
 		var best := 0

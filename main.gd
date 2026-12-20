@@ -395,7 +395,7 @@ const PRODUCTS := {
 	"fire_ring": {"name": "화염 원석 반지", "storage": "shelf", "price": 95, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.95, 0.4, 0.2),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 1, "region": "dragon", "mix": true},
 }
-# upgraded goods: base product units from the warehouse + loot materials; the recipe is learned from 3 fragments
+# upgraded goods: base product units from the warehouse + loot materials; the recipe is learned for gold once its region is open (12-20 사용자: 레시피 조각 없앰)
 # found in loot from its region (or any open region)
 const UPGRADED := {
 	"salve": {"base": {"herb": 2}, "mats": {"jelly": 1}, "region": "meadow"},
@@ -407,8 +407,6 @@ const UPGRADED := {
 	"map2": {"base": {"map": 1}, "mats": {"gem": 1}, "region": "mine"},
 	"tent2": {"base": {"tent": 1}, "mats": {"pelt": 2}, "region": "snow"},
 }
-const FRAGS_NEEDED := 3
-const FRAG_CHANCE := 0.15     # per loot bundle
 const RECIPE_GOLD_COST := {"meadow": 200, "forest": 500, "mine": 1200, "snow": 2500, "dragon": 4000} # UPGRADED 해금 골드 (지역별)
 const SUBSTITUTE_BUY := 0.85  # a shopper after the basic item takes the upgraded one at this × the usual chance
 
@@ -1007,7 +1005,6 @@ var mercs: Array = []       # roster {id, name, sprite, rank, hp, atk, exp, stat
 var next_merc_id := 0
 var fallen: Array = []      # members lost on a hunt: {name, sprite, rank, day, monster}, shown in the 길드원 records
 var learned_recipes: Array = [] # upgraded goods whose recipe is known
-var recipe_frags := {}      # upgraded good -> fragments found so far
 
 var materials := {}        # material -> count in the warehouse
 var craft_settings := {}   # product -> {auto, prio 1..5, dir: +1/-1 for the next tap}
@@ -4893,7 +4890,6 @@ func _offer_loot(c: Dictionary, n := 0, pool := {}, extra := "") -> Dictionary:
 	var e := randi_range(0, 2) if extra != "" else 0
 	if e > 0:
 		bundle[extra] = bundle.get(extra, 0) + e
-	_find_fragment(c["region"])
 	for mat in bundle:
 		var qty: int = bundle[mat]
 		materials[mat] += qty
@@ -5174,12 +5170,12 @@ static func recipe_gold_cost(k: String) -> int:
 	return int(RECIPE_GOLD_COST.get(UPGRADED[k]["region"], 500))
 
 
-# Unlocks an UPGRADED good's recipe once 3 fragments are collected and gold is paid.
+# Unlocks an UPGRADED good's recipe for gold, once its region is open.
 func learn_recipe(k: String) -> bool:
 	if not UPGRADED.has(k) or k in learned_recipes:
 		return false
 	var gcost := recipe_gold_cost(k)
-	if int(recipe_frags.get(k, 0)) < FRAGS_NEEDED or wallet < gcost:
+	if not region_open(UPGRADED[k]["region"]) or wallet < gcost:
 		return false
 	wallet -= gcost
 	_add_extra("레시피", -gcost)
@@ -5187,17 +5183,6 @@ func learn_recipe(k: String) -> bool:
 	_celebrate("!", "", "item_" + k)
 	save_game()
 	return true
-
-
-# A recipe fragment in a loot bundle: for an open region's unlearned recipe (< FRAGS_NEEDED), this region's first.
-func _find_fragment(region: String) -> void:
-	var open := UPGRADED.keys().filter(func(k): return not k in learned_recipes and int(recipe_frags.get(k, 0)) < FRAGS_NEEDED and region_open(UPGRADED[k]["region"]))
-	if open.is_empty() or randf() >= FRAG_CHANCE:
-		return
-	var here := open.filter(func(k): return UPGRADED[k]["region"] == region)
-	var k: String = (here if not here.is_empty() else open).pick_random()
-	recipe_frags[k] = int(recipe_frags.get(k, 0)) + 1
-	_pop("item_" + k, "%d/%d" % [recipe_frags[k], FRAGS_NEEDED], Vector2(140, 455), 2.0)
 
 
 func recipe_text(k: String) -> String:
@@ -6689,7 +6674,7 @@ func save_game() -> void:
 	if f:
 		var ok := f.store_string(JSON.stringify({"wallet": wallet, "levels": levels, "backroom": back,
 			"orders": orders, "stats": stats, "game_time": game_time, "red_days": red_days, "next_due_day": next_due_day,
-			"research": research_lv, "researching": researching, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "region_day": region_day, "learned_recipes": learned_recipes, "recipe_frags": recipe_frags,
+			"research": research_lv, "researching": researching, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "region_day": region_day, "learned_recipes": learned_recipes, 
 			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "cut5_v": 1, "cut6_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 4, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
 			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
 			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread, "reports": reports, "reports_unread": reports_unread, "fall_v": 1, "gear_bag": gear_bag, "gear_shop": gear_shop, "drop_v": 1, "gear_v": 5, "applicants": applicants, "applied": applied, "boxes": boxes}))
@@ -6854,10 +6839,6 @@ func load_game() -> void:
 	for k in data.get("learned_recipes", []):
 		if UPGRADED.has(k) and not k in learned_recipes:
 			learned_recipes.append(k)
-	var sf: Dictionary = data.get("recipe_frags", {})
-	for k in sf:
-		if UPGRADED.has(k):
-			recipe_frags[k] = int(sf[k])
 
 	var saved_prog: Dictionary = data.get("region_progress", {})
 	for k in REGIONS:

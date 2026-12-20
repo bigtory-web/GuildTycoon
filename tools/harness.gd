@@ -101,7 +101,7 @@ func _physics_process(_d: float) -> void:
 			sold.append("%s:%d/%dG" % [k, sold_all[k][0], sold_all[k][1]])
 		print("SOLD ", " ".join(sold))
 		print("MATS ", materials)
-		print("LEARNED ", learned_recipes, " frags ", recipe_frags, " dishes ", dishes)
+		print("LEARNED ", learned_recipes, " dishes ", dishes)
 		set_physics_process(false)
 		get_tree().quit()
 		return
@@ -225,7 +225,7 @@ func _bot() -> void:
 				break
 	# --- research (recipes first) ---
 	for k in UPGRADED:
-		if not k in learned_recipes and int(recipe_frags.get(k, 0)) >= FRAGS_NEEDED and wallet >= recipe_gold_cost(k) + 200:
+		if not k in learned_recipes and region_open(UPGRADED[k]["region"]) and wallet >= recipe_gold_cost(k) + 200:
 			if learn_recipe(k):
 				_h_bought.append("rec:" + k)
 				break
