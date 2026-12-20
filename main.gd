@@ -177,47 +177,47 @@ const PRODUCTS := {
 	"elixir_dragon": {"name": "용의 엘릭서", "storage": "fridge", "price": 60, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(1.0, 0.6, 0.2),
 		"shape": [Vector2i(0, 0)], "bundle": 2, "grade": 2},
 	"frost": {"name": "서리 결정", "storage": "cold", # 얼음 매대에만 (2026-12-12 사용자)
-		 "price": 22, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.92, 1.0),
+		 "price": 54, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.92, 1.0),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 2},
-	"icecandy": {"name": "얼음 사탕", "storage": "cold", "price": 16, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.8, 1.0),
+	"icecandy": {"name": "얼음 사탕", "storage": "cold", "price": 26, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.8, 1.0),
 		"shape": [Vector2i(0, 0)], "bundle": 3},
 	# seasonal goods: made any time, bought only in their season ("season" 0 봄 … 3 겨울)
-	"bouquet": {"name": "꽃다발", "storage": "shelf", "price": 14, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(1.0, 0.7, 0.8),
+	"bouquet": {"name": "꽃다발", "storage": "shelf", "price": 30, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(1.0, 0.7, 0.8),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0)], "bundle": 2, "season": 0},
-	"lantern": {"name": "반딧불 등", "storage": "shelf", "price": 24, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 1.0, 0.45),
+	"lantern": {"name": "반딧불 등", "storage": "shelf", "price": 44, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 1.0, 0.45),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)], "bundle": 2, "season": 1},
-	"shroom_basket": {"name": "버섯 바구니", "storage": "shelf", "price": 30, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.55, 0.25),
+	"shroom_basket": {"name": "버섯 바구니", "storage": "shelf", "price": 50, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.55, 0.25),
 		"shape": [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)], "bundle": 2, "season": 2},
-	"cloak": {"name": "겨울 망토", "storage": "shelf", "price": 60, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.2, 0.2),
+	"cloak": {"name": "겨울 망토", "storage": "shelf", "price": 80, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.2, 0.2),
 		"shape": [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)], "bundle": 1, "season": 3},
-	"coldflask": {"name": "냉기 물병", "storage": "cold", "price": 26, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.95, 1.0),
+	"coldflask": {"name": "냉기 물병", "storage": "cold", "price": 48, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.95, 1.0),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 2},
-	"skewer": {"name": "화염 고기 꼬치", "storage": "hot", "price": 50, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.35, 0.2),
+	"skewer": {"name": "화염 고기 꼬치", "storage": "hot", "price": 124, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.35, 0.2),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 2},
-	"emberstone": {"name": "불씨 돌", "storage": "hot", "price": 66, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(1.0, 0.55, 0.15),
+	"emberstone": {"name": "불씨 돌", "storage": "hot", "price": 114, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(1.0, 0.55, 0.15),
 		"shape": [Vector2i(0, 0)], "bundle": 2},
-	"lavabread": {"name": "용암 빵", "storage": "hot", "price": 45, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.4, 0.15),
+	"lavabread": {"name": "용암 빵", "storage": "hot", "price": 118, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.4, 0.15),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 2},
 	# 얼음·화염 매대 새 상품 (2026-12-17 사용자: 6×6이 된 만큼 매대마다 8종). Open with the display, like the three above.
-	"ice_jelly": {"name": "얼음 젤리", "storage": "cold", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.9, 0.95),
+	"ice_jelly": {"name": "얼음 젤리", "storage": "cold", "price": 32, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.9, 0.95),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 3},
-	"frost_shroom": {"name": "서리 버섯 절임", "storage": "cold", "price": 24, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.75, 0.95),
+	"frost_shroom": {"name": "서리 버섯 절임", "storage": "cold", "price": 42, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.75, 0.95),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 2},
-	"ice_arrows": {"name": "얼음 화살 묶음", "storage": "cold", "price": 30, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.9, 1.0),
+	"ice_arrows": {"name": "얼음 화살 묶음", "storage": "cold", "price": 54, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.9, 1.0),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 2},
-	"frost_fan": {"name": "냉기 부채", "storage": "cold", "price": 32, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.95, 1.0),
+	"frost_fan": {"name": "냉기 부채", "storage": "cold", "price": 68, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.95, 1.0),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)], "bundle": 2},
-	"ice_statue": {"name": "얼음 조각상", "storage": "cold", "price": 40, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.65, 0.88, 1.0),
+	"ice_statue": {"name": "얼음 조각상", "storage": "cold", "price": 92, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.65, 0.88, 1.0),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 1},
-	"sulfur_candle": {"name": "유황 초", "storage": "hot", "price": 48, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.95, 0.8, 0.25),
+	"sulfur_candle": {"name": "유황 초", "storage": "hot", "price": 94, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.95, 0.8, 0.25),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 3},
-	"lava_shroom": {"name": "용암 버섯 구이", "storage": "hot", "price": 52, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.45, 0.2),
+	"lava_shroom": {"name": "용암 버섯 구이", "storage": "hot", "price": 98, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.45, 0.2),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 2},
-	"fire_pot": {"name": "불꽃 무쇠 냄비", "storage": "hot", "price": 58, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.45, 0.4, 0.4),
+	"fire_pot": {"name": "불꽃 무쇠 냄비", "storage": "hot", "price": 106, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.45, 0.4, 0.4),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 2},
-	"scale_brazier": {"name": "비늘 화로", "storage": "hot", "price": 80, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.3, 0.15),
+	"scale_brazier": {"name": "비늘 화로", "storage": "hot", "price": 148, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.3, 0.15),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 1},
-	"tail_bbq": {"name": "용꼬리 바비큐", "storage": "hot", "price": 90, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.35, 0.2),
+	"tail_bbq": {"name": "용꼬리 바비큐", "storage": "hot", "price": 185, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.35, 0.2),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)], "bundle": 1},
 	# 장비 (2026-12-12 · 12-16 사용자): 지역마다 투구·갑옷·무기. 대장간 마네킹에 놓으면 길드가 제작·지급 (수치는 GEAR_STAT).
 	# 무기는 직업마다 하나씩 ("role" = ROLES 순서, 같은 지역이면 수치·값·재료가 같다). 투구·갑옷은 누구나, 착용 랭크 제한 없음.
@@ -321,91 +321,91 @@ const PRODUCTS := {
 	# upgraded goods: a basic product + loot, made in the workshop once the recipe is learned (see UPGRADED)
 	"salve": {"name": "약초 연고", "storage": "shelf", "price": 8, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.95, 0.6),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 4},
-	"sandwich": {"name": "고기 샌드위치", "storage": "shelf", "price": 10, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.5, 0.35),
+	"sandwich": {"name": "고기 샌드위치", "storage": "shelf", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.5, 0.35),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)], "bundle": 3},
-	"scroll2": {"name": "고급 귀환 주문서", "storage": "shelf", "price": 20, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.7, 1.0),
+	"scroll2": {"name": "고급 귀환 주문서", "storage": "shelf", "price": 24, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.7, 1.0),
 		"shape": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 2},
-	"torch2": {"name": "오래 타는 횃불", "storage": "shelf", "price": 12, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.55, 0.95),
+	"torch2": {"name": "오래 타는 횃불", "storage": "shelf", "price": 22, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.55, 0.95),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)], "bundle": 3},
-	"rope2": {"name": "가죽 밧줄", "storage": "shelf", "price": 12, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.4, 0.3),
+	"rope2": {"name": "가죽 밧줄", "storage": "shelf", "price": 14, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.4, 0.3),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 2},
 	"antidote2": {"name": "만능 해독제", "storage": "shelf", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.3, 0.75, 0.75),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)], "bundle": 2},
-	"map2": {"name": "마력 지도", "storage": "shelf", "price": 30, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.75, 1.0),
+	"map2": {"name": "마력 지도", "storage": "shelf", "price": 36, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.75, 1.0),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 1},
 	"tent2": {"name": "방한 텐트", "storage": "shelf", "price": 50, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.85, 0.95),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)], "bundle": 1},
 	# 섞은 상품 (12-14 사용자): a lower region's material + this region's, so the early hunts still matter once the
 	# 매대 fills with later goods. Open with the region ("mix"), no recipe to learn.
-	"herb_pouch": {"name": "약초 가죽 주머니", "storage": "shelf", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.5, 0.3),
+	"herb_pouch": {"name": "약초 가죽 주머니", "storage": "shelf", "price": 24, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.5, 0.3),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 3, "region": "forest", "mix": true},
-	"jelly_jerky": {"name": "젤리 육포", "storage": "shelf", "price": 14, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.4, 0.35),
+	"jelly_jerky": {"name": "젤리 육포", "storage": "shelf", "price": 28, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.4, 0.35),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 3, "region": "forest", "mix": true},
-	"jelly_polish": {"name": "젤리 광택제", "storage": "shelf", "price": 20, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.5, 0.85, 0.7),
+	"jelly_polish": {"name": "젤리 광택제", "storage": "shelf", "price": 38, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.5, 0.85, 0.7),
 		"shape": [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)], "bundle": 3, "region": "mine", "mix": true},
-	"shroom_pie": {"name": "버섯 고기 파이", "storage": "shelf", "price": 22, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.6, 0.4),
+	"shroom_pie": {"name": "버섯 고기 파이", "storage": "shelf", "price": 46, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.8, 0.6, 0.4),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 2, "region": "mine", "mix": true},
-	"jelly_balm": {"name": "방한 젤리 연고", "storage": "shelf", "price": 24, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.85, 1.0),
+	"jelly_balm": {"name": "방한 젤리 연고", "storage": "shelf", "price": 38, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.85, 1.0),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)], "bundle": 3, "region": "snow", "mix": true},
-	"ice_necklace": {"name": "얼음 원석 목걸이", "storage": "shelf", "price": 34, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.8, 1.0),
+	"ice_necklace": {"name": "얼음 원석 목걸이", "storage": "shelf", "price": 115, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.8, 1.0),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2)], "bundle": 2, "region": "snow", "mix": true},
-	"scale_charm": {"name": "비늘 약초 부적", "storage": "shelf", "price": 80, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.35, 0.25),
+	"scale_charm": {"name": "비늘 약초 부적", "storage": "shelf", "price": 112, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.35, 0.25),
 		"shape": [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2)], "bundle": 1, "region": "dragon", "mix": true},
-	"frost_scale": {"name": "서리 비늘 장식", "storage": "shelf", "price": 85, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.6, 0.9),
+	"frost_scale": {"name": "서리 비늘 장식", "storage": "shelf", "price": 215, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.6, 0.9),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2)], "bundle": 1, "region": "dragon", "mix": true},
 	# 더 늘린 섞은 상품 (12-15 사용자: 꾸준히 열 것), 지역마다 4개 + 새 재료
-	"fur_mitten": {"name": "토끼털 장갑", "storage": "shelf", "price": 8, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.75, 0.6),
+	"fur_mitten": {"name": "토끼털 장갑", "storage": "shelf", "price": 10, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.75, 0.6),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 4, "region": "meadow", "mix": true},
-	"jelly_candy": {"name": "젤리 사탕", "storage": "shelf", "price": 6, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.5, 0.9, 0.6),
+	"jelly_candy": {"name": "젤리 사탕", "storage": "shelf", "price": 7, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.5, 0.9, 0.6),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 4, "region": "meadow", "mix": true},
-	"herb_tea": {"name": "약초차", "storage": "shelf", "price": 7, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.5, 0.75, 0.35),
+	"herb_tea": {"name": "약초차", "storage": "shelf", "price": 9, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.5, 0.75, 0.35),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 4, "region": "meadow", "mix": true},
-	"fur_pillow": {"name": "토끼털 베개", "storage": "shelf", "price": 12, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.85, 0.75),
+	"fur_pillow": {"name": "토끼털 베개", "storage": "shelf", "price": 16, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.85, 0.75),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 3, "region": "meadow", "mix": true},
-	"silk_net": {"name": "거미줄 그물", "storage": "shelf", "price": 16, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.85, 0.9),
+	"silk_net": {"name": "거미줄 그물", "storage": "shelf", "price": 22, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.85, 0.9),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 3, "region": "forest", "mix": true},
-	"leather_flask": {"name": "가죽 물통", "storage": "shelf", "price": 14, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.42, 0.3),
+	"leather_flask": {"name": "가죽 물통", "storage": "shelf", "price": 15, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.42, 0.3),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 3, "region": "forest", "mix": true},
-	"smoked_meat": {"name": "훈제 고기", "storage": "shelf", "price": 15, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.65, 0.3, 0.25),
+	"smoked_meat": {"name": "훈제 고기", "storage": "shelf", "price": 20, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.65, 0.3, 0.25),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 3, "region": "forest", "mix": true},
 	"silk_scarf": {"name": "거미줄 손수건", "storage": "shelf", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.95, 0.9, 0.95),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)], "bundle": 3, "region": "forest", "mix": true},
-	"bone_flute": {"name": "뼈 피리", "storage": "shelf", "price": 20, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.88, 0.8),
+	"bone_flute": {"name": "뼈 피리", "storage": "shelf", "price": 26, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.88, 0.8),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 3, "region": "mine", "mix": true},
-	"dried_shroom": {"name": "말린 버섯", "storage": "shelf", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.65, 0.5, 0.75),
+	"dried_shroom": {"name": "말린 버섯", "storage": "shelf", "price": 22, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.65, 0.5, 0.75),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 3, "region": "mine", "mix": true},
-	"gem_ring": {"name": "원석 반지", "storage": "shelf", "price": 26, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.4, 0.85),
+	"gem_ring": {"name": "원석 반지", "storage": "shelf", "price": 70, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.4, 0.85),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 2, "region": "mine", "mix": true},
-	"iron_lantern": {"name": "철 랜턴", "storage": "shelf", "price": 22, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.55, 0.6),
+	"iron_lantern": {"name": "철 랜턴", "storage": "shelf", "price": 30, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.55, 0.55, 0.6),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)], "bundle": 2, "region": "mine", "mix": true},
 	"fur_earmuff": {"name": "털 귀마개", "storage": "shelf", "price": 24, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.85, 0.8),
-		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 3, "region": "snow", "mix": true},
-	"frost_lamp": {"name": "서리 등불", "storage": "shelf", "price": 30, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.85, 1),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 3, "region": "forest", "mix": true},
+	"frost_lamp": {"name": "서리 등불", "storage": "shelf", "price": 58, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.85, 1),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 2, "region": "snow", "mix": true},
-	"ice_meat": {"name": "얼음 고기 절임", "storage": "shelf", "price": 26, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.5, 0.55),
+	"ice_meat": {"name": "얼음 고기 절임", "storage": "shelf", "price": 56, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.5, 0.55),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 2, "region": "snow", "mix": true},
-	"bone_sled": {"name": "뼈 썰매", "storage": "shelf", "price": 36, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.85, 0.9),
-		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1)], "bundle": 1, "region": "snow", "mix": true},
-	"sulfur_match": {"name": "유황 성냥", "storage": "shelf", "price": 70, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.95, 0.8, 0.25),
+	"bone_sled": {"name": "뼈 썰매", "storage": "shelf", "price": 62, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.85, 0.9),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1)], "bundle": 1, "region": "mine", "mix": true},
+	"sulfur_match": {"name": "유황 성냥", "storage": "shelf", "price": 98, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.95, 0.8, 0.25),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 2, "region": "dragon", "mix": true},
-	"tail_jerky": {"name": "용꼬리 육포", "storage": "shelf", "price": 75, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.4, 0.25),
+	"tail_jerky": {"name": "용꼬리 육포", "storage": "shelf", "price": 95, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.4, 0.25),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], "bundle": 2, "region": "dragon", "mix": true},
-	"dragon_bone": {"name": "용뼈 부적", "storage": "shelf", "price": 90, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.6, 0.45),
+	"dragon_bone": {"name": "용뼈 부적", "storage": "shelf", "price": 144, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.6, 0.45),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)], "bundle": 1, "region": "dragon", "mix": true},
-	"fire_ring": {"name": "화염 원석 반지", "storage": "shelf", "price": 95, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.95, 0.4, 0.2),
+	"fire_ring": {"name": "화염 원석 반지", "storage": "shelf", "price": 200, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.95, 0.4, 0.2),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 1, "region": "dragon", "mix": true},
 }
 # upgraded goods: base product units from the warehouse + loot materials; the recipe is learned for gold once its region is open (12-20 사용자: 레시피 조각 없앰)
 # found in loot from its region (or any open region)
 const UPGRADED := {
 	"salve": {"base": {"herb": 2}, "mats": {"jelly": 1}, "region": "meadow"},
-	"sandwich": {"base": {"bread": 1}, "mats": {"meat": 1}, "region": "forest"},
+	"sandwich": {"base": {"bread": 1}, "mats": {"meat": 2}, "region": "forest"},
 	"rope2": {"base": {"rope": 1}, "mats": {"pelt": 1}, "region": "forest"},
-	"antidote2": {"base": {"antidote": 1}, "mats": {"wildherb": 2}, "region": "forest"},
-	"scroll2": {"base": {"scroll": 1}, "mats": {"gem": 1}, "region": "mine"},
-	"torch2": {"base": {"torch": 1}, "mats": {"mushroom": 1}, "region": "mine"},
-	"map2": {"base": {"map": 1}, "mats": {"gem": 1}, "region": "mine"},
-	"tent2": {"base": {"tent": 1}, "mats": {"pelt": 2}, "region": "snow"},
+	"antidote2": {"base": {"antidote": 1}, "mats": {"wildherb": 3}, "region": "forest"},
+	"scroll2": {"base": {"scroll": 1}, "mats": {"silk": 2}, "region": "mine"},
+	"torch2": {"base": {"torch": 1}, "mats": {"mushroom": 1, "ore": 1}, "region": "mine"},
+	"map2": {"base": {"map": 1}, "mats": {"pelt": 2}, "region": "mine"},
+	"tent2": {"base": {"tent": 1}, "mats": {"pelt": 2}, "region": "mine"},
 }
 const RECIPE_GOLD_COST := {"meadow": 200, "forest": 500, "mine": 1200, "snow": 2500, "dragon": 4000} # UPGRADED 해금 골드 (지역별)
 const SUBSTITUTE_BUY := 0.85  # a shopper after the basic item takes the upgraded one at this × the usual chance
@@ -438,11 +438,11 @@ const MATERIALS := {
 	"wildherb": {"name": "야생 약초", "price": 2, "color": Color(0.35, 0.65, 0.25)},
 	"pelt": {"name": "늑대 가죽", "price": 6, "color": Color(0.5, 0.4, 0.35)},
 	"ore": {"name": "철광석", "price": 7, "color": Color(0.45, 0.45, 0.5)},
-	"gem": {"name": "원석", "price": 10, "color": Color(0.7, 0.3, 0.8)},
+	"gem": {"name": "원석", "price": 30, "color": Color(0.7, 0.3, 0.8)},
 	"ice": {"name": "얼음 정수", "price": 8, "color": Color(0.7, 0.9, 1.0)},
 	"scale": {"name": "용 비늘", "price": 40, "color": Color(0.8, 0.2, 0.15)},
 	"jelly": {"name": "슬라임 젤리", "price": 2, "color": Color(0.45, 0.85, 0.6)},
-	"meat": {"name": "늑대 고기", "price": 5, "color": Color(0.75, 0.3, 0.3)},
+	"meat": {"name": "고기", "price": 5, "color": Color(0.75, 0.3, 0.3)},
 	"mushroom": {"name": "동굴 버섯", "price": 6, "color": Color(0.7, 0.55, 0.85)},
 	"tail": {"name": "용 꼬리고기", "price": 30, "color": Color(0.85, 0.4, 0.2)},
 	# 새 몬스터 재료 (2026-12-15 사용자: 야생 약초 한 가지에 몰린 레시피를 나눔)
@@ -513,6 +513,18 @@ const AUDIT_NEED := [{}, {}, {"gold": 600, "meadow": 2, "sold": 200, "pub": 10},
 	{"gold": 1500, "forest": 2, "sold": 600, "pub": 35}, {"gold": 3000, "mine": 2, "sold": 800, "pub": 50},
 	{"gold": 4500, "dragon": 4, "sold": 1500, "pub": 100}]
 const REP_NEED := [0, 10, 35, 70, 115, 170] # guild reputation points (sum of daily stars) for Lv0..4; each level opens a supplier tier
+# 1차 → 2차 → 3차 (12-20 사용자 "3차까지 잇기"): a good here takes ONE of the good named, plus its own RECIPES row. Shelf goods not here are 1차.
+const STEP := {
+	"jelly_jerky": "jelly_candy", "herb_pouch": "herb_tea", "fur_earmuff": "fur_mitten", "jelly_polish": "salve", "shroom_pie": "sandwich",
+	"bone_sled": "rope2", "jelly_balm": "salve", "ice_necklace": "gem_ring", "frost_lamp": "iron_lantern", "ice_meat": "smoked_meat",
+	"icecandy": "jelly_candy", "ice_jelly": "herb_tea", "coldflask": "leather_flask", "frost_shroom": "dried_shroom", "ice_arrows": "bone_flute",
+	"frost_fan": "silk_scarf", "ice_statue": "map2", "frost": "scroll2", "bouquet": "silk_scarf", "lantern": "iron_lantern",
+	"shroom_basket": "dried_shroom", "cloak": "tent2", "tail_jerky": "jelly_jerky", "scale_charm": "herb_pouch", "sulfur_match": "jelly_polish",
+	"sulfur_candle": "jelly_balm", "skewer": "ice_meat", "tail_bbq": "ice_meat", "lavabread": "shroom_pie", "fire_pot": "coldflask",
+	"scale_brazier": "frost_lamp", "fire_ring": "ice_necklace", "frost_scale": "ice_necklace", "lava_shroom": "frost_shroom", "dragon_bone": "ice_arrows",
+	"emberstone": "frost",
+}
+const KEEP := 10 # of each good a higher one needs, kept in the warehouse ("10개까지는 미리 보관"); only what is over is sold
 const RECIPES := {
 	"potion": {"wildherb": 2},
 	"potion2": {"mushroom": 2, "jelly": 1},
@@ -525,80 +537,65 @@ const RECIPES := {
 	"elixir_mine": {"mushroom": 2},
 	"elixir_snow": {"ice": 2},
 	"elixir_dragon": {"sulfur": 1, "scale": 1},
-	"frost": {"ice": 2},
-	"icecandy": {"ice": 1, "jelly": 1},
-	"coldflask": {"ice": 1, "frost_crystal": 1},
-	"bouquet": {"petal": 2, "silk": 1},
+	"frost": {"frost_crystal": 1},
+	"icecandy": {"ice": 1},
+	"coldflask": {"ice": 2},
+	"bouquet": {"petal": 2},
 	"lantern": {"firefly_dust": 2},
-	"cloak": {"snowflake": 2, "pelt": 2},
+	"cloak": {"snowflake": 2},
 	"shroom_basket": {"autumn_shroom": 2},
-	"skewer": {"tail": 1, "meat": 1},
-	"emberstone": {"sulfur": 1, "ore": 1},
-	"lavabread": {"tail": 1, "sulfur": 1},
-	"ice_jelly": {"ice": 1, "jelly": 2},
-	"frost_shroom": {"mushroom": 2, "ice": 1},
-	"ice_arrows": {"ice": 1, "bone": 2},
-	"frost_fan": {"frost_crystal": 1, "silk": 2},
-	"ice_statue": {"ice": 3, "frost_crystal": 1},
-	"sulfur_candle": {"sulfur": 1, "bone": 1},
-	"lava_shroom": {"mushroom": 2, "sulfur": 1},
-	"fire_pot": {"ore": 2, "sulfur": 1},
-	"scale_brazier": {"scale": 1, "ore": 2},
-	"tail_bbq": {"tail": 2, "meat": 1, "sulfur": 1},
-	"herb_pouch": {"wildherb": 2, "pelt": 1}, # 초원 + 숲
-	"jelly_jerky": {"jelly": 1, "meat": 1}, # 초원 + 숲
-	"jelly_polish": {"jelly": 2, "ore": 1}, # 초원 + 광산
-	"shroom_pie": {"meat": 1, "mushroom": 1}, # 숲 + 광산
-	"jelly_balm": {"jelly": 2, "ice": 1}, # 초원 + 설산
-	"ice_necklace": {"gem": 1, "ice": 1}, # 광산 + 설산
-	"scale_charm": {"fur": 2, "scale": 1}, # 초원 + 용
-	"frost_scale": {"ice": 1, "scale": 1}, # 설산 + 용
-	"head_meadow": {"fur": 1},
-	"body_meadow": {"fur": 2},
-	"wpn_meadow": {"fur": 1, "ore": 1}, "wpn_meadow_a": {"fur": 1, "ore": 1}, "wpn_meadow_m": {"fur": 1, "ore": 1}, # a weapon takes iron (12-14 사용자: 머리와 같은 재료면 안 됨)
-	"head_forest": {"fur": 2, "jelly": 1},
-	"body_forest": {"fur": 3, "jelly": 1},
-	"wpn_forest": {"fur": 2, "ore": 1}, "wpn_forest_k": {"fur": 2, "ore": 1}, "wpn_forest_m": {"fur": 2, "ore": 1},
-	"head_mine": {"pelt": 1, "silk": 1},
-	"body_mine": {"pelt": 2, "silk": 1},
-	"wpn_mine": {"silk": 1, "ore": 2}, "wpn_mine_a": {"silk": 1, "ore": 2}, "wpn_mine_m": {"silk": 1, "ore": 2},
-	"head_snow": {"ore": 1, "bone": 1},
-	"body_snow": {"ore": 2, "bone": 1},
-	"wpn_snow": {"ore": 2, "mushroom": 1}, "wpn_snow_a": {"ore": 2, "mushroom": 1}, "wpn_snow_m": {"ore": 2, "mushroom": 1},
-	"head_dragon": {"pelt": 1, "ice": 1},
-	"body_dragon": {"pelt": 1, "ice": 2, "ore": 1},
-	"wpn_dragon": {"frost_crystal": 2, "ore": 2}, "wpn_dragon_a": {"frost_crystal": 2, "ore": 2}, "wpn_dragon_m": {"frost_crystal": 2, "ore": 2},
+	"skewer": {"tail": 1},
+	"emberstone": {"sulfur": 1},
+	"lavabread": {"tail": 1},
+	"ice_jelly": {"ice": 1, "jelly": 1},
+	"frost_shroom": {"ice": 1},
+	"ice_arrows": {"frost_crystal": 1},
+	"frost_fan": {"frost_crystal": 2},
+	"ice_statue": {"frost_crystal": 2},
+	"sulfur_candle": {"sulfur": 1},
+	"lava_shroom": {"sulfur": 1},
+	"fire_pot": {"sulfur": 1},
+	"scale_brazier": {"scale": 1},
+	"tail_bbq": {"tail": 2},
+	"herb_pouch": {"pelt": 1}, # 초원 + 숲
+	"jelly_jerky": {"meat": 2}, # 초원 + 숲
+	"jelly_polish": {"ore": 2}, # 초원 + 광산
+	"shroom_pie": {"mushroom": 2}, # 숲 + 광산
+	"jelly_balm": {"frost_crystal": 1}, # 초원 + 설산
+	"ice_necklace": {"ice": 2}, # 광산 + 설산
+	"scale_charm": {"scale": 1}, # 초원 + 용
+	"frost_scale": {"scale": 1}, # 설산 + 용
 	"deco_leaf": {"wildherb": 2},
 	"deco_fur": {"pelt": 1},
 	"deco_iron": {"ore": 2},
-	"deco_gem": {"ore": 1, "gem": 1},
+	"deco_gem": {"ore": 1, "bone": 1},
 	"deco_ice": {"ice": 2},
 	"deco_dragon": {"scale": 1},
 	"doll_slime": {"jelly": 3, "fur": 1},
 	"doll_wolf": {"pelt": 4, "meat": 1},
-	"doll_golem": {"ore": 3, "gem": 2},
+	"doll_golem": {"ore": 3, "bone": 2},
 	"doll_yeti": {"ice": 3, "pelt": 2},
-	"doll_dragon": {"scale": 2, "tail": 1},
+	"doll_dragon": {"scale": 1, "tail": 1},
 	"fur_mitten": {"fur": 2},
-	"jelly_candy": {"jelly": 2},
-	"herb_tea": {"wildherb": 1, "jelly": 1},
-	"fur_pillow": {"fur": 2, "wildherb": 1},
+	"jelly_candy": {"wildherb": 1, "jelly": 1},
+	"herb_tea": {"wildherb": 3},
+	"fur_pillow": {"fur": 2, "wildherb": 2},
 	"silk_net": {"silk": 2, "fur": 1},
-	"leather_flask": {"pelt": 1, "jelly": 1},
+	"leather_flask": {"pelt": 1, "wildherb": 1},
 	"smoked_meat": {"meat": 2, "wildherb": 1},
-	"silk_scarf": {"silk": 2, "wildherb": 1},
-	"bone_flute": {"bone": 2, "silk": 1},
-	"dried_shroom": {"mushroom": 2, "fur": 1},
+	"silk_scarf": {"silk": 2},
+	"bone_flute": {"bone": 1, "ore": 1},
+	"dried_shroom": {"mushroom": 2},
 	"gem_ring": {"gem": 1, "ore": 1},
 	"iron_lantern": {"ore": 2, "jelly": 1},
-	"fur_earmuff": {"fur": 2, "pelt": 1},
-	"frost_lamp": {"frost_crystal": 1, "ore": 1},
-	"ice_meat": {"ice": 1, "meat": 2},
-	"bone_sled": {"bone": 2, "ice": 1, "pelt": 1},
-	"sulfur_match": {"sulfur": 1, "silk": 1},
-	"tail_jerky": {"tail": 1, "wildherb": 2},
-	"dragon_bone": {"bone": 2, "scale": 1},
-	"fire_ring": {"gem": 1, "sulfur": 1},
+	"fur_earmuff": {"pelt": 1},
+	"frost_lamp": {"frost_crystal": 1},
+	"ice_meat": {"ice": 2},
+	"bone_sled": {"bone": 3},
+	"sulfur_match": {"sulfur": 1},
+	"tail_jerky": {"tail": 1},
+	"dragon_bone": {"scale": 1},
+	"fire_ring": {"sulfur": 1},
 	"deco_vase": {"wildherb": 2, "fur": 1},
 	"deco_lace": {"silk": 2},
 	"deco_bonecandle": {"bone": 2, "ore": 1},
@@ -618,7 +615,7 @@ const RESEARCH := {
 	"r_mead": {"name": "레시피: 벌꿀주", "desc": "호프 메뉴에 벌꿀주", "mats": {"jelly": 4}, "req": "", "pos": Vector2(3, 0), "max": 1, "rank": 0, "dish": "mead"},
 	"r_stew": {"name": "레시피: 늑대고기 스튜", "desc": "호프 메뉴에 늑대고기 스튜", "mats": {"meat": 4, "wildherb": 2}, "req": "", "pos": Vector2(2, 1), "max": 1, "rank": 1, "dish": "stew"},
 	"r_saute": {"name": "레시피: 버섯 볶음", "desc": "호프 메뉴에 버섯 볶음", "mats": {"mushroom": 4, "meat": 2}, "req": "", "pos": Vector2(2, 2), "max": 1, "rank": 2, "dish": "saute"},
-	"r_icewine": {"name": "레시피: 얼음 와인", "desc": "호프 메뉴에 얼음 와인", "mats": {"ice": 4, "gem": 1}, "req": "", "pos": Vector2(3, 1), "max": 1, "rank": 2, "dish": "icewine"},
+	"r_icewine": {"name": "레시피: 얼음 와인", "desc": "호프 메뉴에 얼음 와인", "mats": {"ice": 5}, "req": "", "pos": Vector2(3, 1), "max": 1, "rank": 2, "dish": "icewine"},
 	"r_shaved": {"name": "레시피: 설원 빙수", "desc": "호프 메뉴에 설원 빙수", "mats": {"ice": 4, "jelly": 2}, "req": "", "pos": Vector2(2, 3), "max": 1, "rank": 3, "dish": "shaved"},
 	"r_firebrew": {"name": "레시피: 용의 불술", "desc": "호프 메뉴에 용의 불술", "mats": {"scale": 2, "ice": 2}, "req": "", "pos": Vector2(3, 2), "max": 1, "rank": 3, "dish": "firebrew"},
 	"r_steak": {"name": "레시피: 용꼬리 스테이크", "desc": "호프 메뉴에 용꼬리 스테이크", "mats": {"tail": 2, "sulfur": 2}, "req": "", "pos": Vector2(2, 4), "max": 1, "rank": 3, "dish": "steak"},
@@ -712,30 +709,31 @@ static func trade_get(j: Dictionary) -> Dictionary: # what comes back
 	return out
 
 
-# Each hunt brings its own material ("loot", the whole haul) and 0~2 of an "extra" (2026-12-14 사용자): what you want to make
+# "loot" = the region's base material first, then the monster's own; 중간 brings both of its region, 보스 a 원석 on top (12-20 사용자).
+# How many is the material's, not the monster's (mat_haul): the same wherever it drops. What you want to make
 # picks the hunt. Seasonal monsters bring only their own.
 const MONSTERS := {
 	# 지역마다 일반 2 · 중간 1 ("mid": 지역 C급부터) · 보스 1 ("deep": 지역 C급부터, 12-20) (2026-12-16 사용자: 3·2·1에서 줄임)
-	"slime": {"name": "슬라임", "region": "meadow", "power": 1, "count": [20, 60], "loot": {"jelly": 1}, "extra": "wildherb"},
-	"horn_rabbit": {"name": "뿔토끼", "region": "meadow", "power": 1, "count": [20, 60], "loot": {"fur": 1}, "extra": "ore"}, # 무기의 철 (들쥐가 빠진 뒤, 12-16)
-	"giant_bee": {"name": "거대 벌", "region": "meadow", "power": 8, "count": [5, 15], "mid": true, "loot": {"wildherb": 1}, "extra": "jelly"},
-	"slime_king": {"name": "킹 슬라임", "region": "meadow", "power": 15, "count": [1, 3], "deep": true, "loot": {"jelly": 1}, "extra": "gem"},
-	"wolf": {"name": "늑대", "region": "forest", "power": 2, "count": [30, 100], "loot": {"pelt": 1}, "extra": "meat"},
-	"spider": {"name": "독거미", "region": "forest", "power": 3, "count": [10, 50], "loot": {"silk": 1}, "extra": "wildherb"},
-	"wolf_alpha": {"name": "늑대 우두머리", "region": "forest", "power": 25, "count": [1, 3], "mid": true, "loot": {"pelt": 1}, "extra": "gem"},
-	"goblin_chief": {"name": "고블린 족장", "region": "forest", "power": 30, "count": [1, 2], "deep": true, "loot": {"meat": 1}, "extra": "gem"},
-	"kobold": {"name": "코볼트", "region": "mine", "power": 4, "count": [10, 40], "loot": {"mushroom": 1}, "extra": "ore"},
-	"skeleton": {"name": "해골 광부", "region": "mine", "power": 5, "count": [10, 30], "loot": {"bone": 1}, "extra": "gem"},
-	"cave_spider": {"name": "동굴 거미", "region": "mine", "power": 15, "count": [2, 8], "mid": true, "loot": {"mushroom": 1}, "extra": "silk"},
-	"mine_wyrm": {"name": "광산 웜", "region": "mine", "power": 40, "count": [1, 2], "deep": true, "loot": {"mushroom": 1}, "extra": "gem"},
-	"icewolf": {"name": "얼음 늑대", "region": "snow", "power": 6, "count": [10, 30], "loot": {"pelt": 1}, "extra": "ice"},
-	"ice_spirit": {"name": "얼음 정령", "region": "snow", "power": 7, "count": [10, 30], "loot": {"frost_crystal": 1}, "extra": "gem"},
-	"mammoth": {"name": "매머드", "region": "snow", "power": 30, "count": [1, 4], "mid": true, "loot": {"meat": 1}, "extra": "ice"},
-	"frost_giant": {"name": "서리 거인", "region": "snow", "power": 80, "count": [1, 2], "deep": true, "loot": {"ice": 1}, "extra": "gem"},
-	"imp": {"name": "화염 임프", "region": "dragon", "power": 35, "count": [5, 15], "loot": {"sulfur": 1}, "extra": "tail"},
-	"lava_slime": {"name": "용암 슬라임", "region": "dragon", "power": 25, "count": [5, 20], "loot": {"sulfur": 1}, "extra": "scale"},
-	"drake": {"name": "드레이크", "region": "dragon", "power": 100, "count": [1, 4], "mid": true, "loot": {"tail": 1}, "extra": "scale"},
-	"dragon": {"name": "레드 드래곤", "region": "dragon", "power": 400, "count": [1, 1], "deep": true, "loot": {"scale": 1}, "extra": "gem"},
+	"slime": {"name": "슬라임", "region": "meadow", "power": 1, "count": [20, 60], "loot": {"wildherb": 1, "jelly": 1}},
+	"horn_rabbit": {"name": "뿔토끼", "region": "meadow", "power": 1, "count": [20, 60], "loot": {"wildherb": 1, "fur": 1}}, # 무기의 철 (들쥐가 빠진 뒤, 12-16)
+	"giant_bee": {"name": "거대 벌", "region": "meadow", "power": 8, "count": [5, 15], "mid": true, "loot": {"wildherb": 1, "jelly": 1, "fur": 1}},
+	"slime_king": {"name": "킹 슬라임", "region": "meadow", "power": 15, "count": [1, 3], "deep": true, "loot": {"wildherb": 1, "jelly": 1, "fur": 1, "gem": 1}},
+	"wolf": {"name": "늑대", "region": "forest", "power": 2, "count": [30, 100], "loot": {"meat": 1, "pelt": 1}},
+	"spider": {"name": "독거미", "region": "forest", "power": 3, "count": [10, 50], "loot": {"meat": 1, "silk": 1}},
+	"wolf_alpha": {"name": "늑대 우두머리", "region": "forest", "power": 25, "count": [1, 3], "mid": true, "loot": {"meat": 1, "pelt": 1, "silk": 1}},
+	"goblin_chief": {"name": "고블린 족장", "region": "forest", "power": 30, "count": [1, 2], "deep": true, "loot": {"meat": 1, "pelt": 1, "silk": 1, "gem": 1}},
+	"kobold": {"name": "코볼트", "region": "mine", "power": 4, "count": [10, 40], "loot": {"ore": 1, "mushroom": 1}},
+	"skeleton": {"name": "해골 광부", "region": "mine", "power": 5, "count": [10, 30], "loot": {"ore": 1, "bone": 1}},
+	"cave_spider": {"name": "동굴 거미", "region": "mine", "power": 15, "count": [2, 8], "mid": true, "loot": {"ore": 1, "mushroom": 1, "bone": 1}},
+	"mine_wyrm": {"name": "광산 웜", "region": "mine", "power": 40, "count": [1, 2], "deep": true, "loot": {"ore": 1, "mushroom": 1, "bone": 1, "gem": 1}},
+	"icewolf": {"name": "얼음 늑대", "region": "snow", "power": 6, "count": [10, 30], "loot": {"ice": 1, "pelt": 1}},
+	"ice_spirit": {"name": "얼음 정령", "region": "snow", "power": 7, "count": [10, 30], "loot": {"ice": 1, "frost_crystal": 1}},
+	"mammoth": {"name": "매머드", "region": "snow", "power": 30, "count": [1, 4], "mid": true, "loot": {"ice": 1, "pelt": 1, "frost_crystal": 1}},
+	"frost_giant": {"name": "서리 거인", "region": "snow", "power": 80, "count": [1, 2], "deep": true, "loot": {"ice": 1, "pelt": 1, "frost_crystal": 1, "gem": 1}},
+	"imp": {"name": "화염 임프", "region": "dragon", "power": 35, "count": [5, 15], "loot": {"sulfur": 1, "tail": 1}},
+	"lava_slime": {"name": "용암 슬라임", "region": "dragon", "power": 25, "count": [5, 20], "loot": {"sulfur": 1, "scale": 1}},
+	"drake": {"name": "드레이크", "region": "dragon", "power": 100, "count": [1, 4], "mid": true, "loot": {"sulfur": 1, "tail": 1, "scale": 1}},
+	"dragon": {"name": "레드 드래곤", "region": "dragon", "power": 400, "count": [1, 1], "deep": true, "loot": {"sulfur": 1, "tail": 1, "scale": 1, "gem": 1}},
 	# seasonal: posted any time, but members go out only in their season; each brings back its own material ("loot")
 	"flower_sprite": {"name": "꽃 정령", "region": "meadow", "power": 2, "count": [10, 30], "season": 0, "loot": {"petal": 1}},
 	"firefly": {"name": "반딧불 정령", "region": "forest", "power": 3, "count": [10, 30], "season": 1, "loot": {"firefly_dust": 1}},
@@ -855,7 +853,8 @@ const MERC_REST := 120.0      # seconds a mercenary rests after failing a job
 const MERC_NAMES := ["레온", "미라", "카일", "세라", "도윤", "에린", "바크", "루나", "가렌", "티아", "오웬", "하나",
 	"브람", "시엘", "케인", "노아", "릴리", "단테", "소라", "볼크"]
 # emergency quests: a sudden horde in a region, pinned "!!" on the map
-const LOOT_SPAN := [1.0, 1.25] # a hunt's loot rolls between these × its bundles
+const BASE_MATS := ["wildherb", "meat", "ore", "ice", "sulfur"] # each region's base: every hunt there brings it
+const HAUL := [8, 6, 1] # how many a hunt brings of a 흔함 (BASE_MATS) · 보통 · 귀함 (원석) material, wherever it drops (12-20 사용자)
 const REST_TIME := 60.0 # 돌아오면 성공·실패 모두 쉼 (12-19 사용자 "복귀하면 바로 안보내고 휴식시간 있게", 임시)
 const TRADE_FEE := [5, 10, 18, 28, 40] # 출동비 per member of a trade, by region (12-19 사용자, 임시)
 const HUNT_FEE := [15, 25, 40, 60, 90] # of a hunt: 일반 as is, 중간 ×2, 보스 ×10/3 (halved 12-20 사용자 "의뢰비 전체적으로 낮추고", 임시)
@@ -909,20 +908,20 @@ var warps := []               # {sprite, left, t}: someone being pulled into the
 # map: req = regions that must be open first; loot is weights; items = how many things one visitor buys
 const REGIONS := {
 	"meadow": {"name": "초원", "desc": "길드 앞마당처럼 가까운 들판.\n슬라임과 들쥐가 풀숲에 숨어 있다.", "req": [], "unlock": 0, "visitor": "초보 모험가",
-		"loot": {"wildherb": 1, "jelly": 2}, "items": [2, 4],
+		"loot": {"wildherb": 8, "jelly": 6, "fur": 6}, "items": [2, 4],
 		"pos": Vector2(70, 75)},
 	"forest": {"name": "어둠의 숲", "desc": "한낮에도 해가 들지 않는 깊은 숲.\n길을 잃으면 짐승의 밥이 된다.", "req": ["meadow"], "need": 4, "unlock": 250, "visitor": "레인저",
-		"loot": {"wildherb": 2, "pelt": 2, "meat": 2}, "items": [3, 5],
+		"loot": {"meat": 8, "pelt": 6, "silk": 6}, "items": [3, 5],
 		"pos": Vector2(220, 30)},
 	"mine": {"name": "버려진 광산", "desc": "드워프가 떠난 뒤 버려진 갱도.\n어둠 속에 원석과 무언가가 남아 있다.", "req": ["forest"], "need": 4, "unlock": 600, "visitor": "드워프",
-		"loot": {"ore": 3, "gem": 2, "mushroom": 2}, "items": [3, 5],
+		"loot": {"ore": 8, "mushroom": 6, "bone": 6}, "items": [3, 5],
 		"pos": Vector2(220, 120)},
 	"snow": {"name": "설산", "desc": "일 년 내내 눈보라가 치는 봉우리.\n추위를 견딘 자만 정상을 본다.", "req": ["mine"], "need": 4, "unlock": 1000, "visitor": "설원 탐험가",
-		"loot": {"ice": 3, "pelt": 1, "meat": 1}, "items": [3, 6],
+		"loot": {"ice": 8, "frost_crystal": 6, "pelt": 6}, "items": [3, 6],
 		"pos": Vector2(380, 120)},
 	"dragon": {"name": "용의 둥지", "desc": "불길이 꺼지지 않는 화산 분화구.\n용이 잠든 곳, 길드의 마지막 시험.", "req": ["snow"], "need": 4, "unlock": 2000,
 		"visitor": "용사 파티",
-		"loot": {"scale": 1, "gem": 2, "tail": 1}, "items": [5, 7], "pos": Vector2(530, 75)},
+		"loot": {"sulfur": 8, "tail": 6, "scale": 6}, "items": [5, 7], "pos": Vector2(530, 75)},
 }
 # visitor type -> spawn weight (nobody comes at night: the guild is shut; 도둑·취객 없음, 2026-12-12 사용자)
 # hour -> sky color, interpolated
@@ -1183,6 +1182,8 @@ func lv(key: String) -> int:
 func unlocked(key: String) -> bool:
 	if PRODUCTS.get(key, {}).has("season"): # 계절 상품 4가지 are put away for now (12-20 사용자 "계절상품은 일단 빼자"); take this line out to bring them back
 		return false
+	if STEP.has(key) and not unlocked(STEP[key]): # 2차 · 3차: what it is made from first
+		return false
 	if UPGRADED.has(key):
 		return key in learned_recipes
 	if PRODUCTS[key].has("deco"): # 데코: once the pub cooks and the region is open (세트 메뉴판 gone, 12-15)
@@ -1370,7 +1371,7 @@ func gem_make(gem: String) -> bool:
 static func gear_stats(key: String) -> Dictionary: # key = a product or a made "product@q" (등급·별 scale stats and price)
 	var base := gear_base(key)
 	if not PRODUCTS.get(base, {}).has("gear"):
-		return {"ok": false, "key": "", "hp": 0, "atk": 0, "mag": 0, "price": 0, "tier": 0, "guard": "", "mats": {}, "icon": "", "name": "", "grade": 0, "kind": 0, "stage": 1}
+		return {"ok": false, "key": "", "hp": 0, "atk": 0, "mag": 0, "price": 0, "tier": 0, "guard": "", "icon": "", "name": "", "grade": 0, "kind": 0, "stage": 1}
 	var p: Dictionary = PRODUCTS[base]
 	var mult: float = GEAR_STAGE_MULT[gear_stage(key)]
 	var v: float = GEAR_STAT[p["region"]][p["gear"]] * mult
@@ -1380,16 +1381,12 @@ static func gear_stats(key: String) -> Dictionary: # key = a product or a made "
 	var atk := int(round(v * (GEAR_MAG_WPN[0] if kind == 2 else 1.0))) if weapon else maxi(1, int(round(v * GEAR_BAL_ATK))) if kind == 1 else 0
 	var mag := 0 if kind != 2 else int(round(v * GEAR_MAG_WPN[1])) if weapon else maxi(1, int(round(v * GEAR_BAL_MAG)))
 	return {"ok": true, "key": key, "hp": hp, "atk": atk, "mag": mag,
-		"price": int(round(int(p["price"]) * mult)), "tier": int(p["gear_tier"]), "guard": p["region"], "mats": RECIPES[base], "icon": base, "name": p["name"],
+		"price": int(round(int(p["price"]) * mult)), "tier": int(p["gear_tier"]), "guard": p["region"], "icon": base, "name": p["name"],
 		"grade": gear_grade(key), "kind": kind, "stage": gear_stage(key)}
 
 
 static func gear_score(st: Dictionary) -> int: # 별 count most
 	return int(st["hp"]) + int(st["atk"]) * 10 + int(st["mag"]) * 4
-
-
-func gear_can_make(key: String) -> bool:
-	return _has_mats(gear_stats(key)["mats"], materials)
 
 
 static func discounted(price: int, discount: int) -> int:
@@ -1680,7 +1677,7 @@ func take_unit(key: String) -> int:
 					return block_price(b)
 				if at == null:
 					at = b
-	if at != null and have_unit(key) > 0:
+	if at != null and for_sale(key) > 0:
 		_take_one(at)
 		return block_price(at)
 	return -1
@@ -1746,10 +1743,43 @@ static func gold_cost(k: String) -> int:
 	if bought(k):
 		return buy_cost(k)
 	var g := craft_cost(k)
-	var base: Dictionary = UPGRADED.get(k, FURNITURE.get(k, FEST_PARTS.get(k, {}))).get("base", {})
+	var base := base_goods(k)
 	for b in base:
 		g += int(base[b]) * gold_cost(b)
 	return g
+
+
+# The goods (not materials) one takes: bought ones for an upgraded good, the 1차 · 2차 under it (STEP), or a furniture's.
+static func base_goods(k: String) -> Dictionary:
+	return {STEP[k]: 1} if STEP.has(k) else UPGRADED.get(k, FURNITURE.get(k, FEST_PARTS.get(k, {}))).get("base", {})
+
+
+static func craft_tier(k: String) -> int: # 1차 · 2차 · 3차 of a good made for the 매대, 0 for everything else
+	if STEP.has(k):
+		return 1 + craft_tier(STEP[k])
+	return 1 if made_on_sale(k) and PRODUCTS[k]["storage"] in ["shelf", "cold", "hot"] else 0
+
+
+# Kept in the warehouse up to KEEP: some higher good that can be made now takes it.
+func kept(k: String) -> bool:
+	return STEP.keys().any(func(h): return STEP[h] == k and unlocked(h))
+
+
+# How many may go to a shopper: of a kept good only what is over KEEP - 1 (the next one refills it).
+func for_sale(k: String) -> int:
+	return int(stock.get(k, 0)) + maxi(0, int(backroom.get(k, 0)) - KEEP + 1) if kept(k) else have_unit(k)
+
+
+# One at a time, the emptiest first, so they fill together; never out of today's 일급 and 주급.
+func _fill_kept() -> void:
+	var low := ""
+	for k in STEP.values():
+		if int(backroom[k]) < KEEP and (low == "" or int(backroom[k]) < int(backroom[low])) and unlocked(k) and kept(k) \
+				and wallet - gold_cost(k) >= bills_today() and makeable(k) > 0:
+			low = k
+	if low != "":
+		_make_one(low)
+		backroom[low] += 1
 
 
 # Every made good (상품·물약·장비·접시·인형) is made the moment it is used (2026-12-14 사용자): never ahead, no
@@ -1773,16 +1803,16 @@ static func sale_mats(k: String) -> Dictionary:
 
 # How many of a 상품 its materials (and, for an upgraded one, its base goods) make now.
 func makeable(k: String) -> int:
-	if UPGRADED.has(k) and not k in learned_recipes:
+	if UPGRADED.has(k) and not k in learned_recipes or STEP.has(k) and not unlocked(k):
 		return 0
 	var n := 99 # no gold check (12-20 사용자: in the red the guild still trades its way out): a sale pays more than the making
 	var mats := sale_mats(k)
 	var left := _free_mats(k)
 	for m in mats:
 		n = mini(n, maxi(int(left[m]), 0) / int(mats[m]))
-	if UPGRADED.has(k):
-		for b in UPGRADED[k]["base"]:
-			n = mini(n, have_unit(b) / int(UPGRADED[k]["base"][b]))
+	var base := base_goods(k)
+	for b in base:
+		n = mini(n, have_unit(b) / int(base[b]))
 	return n
 
 
@@ -1806,10 +1836,10 @@ func _make_one(k: String) -> void:
 	for m in mats:
 		materials[m] -= int(mats[m])
 	wallet -= craft_cost(k)
-	if UPGRADED.has(k):
-		for b in UPGRADED[k]["base"]:
-			for i in int(UPGRADED[k]["base"][b]):
-				_spend_one(b)
+	var base := base_goods(k)
+	for b in base:
+		for i in int(base[b]):
+			_spend_one(b)
 	records["craft"] += 1
 	staff_act["staff_smith"] = STAFF_ACT # the smith makes it as it sells
 
@@ -1965,8 +1995,15 @@ func _ready() -> void:
 			and TRADES[t]["get"].keys().all(func(k): return FURNITURE.has(k) or PRODUCTS.has(k) or MATERIALS.has(k)) and not MONSTERS.has(t), t)
 	assert(trade_get({"monster": "tr_meadow_bed", "reward": 200}) == {"bed_straw": 2} and job_title({"monster": "tr_meadow_bed"}) == "초원 마을 교역")
 	assert(game_hours(DAY_LENGTH) == 24 and game_hours(DAY_LENGTH / 2.0) == 12)
-	var ls := loot_split({"pelt": 1, "meat": 1, "ore": 2}, 10)
-	assert(ls.values().reduce(func(a, b): return a + b, 0) == 10 and ls.values().all(func(v): return v >= 3))
+	assert(hunt_haul("slime") == {"wildherb": 8, "jelly": 6} and hunt_haul("slime_king") == {"wildherb": 8, "jelly": 6, "fur": 6, "gem": 1})
+	for sk in STEP: # every chain ends at a 1차 within three steps, and no material comes twice in it (makeable counts each step alone)
+		assert(RECIPES.has(sk) and craft_tier(sk) in [2, 3] and PRODUCTS[sk]["price"] > PRODUCTS[STEP[sk]]["price"], sk)
+		var seen := sale_mats(sk).keys()
+		var at: String = STEP[sk]
+		while at != "":
+			assert(sale_mats(at).keys().all(func(m): return not m in seen), sk)
+			seen += sale_mats(at).keys()
+			at = STEP.get(at, "")
 	assert(route(Vector2(400, STAND_Y), Vector2(120, F3_FEET)).size() == 6 and route(Vector2(120, F3_FEET), Vector2(9, STAND_Y))[-1] == Vector2(9, STAND_Y))
 	assert(route(Vector2(500, F2_FEET), Vector2(120, F3_FEET)) == [Vector2(STAIR2_BOT_X, F2_FEET), Vector2(STAIR2_TOP_X, F3_FEET), Vector2(120, F3_FEET)])
 	assert(season_of(1) == 0 and season_of(14) == 0 and season_of(15) == 1 and season_of(57) == 0)
@@ -1995,7 +2032,7 @@ func _ready() -> void:
 
 	assert(gear_grade("wpn_dragon@1") == 4 and gear_stats("wpn_dragon@1")["atk"] == GEAR_STAT["dragon"]["weapon"] and gear_stats("wpn_dragon@2")["price"] == int(round(PRODUCTS["wpn_dragon"]["price"] * 1.25)) and role_weapon("wpn_dragon@2", 1) == "wpn_dragon_a@2")
 	for gk in PRODUCTS.keys().filter(func(k): return PRODUCTS[k].has("gear")):
-		assert(RECIPES.has(gk) and gear_stats(gk)["guard"] == PRODUCTS[gk]["region"] and FORGE_REGION_ORDER.find(PRODUCTS[gk]["region"]) + 1 == PRODUCTS[gk]["gear_tier"], gk)
+		assert(not RECIPES.has(gk) and gear_stats(gk)["guard"] == PRODUCTS[gk]["region"] and FORGE_REGION_ORDER.find(PRODUCTS[gk]["region"]) + 1 == PRODUCTS[gk]["gear_tier"], gk)
 	var tm := {"hp": 100, "atk": 10, "gear_slots": {"weapon": "wpn_mine", "head": "head_mine", "body": "body_snow"}, "plus": {"weapon": 2, "head": 1},
 		"gems": {"weapon": "crit_2", "head": "atk_1", "body": "hp_3"}}
 	var tb := gear_bonus(tm)
@@ -2031,8 +2068,8 @@ func _ready() -> void:
 			var ap := _applicant("", sp, r)
 			assert(SKILLS[ap["skill"]]["role"] == role_of(sp) and skill_dmg(ap) > 0 and merc_wage(ap) > 0 and merc_power(ap) > ap["hp"] * ap["atk"] / POWER_DIV)
 	assert(gear_stats("wpn_mine@21")["mag"] > 0 and gear_stats("head_mine@21")["mag"] > 0 and gear_stats("head_mine@11")["mag"] == 0)
-	assert(craft_cost("herb_pouch") == 4 and gold_cost("salve") == 4 and craft_cost("hit_1") == 4 and craft_cost("hit_3") == 16 and craft_cost("bed_straw") == 3)
-	assert(craft_cost("head_meadow") == 3 and recipe_gold_cost("salve") == 200 and recipe_gold_cost("tent2") == 2500)
+	assert(craft_cost("herb_pouch") == 5 and gold_cost("salve") == 4 and craft_cost("hit_1") == 12 and craft_cost("hit_3") == 48 and craft_cost("bed_straw") == 3)
+	assert(craft_cost("head_meadow") == 3 and recipe_gold_cost("salve") == 200 and recipe_gold_cost("tent2") == 1200)
 	assert(PRODUCTS.keys().filter(func(k): return made_on_sale(k)).all(func(k): return gold_cost(k) <= discounted(PRODUCTS[k]["price"], DISCOUNTS[-1]))) # never sold under cost
 	assert(GUILD_RANKS.size() == REP_NEED.size() and DAY_GOALS.size() == REP_NEED.size() and UPGRADE_REP.values().all(func(l): return l < REP_NEED.size()))
 	for k in UPGRADE_REP:
@@ -3804,7 +3841,7 @@ func revive(i: int, free := false) -> bool:
 	return true
 
 
-# Legacy _equip no-op: assembled gear is bought and worn through _merc_buy_gear.
+# Legacy _equip no-op.
 func _equip(_c: Dictionary, _key: String) -> void:
 	pass
 
@@ -3857,75 +3894,6 @@ func dressed_party(j: Dictionary) -> Array:
 	for id in job_party(j): # as they are: gear is worn by hand now (2026-12-18), no set to dress in
 		out.append(merc_by_id(id).duplicate(true))
 	return out
-
-
-# Puts this piece on; the one it replaces goes into the member's bag.
-static func _wear_piece(m: Dictionary, kind: String, key: String, uses: int, plus: int) -> void:
-	if part_tier(m, kind) > 0:
-		if not m.has("bag"):
-			m["bag"] = {}
-		var b: Array = m["bag"].get(kind, [])
-		b.append({"key": worn(m, kind), "uses": part_uses(m, kind), "plus": part_plus(m, kind)})
-		m["bag"][kind] = b.slice(-GEAR_BAG)
-	m["gear_slots"][kind] = key
-	m["uses"][kind] = uses
-	m["plus"][kind] = plus
-
-
-# Dresses m for set `si` (-1 = on no hunt: the strongest piece of any set), paying out of `mats` (and `budget` gold when >= 0). Returns the stats of each piece made.
-# A part that can't be had (no materials, no gold, rank too low, bare 마네킹) stays as it is. A piece that matches the 마네킹's takes its 보석 along.
-func _dress(m: Dictionary, si: int, mats: Dictionary, budget: int = -1) -> Array:
-	var made := []
-	var role := role_of(str(m.get("sprite", ""))) # their own 직업's 마네킹
-	if lv("workshop") == 0 or forge_blueprints.is_empty() or role < 0:
-		return made
-	for kind in GEAR_PARTS:
-		var score := gear_score(gear_stats(worn(m, kind))) + part_plus(m, kind) * (FORGE_ATK * 10 if kind == "weapon" else FORGE_HP) # what its 강화 is worth, at the score's own rates
-		var st := {}
-		for i in forge_blueprints.size():
-			var bst := gear_stats(forge_blueprints[i][role][kind])
-			if not bst["ok"] or (si >= 0 and i != si) or (si < 0 and gear_score(bst) <= score):
-				continue
-			if si < 0 and (not _has_mats(bst["mats"], mats) or (budget >= 0 and budget < craft_cost(bst["key"]))):
-				continue
-			score = gear_score(bst)
-			st = bst
-		var bag: Array = m.get("bag", {}).get(kind, [])
-		if not st.is_empty() and st["key"] != worn(m, kind):
-			var kept := bag.filter(func(b): return b["key"] == st["key"])
-			if not kept.is_empty():
-				bag.erase(kept[0])
-				_wear_piece(m, kind, st["key"], kept[0]["uses"], kept[0]["plus"])
-			elif _has_mats(st["mats"], mats) and (budget < 0 or budget >= craft_cost(st["key"])):
-				for mk in st["mats"]:
-					mats[mk] -= int(st["mats"][mk])
-				if budget >= 0:
-					budget -= craft_cost(st["key"])
-				_wear_piece(m, kind, st["key"], SET_USES, 0)
-				made.append(st)
-		if part_tier(m, kind) == 0 and not bag.is_empty(): # bare: an old piece is better than none
-			var old: Dictionary = bag.pop_back()
-			_wear_piece(m, kind, old["key"], old["uses"], old["plus"])
-		if si >= 0: # on no hunt the 보석 don't matter
-			var on_set: bool = worn(m, kind) != "" and worn(m, kind) == forge_blueprints[si][role][kind]
-			m.get_or_add("gems", {})[kind] = forge_blueprints[si][role]["gems"].get(kind, "") if on_set else ""
-	return made
-
-
-static func _has_mats(need: Dictionary, mats: Dictionary) -> bool:
-	return need.keys().all(func(k): return int(mats.get(k, 0)) >= int(need[k]))
-
-
-# The guild crafts and equips what a member wears at the 2F forge: their hunt's set, or the strongest when on none.
-func _merc_buy_gear(m: Dictionary) -> void:
-	var q = merc_job(m["id"])
-	for st in _dress(m, job_set(q) if q != null and not is_trade(q) else -1, materials, int(wallet)):
-		var gcost := craft_cost(st["key"])
-		wallet -= gcost
-		records["craft"] = int(records.get("craft", 0)) + 1
-		staff_act["staff_smith"] = STAFF_ACT
-		_add_extra("장비 지급", -gcost)
-		_pop("item_" + str(st["icon"]), "-%dG" % gcost, Vector2(FORGE_RECT.get_center().x, F2_FEET - 36), 1.8)
 
 
 # 남은 작업 탭(개발 메모): [묶음, 내용]. 끝난 것은 지운다.
@@ -4111,7 +4079,6 @@ func _finish_party_job(j: Dictionary) -> void:
 		_return_to_offer(j, false)
 		return
 	var got_loot := {}
-	var dummy_c := {"x": bx, "y": STAND_Y, "state": "leave", "target": DOOR_X, "region": job_region(j)}
 	if is_trade(j):
 		_receive_trade(j, bx)
 	else:
@@ -4123,8 +4090,7 @@ func _finish_party_job(j: Dictionary) -> void:
 				materials[mat] += int(j["special"][mat])
 				_pop("mat_" + mat, "×%d" % j["special"][mat], Vector2(bx, 490), 2.5)
 		_count_hunt(j)
-		var lr := loot_range(j)
-		got_loot = _offer_loot(dummy_c, randi_range(lr.x, lr.y), MONSTERS.get(j["monster"], {}).get("loot", {}), MONSTERS.get(j["monster"], {}).get("extra", ""))
+		got_loot = _offer_loot(j["monster"])
 	var box := "" if is_trade(j) else _box_drop(j)
 	if box != "":
 		_pop("ui_gbox_" + box.get_slice("@", 1), "!", Vector2(bx, 480), 3.0)
@@ -4851,52 +4817,30 @@ func _auto_order(delta: float) -> void:
 
 # ---------- loot buying ----------
 
-# Loot bundles a success brings home. Shown on the 게시 screen.
-func loot_range(j: Dictionary) -> Vector2i:
-	var c := (2 + supply_count(j)) * JOB_LEN * (1.0 + RELIC_BONUS * relic_n("loot"))
-	return Vector2i(maxi(1, int(round(c * LOOT_SPAN[0]))), maxi(1, int(round(c * LOOT_SPAN[1]))))
+static func mat_haul(m: String) -> int:
+	return HAUL[0] if m in BASE_MATS else HAUL[2] if m == "gem" else HAUL[1]
 
 
-# Per material, how many a plain success can bring (shown "2~9" under each reward icon): the bundles are first split
-# evenly over the region's materials, only the rest is picked by weight (2026-12-12 사용자: every material comes back).
-func loot_mat_range(j: Dictionary) -> Dictionary:
-	var lr := loot_range(j)
-	var pool: Dictionary = MONSTERS[j["monster"]].get("loot", REGIONS[job_region(j)]["loot"]) if MONSTERS.has(j["monster"]) else REGIONS[job_region(j)]["loot"]
-	var k := pool.size()
+static func hunt_haul(monster: String) -> Dictionary: # {material: how many} one won hunt brings
 	var out := {}
-	for m in pool:
-		out[m] = Vector2i(lr.x / k, lr.y / k + lr.y % k)
-	var ex: String = MONSTERS.get(j["monster"], {}).get("extra", "")
-	if ex != "": # the hunt's extra: 0~2 on top
-		out[ex] = out.get(ex, Vector2i.ZERO) + Vector2i(0, 2)
+	for m in MONSTERS[monster]["loot"]:
+		out[m] = mat_haul(m)
 	return out
 
 
-# What buying a plain success's loot costs at list price, low~high (a seller's mood moves it ±20 %).
-
-# n bundles over a loot pool: n / size of each material for sure, the remainder by weight.
-static func loot_split(pool: Dictionary, n: int) -> Dictionary:
-	var out := {}
-	for m in pool:
-		if n / pool.size() > 0:
-			out[m] = n / pool.size()
-	for i in n % pool.size():
-		var mat := weighted_pick(pool, randf())
-		out[mat] = out.get(mat, 0) + 1
+func loot_mat_range(j: Dictionary) -> Dictionary: # for the card, which shows "low~high": one number, always the same now
+	var out := hunt_haul(j["monster"])
+	for m in out:
+		out[m] = Vector2i(out[m], out[m])
 	return out
 
 
-# A hunt's haul is free: part of its reward (2026-12-14 사용자). Loot merchants are gone (12-14).
-func _offer_loot(c: Dictionary, n := 0, pool := {}, extra := "") -> Dictionary:
-	var r: Dictionary = REGIONS[c["region"]]
-	var bundle := loot_split(r["loot"] if pool.is_empty() else pool, n if n > 0 else randi_range(1, 3))
-	var e := randi_range(0, 2) if extra != "" else 0
-	if e > 0:
-		bundle[extra] = bundle.get(extra, 0) + e
+# A hunt's haul is free: part of its reward (2026-12-14 사용자).
+func _offer_loot(monster: String) -> Dictionary:
+	var bundle := hunt_haul(monster)
 	for mat in bundle:
-		var qty: int = bundle[mat]
-		materials[mat] += qty
-		_pop("mat_" + mat, "×%d" % qty, Vector2(140, 470), 1.6)
+		materials[mat] += bundle[mat]
+		_pop("mat_" + mat, "×%d" % bundle[mat], Vector2(140, 470), 1.6)
 	return bundle
 
 
@@ -4921,7 +4865,7 @@ const FURNITURE := {
 	"bed_dragon": {"name": "용비늘 침대", "bed": true, "appeal": 5, "grade": 2, "rank": 3, "mats": {"scale": 2, "pelt": 4}, "base": {"tent": 1}},
 	"deco_plant": {"name": "화분", "bed": false, "appeal": 2, "grade": 0, "rank": 0, "mats": {"wildherb": 3}, "base": {"herb": 1}, "shape": "v2"},
 	"deco_candle": {"name": "촛대", "bed": false, "appeal": 1, "grade": 0, "rank": 0, "mats": {"ore": 1}, "base": {"torch": 1}},
-	"deco_lamp": {"name": "수정등", "bed": false, "appeal": 4, "grade": 1, "rank": 2, "mats": {"gem": 2, "ice": 2}, "base": {}},
+	"deco_lamp": {"name": "수정등", "bed": false, "appeal": 4, "grade": 1, "rank": 2, "mats": {"frost_crystal": 2, "ice": 2}, "base": {}},
 	"deco_table": {"name": "탁자", "bed": false, "appeal": 2, "grade": 0, "rank": 1, "mats": {"ore": 1, "pelt": 1}, "base": {"rope": 1}, "shape": "h2"},
 	"deco_wardrobe": {"name": "옷장", "bed": false, "appeal": 2, "grade": 0, "rank": 2, "mats": {"ore": 2, "pelt": 2}, "base": {}, "shape": "v2"},
 	# 12-15 사용자: 후반에도 열 가구 (새 재료)
@@ -4929,13 +4873,13 @@ const FURNITURE := {
 	"bookshelf": {"name": "책장", "bed": false, "appeal": 5, "grade": 1, "rank": 2, "mats": {"ore": 1, "silk": 2}, "base": {"scroll": 1}, "shape": "h3"},
 	"bone_chair": {"name": "뼈 의자", "bed": false, "appeal": 3, "grade": 1, "rank": 3, "mats": {"bone": 3, "pelt": 1}, "base": {}},
 	"bed_silk": {"name": "비단 침대", "bed": true, "appeal": 4, "grade": 1, "rank": 3, "mats": {"silk": 3, "pelt": 2}, "base": {"tent": 1}},
-	"deco_frostlamp": {"name": "서리 등", "bed": false, "appeal": 6, "grade": 2, "rank": 4, "mats": {"frost_crystal": 2, "gem": 1}, "base": {}, "shape": "v2"},
+	"deco_frostlamp": {"name": "서리 등", "bed": false, "appeal": 6, "grade": 2, "rank": 4, "mats": {"frost_crystal": 3}, "base": {}, "shape": "v2"},
 	"deco_brazier": {"name": "화로", "bed": false, "appeal": 7, "grade": 2, "rank": 4, "mats": {"sulfur": 2, "ore": 3}, "base": {}, "shape": "h2"},
-	"bed_royal": {"name": "왕실 침대", "bed": true, "appeal": 7, "grade": 2, "rank": 4, "mats": {"scale": 2, "silk": 4, "gem": 2}, "base": {"tent": 1}},
-	"deco_statue": {"name": "용 조각상", "bed": false, "appeal": 10, "grade": 2, "rank": 4, "mats": {"scale": 3, "gem": 2}, "base": {}, "shape": "sq2"},
+	"bed_royal": {"name": "왕실 침대", "bed": true, "appeal": 7, "grade": 2, "rank": 4, "mats": {"scale": 3, "silk": 4}, "base": {"tent": 1}},
+	"deco_statue": {"name": "용 조각상", "bed": false, "appeal": 10, "grade": 2, "rank": 4, "mats": {"scale": 4}, "base": {}, "shape": "sq2"},
 	# 12-19 사용자: "칸 모양을 매대처럼 다양하게" — 새 10종 (매력·재료·등급은 임시)
-	"deco_chest": {"name": "보물 상자", "bed": false, "appeal": 3, "grade": 1, "rank": 2, "mats": {"ore": 2, "gem": 1}, "base": {}},
-	"deco_globe": {"name": "지구본", "bed": false, "appeal": 4, "grade": 1, "rank": 2, "mats": {"ore": 1, "gem": 1}, "base": {"scroll": 1}, "shape": "h2"},
+	"deco_chest": {"name": "보물 상자", "bed": false, "appeal": 3, "grade": 1, "rank": 2, "mats": {"ore": 3}, "base": {}},
+	"deco_globe": {"name": "지구본", "bed": false, "appeal": 4, "grade": 1, "rank": 2, "mats": {"ore": 2}, "base": {"scroll": 1}, "shape": "h2"},
 	"deco_bathtub": {"name": "욕조", "bed": false, "appeal": 4, "grade": 1, "rank": 2, "mats": {"ore": 3, "ice": 1}, "base": {}, "shape": "h2"},
 	"deco_piano": {"name": "피아노", "bed": false, "appeal": 5, "grade": 1, "rank": 3, "mats": {"bone": 2, "ore": 2}, "base": {}, "shape": "h2"},
 	"deco_sofa": {"name": "소파", "bed": false, "appeal": 5, "grade": 1, "rank": 2, "mats": {"pelt": 3, "silk": 2}, "base": {}, "shape": "L3"},
@@ -5288,7 +5232,7 @@ func _take(c: Dictionary, k: String, price: int) -> void:
 
 # Is this block something the visitor could take?
 func _can_buy(_mm, b: Dictionary) -> bool:
-	return have_unit(b["key"]) > 0 and not PRODUCTS[b["key"]].has("gear")
+	return for_sale(b["key"]) > 0 and not PRODUCTS[b["key"]].has("gear")
 
 
 # On their list, or the better version of something on it.
@@ -5331,7 +5275,7 @@ func _browse_decide(c: Dictionary) -> void:
 	var wanted: bool = b["key"] in c["wishes"] or sub != ""
 	var chance: float = (BUY_WANTED if wanted else BUY_IMPULSE) * (SUBSTITUTE_BUY if sub != "" else 1.0) * (1.0 + 2.0 * b["discount"] / 100.0) * (1.0 + TROPHY_BONUS * trophy_n("shop")) * (1.0 if in_season(b["key"]) else 0.0)
 	if randf() < minf(chance, 0.95):
-		for n in mini(have_unit(b["key"]), int(CROWD)): # a bigger basket: several of it at once
+		for n in mini(for_sale(b["key"]), int(CROWD)): # a bigger basket: several of it at once
 			_take_one(b)
 			_take(c, b["key"], block_price(b))
 		popups.append({"text": "", "icon": "item_" + b["key"], "pos": Vector2(c["x"], c.get("y", STAND_Y) - HERO_H - 22), "t": 0.9, "ding": true})
@@ -5864,6 +5808,8 @@ func _process(delta: float) -> void:
 
 	_update_visitors(delta)
 
+	if Engine.get_process_frames() % 20 == 0:
+		_fill_kept()
 	_update_jobs(delta * game_speed()) # long timers run on the game clock, like the day count (2026-12-12 사용자)
 	_update_lab(delta * game_speed())
 	if not is_night(): # the staff sleep: shelving, orders, cooking, and crafting wait for morning
@@ -6006,7 +5952,7 @@ func _update_logistics(delta: float) -> void:
 	# 매대 fill themselves from the warehouse (2026-12-13 사용자: 관리인이 걸어 나르는 건 의미 없어서 없앰)
 	for id in slot_ids():
 		for b in displays[id]["blocks"]:
-			var n: int = mini(block_cap(b["key"]) - b["units"], backroom[b["key"]])
+			var n: int = 0 if kept(b["key"]) else mini(block_cap(b["key"]) - b["units"], backroom[b["key"]]) # a kept good stays in the warehouse
 			if n > 0:
 				backroom[b["key"]] -= n
 				b["units"] += n
@@ -6520,7 +6466,7 @@ func _draw() -> void:
 		var g: Vector2i = GRID[slot_kind(ids[i])]
 		var cw: float = 20.0 / g.x # the image's inside runs x 4..24
 		for b in d["blocks"]:
-			var a := 1.0 if have_unit(b["key"]) > 0 else 0.3
+			var a := 1.0 if for_sale(b["key"]) > 0 else 0.3
 			for c in [Vector2i(b["x"], b["y"])] if g.x > 4 else block_cells(b): # 6×6 매대: one icon per block (cells are too small)
 				var pos := r.position + Vector2(4.0 + c.x * cw + (cw - 6.0) / 2.0, row_floor(g, c.y) - 8.0)
 				if props.has("item_" + b["key"]):

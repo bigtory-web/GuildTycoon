@@ -398,8 +398,7 @@ func _refresh_mat_info(k: String) -> void:
 	p["uses_head"].visible = known
 	p["uses"].visible = known
 	p["mwhere"].visible = not known or r != ""
-	var from: Array = S.MONSTERS.keys().filter(func(x): return S.MONSTERS[x].get("loot", {}).has(k)).map(func(x): return S.MONSTERS[x]["name"]) # its hunts first,
-	from += S.MONSTERS.keys().filter(func(x): return S.MONSTERS[x].get("extra", "") == k).map(func(x): return S.MONSTERS[x]["name"] + "(덤)") # then where it is the extra
+	var from: Array = S.MONSTERS.keys().filter(func(x): return S.MONSTERS[x].get("loot", {}).has(k)).map(func(x): return S.MONSTERS[x]["name"])
 	p["mwhere"].text = ("%s을(를) 열면 얻어요" % S.REGIONS[r]["name"]) if not known else "획득처 - %s" % ", ".join(from)
 	if known and p["uses_for"] != k:
 		p["uses_for"] = k
@@ -443,7 +442,12 @@ func _craft_tab() -> Control:
 		craft_rows["gem:" + gk] = _card_button(inv["grid"], func(b): _draw_gem_craft_card(b, gk), func(): craft_sel = "gem:" + gk)
 		craft_rows["gem:" + gk].set_meta("tip", S.gem_name(gk))
 	var bought: Array = S.PRODUCTS.keys().filter(func(x): return not S.PRODUCTS[x].get("craft", false) and S.PRODUCTS[x]["storage"] != "pub")
-	for key in bought + S.RECIPES.keys() + S.UPGRADED.keys() + S.FURNITURE.keys() + S.FEST_PARTS.keys(): # bought goods first in [상품] (was 발주)
+	var order: Array = bought + S.RECIPES.keys() + S.UPGRADED.keys() + S.FURNITURE.keys() + S.FEST_PARTS.keys() # bought goods first in [상품] (was 발주), then 1차 · 2차 · 3차
+	var at := {}
+	for i in order.size():
+		at[order[i]] = i
+	order.sort_custom(func(a, b): return [S.craft_tier(a), at[a]] < [S.craft_tier(b), at[b]])
+	for key in order:
 		var k: String = key
 		craft_rows[k] = _card_button(inv["grid"], func(b): _draw_craft_card(b, k), func(): craft_sel = k)
 		craft_rows[k].set_meta("tip", _by_hand(k)["name"] if not _by_hand(k).is_empty() else _thing_name(k))
@@ -472,6 +476,10 @@ func _craft_tab() -> Control:
 	body.move_child(inv["needs_row"], fxv.get_index()) # what it takes first, then what it does
 	inv["needs"] = {}
 	inv["needs_for"] = ""
+	inv["kept_row"] = HBoxContainer.new() # the warehouse's count of a kept good
+	body.add_child(inv["kept_row"])
+	body.move_child(inv["kept_row"], inv["needs_row"].get_index() + 1)
+	inv["kept"] = _chip(inv["kept_row"], "box", "창고에 보관 (%d개까지)" % S.KEEP)
 	inv["where"] = _pane_text(body)
 	_auto_foot(inv, "자동 제작", func(v): main.craft_settings[craft_sel]["auto"] = v, func(n): main.set_craft_prio(craft_sel, n))
 	inv["auto"].visible = false # nothing is made ahead: only 1..5 (재료가 모자라면 높은 것부터)
@@ -609,6 +617,8 @@ func _draw_craft_card(b: Button, k: String) -> void:
 		return
 	var room2 := _draw_price(b, _cost_seg(k), 24.0) # made as it is used: its cost (left of the priority box)
 	_draw_name(b, nm, b.size.x - 44 - room2)
+	if main.kept(k):
+		_draw_segs(b, Vector2(40, 33), [["box", "%d/%d" % [int(main.backroom.get(k, 0)), S.KEEP], Color.WHITE]])
 	_draw_prio(b, int(main.craft_settings[k]["prio"]), true, false) # a bought good too: no materials to share, same look
 
 
@@ -724,6 +734,8 @@ func _craft_kind(k: String) -> String:
 func _craft_needs(k: String) -> Dictionary:
 	var out := {}
 	if S.RECIPES.has(k):
+		for b in S.base_goods(k): # a 2차 · 3차 takes one of the good under it first
+			out[b] = [main.have_unit(b), S.base_goods(k)[b], S.PRODUCTS[b]["name"] + " (보유)"]
 		for m in S.RECIPES[k]:
 			out[m] = [main.materials.get(m, 0), S.RECIPES[k][m], S.MATERIALS[m]["name"]]
 	else:
@@ -796,6 +808,7 @@ func _refresh_craft() -> void:
 	var k := craft_sel
 	var p := craft_pane
 	var furn: bool = not _by_hand(k).is_empty()
+	p["kept_row"].visible = false
 	p["auto"].visible = false
 	# set the foot buttons to their final state at once: hiding then showing one within a refresh cancels a press in progress (the click never lands)
 	p["gem_btn"].visible = k.begins_with("gem:")
@@ -810,6 +823,7 @@ func _refresh_craft() -> void:
 	var premium: bool = S.UPGRADED.has(k)
 	_pane_head(p, _icon(k), S.PRODUCTS[k]["name"], "", not known, S.RARITY_COLORS[S.product_rarity(k)])
 	_craft_price(p, k, known)
+	_paint_kept(p, k)
 	if _bought(k): # bought as it sells: what it costs, nothing to make
 		p["fx"].get_parent().get_parent().visible = false
 		p["needs_row"].visible = false
@@ -823,20 +837,35 @@ func _refresh_craft() -> void:
 	if not fx.is_empty():
 		p["fx"].get_parent().get_child(0).texture = fx[0]
 		p["fx"].text = fx[1]
-	p["needs_row"].visible = known
+	p["needs_row"].visible = known or S.STEP.has(k)
 
 	p["where"].visible = not known
 	if not known:
+		p["where"].visible = not S.STEP.has(k) # a 2차 · 3차: the good it is made from shows in the needs cells instead
 		p["where"].text = ("연구 > 레시피에서 %dG로 해금" % S.recipe_gold_cost(k)) if premium else ("%s이(가) 필요해요" % S.STORAGE_NAMES[S.PRODUCTS[k]["storage"]])
 	p["foot"].visible = known # 1..5: who gets the materials first; gear: [만들기]
 	if not known:
+		if S.STEP.has(k):
+			_paint_needs(p, k, true)
 		return
 	_paint_needs(p, k)
 	_prio_paint(p, int(main.craft_settings[k]["prio"]))
 
 
-func _paint_needs(p: Dictionary, k: String) -> void:
+# The warehouse count of a kept good (n/10) in the pane.
+func _paint_kept(p: Dictionary, k: String) -> void:
+	var kept: bool = main.kept(k)
+	p["kept_row"].visible = kept
+	if kept:
+		p["kept"].text = "%d/%d" % [int(main.backroom.get(k, 0)), S.KEEP]
+
+
+func _paint_needs(p: Dictionary, k: String, base_only := false) -> void: # base_only: a locked 2차 · 3차 shows just the good under it
 	var needs := _craft_needs(k)
+	if base_only:
+		for m in needs.keys():
+			if not S.PRODUCTS.has(m):
+				needs.erase(m)
 	if p["needs_for"] != k:
 		p["needs_for"] = k
 		for ch in p["needs_row"].get_children():
@@ -3734,7 +3763,7 @@ func _draw_forge() -> void:
 				forge_area.draw_style_box(_flat(Color(0.05, 0.035, 0.025, 0.3), Color(1.0, 0.85, 0.3) if on else _item_edge(key), 2 if on else 1, 0), r.grow(-1)) # thin: the mannequin wears it
 			if tex:
 				var ts: Vector2 = tex.get_size() * (3.0 * _item_box(tex).y / tex.get_height())
-				forge_area.draw_texture_rect(tex, Rect2((r.get_center() - ts / 2.0).round(), ts), false, Color.WHITE if main.gear_can_make(key) else Color(1, 1, 1, 0.48))
+				forge_area.draw_texture_rect(tex, Rect2((r.get_center() - ts / 2.0).round(), ts), false, Color.WHITE)
 		for part in FORGE_SOCKETS:
 			var r: Rect2 = FORGE_SOCKETS[part]
 			r.position += off
@@ -4011,7 +4040,7 @@ func _draw_grid() -> void:
 		var picked: bool = i == selected_block and block_armed and palette_key == "" # in hand: faded where it was
 		var cells: Array = S.block_cells(b)
 		_draw_shape_box(grid_area, cells, S.RARITY_COLORS[S.product_rarity(b["key"])], i == selected_block)
-		var a := (1.0 if main.have_unit(b["key"]) > 0 else 0.35) * (0.4 if picked else 1.0) # sold out: faded; picked up: faded too
+		var a := (1.0 if main.for_sale(b["key"]) > 0 else 0.35) * (0.4 if picked else 1.0) # sold out: faded; picked up: faded too
 		var mid := Rect2() # the icon over the whole block (a 2-cell weapon gets a 2-cell picture)
 		for c in cells:
 			mid = _cell_rect(c) if mid.size == Vector2.ZERO else mid.merge(_cell_rect(c))
@@ -4264,8 +4293,9 @@ func _draw_card(b: Button, key: String) -> void:
 		return
 	var ring := StyleBoxFlat.new()
 	ring.bg_color = RARITY_FILL
-	var none_left: bool = main.have_unit(key) <= 0
-	ring.border_color = Color(0.9, 0.25, 0.2) if none_left else S.RARITY_COLORS[S.product_rarity(key)] # red: none left, nobody ordering
+	var none_left: bool = main.for_sale(key) <= 0
+	var scarce: bool = none_left and not (main.kept(key) and main.have_unit(key) > 0) # still filling the warehouse: the rarity edge, not red
+	ring.border_color = Color(0.9, 0.25, 0.2) if scarce else S.RARITY_COLORS[S.product_rarity(key)] # red: none left, nobody ordering
 	ring.set_border_width_all(2)
 	ring.set_corner_radius_all(3)
 	b.draw_style_box(ring, Rect2(3, 3, 34, b.size.y - 6))
@@ -4286,6 +4316,8 @@ func _draw_card(b: Button, key: String) -> void:
 	if not order_card:
 		_draw_shape_mark(b, p["shape"])
 	_draw_stats(b, Vector2(40 + (14 if heat else 0), 33), key, order_card)
+	if not order_card and main.kept(key): # the warehouse's count of a good that is kept back
+		_draw_segs(b, Vector2(78, 33), [["box", "%d/%d" % [int(main.backroom.get(key, 0)), S.KEEP], Color.WHITE]])
 	if order_card: # 발주 keys: the shelf block's price tags after the price, the auto-order mark in the bottom-right corner
 		return
 
@@ -4558,9 +4590,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 			gets[k] = _need_chip(rew, k, "받음: %s" % _got_name(k))
 	var haul := {} # material -> the number under its cell
 	var loot_keys: Array = [] if trade else S.MONSTERS[o["monster"]].get("loot", S.REGIONS[region]["loot"]).keys()
-	if not trade and S.MONSTERS[o["monster"]].has("extra"):
-		loot_keys.append(S.MONSTERS[o["monster"]]["extra"])
-	for m in loot_keys: # its own material, then the extra (0~2)
+	for m in loot_keys: # the region basic material, then its own
 		haul[m] = _cell_under(rew, _icon(m), brown, "전리품: %s" % S.MATERIALS[m]["name"])
 	var sp: Dictionary = o.get("special", {})
 	for m in sp:
