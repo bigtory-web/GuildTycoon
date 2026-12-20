@@ -1788,9 +1788,10 @@ static func craft_tier(k: String) -> int: # 1차 · 2차 · 3차 of a good made 
 	return 1 if made_on_sale(k) and PRODUCTS[k]["storage"] in ["shelf", "cold", "hot"] else 0
 
 
-# Kept in the warehouse up to KEEP: some higher good that can be made now takes it.
+# Kept in the warehouse up to KEEP (12-20), now by its own switch:
+# 12-21 사용자: only what its [자동 제작] is on for (6-1, all off at first); the 1..5 priority picks which fills first.
 func kept(k: String) -> bool:
-	return STEP.keys().any(func(h): return STEP[h] == k and unlocked(h))
+	return made_on_sale(k) and bool(craft_settings.get(k, {}).get("auto", false)) and unlocked(k)
 
 
 # How many may go to a shopper: of a kept good only what is over KEEP - 1 (the next one refills it).
@@ -1801,9 +1802,10 @@ func for_sale(k: String) -> int:
 # One at a time, the emptiest first, so they fill together; never out of today's 일급 and 주급.
 func _fill_kept() -> void:
 	var low := ""
-	for k in STEP.values():
-		if int(backroom[k]) < KEEP and (low == "" or int(backroom[k]) < int(backroom[low])) and unlocked(k) and kept(k) \
-				and wallet - gold_cost(k) >= bills_today() and makeable(k) > 0:
+	for k in craft_settings:
+		if kept(k) and int(backroom[k]) < KEEP and wallet - gold_cost(k) >= bills_today() and makeable(k) > 0 \
+				and (low == "" or int(craft_settings[k]["prio"]) > int(craft_settings[low]["prio"]) \
+				or int(craft_settings[k]["prio"]) == int(craft_settings[low]["prio"]) and int(backroom[k]) < int(backroom[low])):
 			low = k
 	if low != "":
 		_make_one(low)
@@ -2213,6 +2215,7 @@ func _ready() -> void:
 		if ResourceLoader.exists("res://art/building/inn_front_%d.png" % (i + 1)):
 			props["inn_front_%d" % (i + 1)] = load("res://art/building/inn_front_%d.png" % (i + 1))
 	assert(slot_kind("fridge1") == "fridge")
+	assert(not kept("jelly_candy")) # [자동 제작] starts off for everything
 	assert(fest_part_gone("fad_bouquet") and not fest_part_gone("fad_cocoa") and not fest_part_gone("fad_flower_sprite"))
 	load_game()
 	_sync_rank_gifts()
