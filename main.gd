@@ -2213,6 +2213,7 @@ func _ready() -> void:
 		if ResourceLoader.exists("res://art/building/inn_front_%d.png" % (i + 1)):
 			props["inn_front_%d" % (i + 1)] = load("res://art/building/inn_front_%d.png" % (i + 1))
 	assert(slot_kind("fridge1") == "fridge")
+	assert(fest_part_gone("fad_bouquet") and not fest_part_gone("fad_cocoa") and not fest_part_gone("fad_flower_sprite"))
 	load_game()
 	_sync_rank_gifts()
 	_sync_displays()
@@ -2863,8 +2864,15 @@ static func empty_poster() -> Dictionary:
 
 
 # Poster parts open with the workshop; a season's own parts once its material's region is open.
+# An ad for something put away (계절 상품, 12-20): not made, not in 연구 (12-21 사용자 "연구에서 안나오게한것들 가려줘").
+static func fest_part_gone(key: String) -> bool:
+	return PRODUCTS.has(str(FEST_PARTS[key].get("target", ""))) and PRODUCTS[FEST_PARTS[key]["target"]].has("season")
+
+
 func fest_part_open(key: String) -> bool:
 	var fp: Dictionary = FEST_PARTS[key]
+	if fest_part_gone(key):
+		return false
 	return lv("workshop") > 0 and fest_known.has(key) and (not fp.has("season") or region_open(SEASON_REGION[int(fp["season"])]))
 
 
