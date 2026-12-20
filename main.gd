@@ -553,21 +553,6 @@ const RECIPES := {
 	"ice_necklace": {"gem": 1, "ice": 1}, # 광산 + 설산
 	"scale_charm": {"fur": 2, "scale": 1}, # 초원 + 용
 	"frost_scale": {"ice": 1, "scale": 1}, # 설산 + 용
-	"head_meadow": {"fur": 1},
-	"body_meadow": {"fur": 2},
-	"wpn_meadow": {"fur": 1, "ore": 1}, "wpn_meadow_a": {"fur": 1, "ore": 1}, "wpn_meadow_m": {"fur": 1, "ore": 1}, # a weapon takes iron (12-14 사용자: 머리와 같은 재료면 안 됨)
-	"head_forest": {"fur": 2, "jelly": 1},
-	"body_forest": {"fur": 3, "jelly": 1},
-	"wpn_forest": {"fur": 2, "ore": 1}, "wpn_forest_k": {"fur": 2, "ore": 1}, "wpn_forest_m": {"fur": 2, "ore": 1},
-	"head_mine": {"pelt": 1, "silk": 1},
-	"body_mine": {"pelt": 2, "silk": 1},
-	"wpn_mine": {"silk": 1, "ore": 2}, "wpn_mine_a": {"silk": 1, "ore": 2}, "wpn_mine_m": {"silk": 1, "ore": 2},
-	"head_snow": {"ore": 1, "bone": 1},
-	"body_snow": {"ore": 2, "bone": 1},
-	"wpn_snow": {"ore": 2, "mushroom": 1}, "wpn_snow_a": {"ore": 2, "mushroom": 1}, "wpn_snow_m": {"ore": 2, "mushroom": 1},
-	"head_dragon": {"pelt": 1, "ice": 1},
-	"body_dragon": {"pelt": 1, "ice": 2, "ore": 1},
-	"wpn_dragon": {"frost_crystal": 2, "ore": 2}, "wpn_dragon_a": {"frost_crystal": 2, "ore": 2}, "wpn_dragon_m": {"frost_crystal": 2, "ore": 2},
 	"deco_leaf": {"wildherb": 2},
 	"deco_fur": {"pelt": 1},
 	"deco_iron": {"ore": 2},
@@ -1370,7 +1355,7 @@ func gem_make(gem: String) -> bool:
 static func gear_stats(key: String) -> Dictionary: # key = a product or a made "product@q" (등급·별 scale stats and price)
 	var base := gear_base(key)
 	if not PRODUCTS.get(base, {}).has("gear"):
-		return {"ok": false, "key": "", "hp": 0, "atk": 0, "mag": 0, "price": 0, "tier": 0, "guard": "", "mats": {}, "icon": "", "name": "", "grade": 0, "kind": 0, "stage": 1}
+		return {"ok": false, "key": "", "hp": 0, "atk": 0, "mag": 0, "price": 0, "tier": 0, "guard": "", "icon": "", "name": "", "grade": 0, "kind": 0, "stage": 1}
 	var p: Dictionary = PRODUCTS[base]
 	var mult: float = GEAR_STAGE_MULT[gear_stage(key)]
 	var v: float = GEAR_STAT[p["region"]][p["gear"]] * mult
@@ -1380,7 +1365,7 @@ static func gear_stats(key: String) -> Dictionary: # key = a product or a made "
 	var atk := int(round(v * (GEAR_MAG_WPN[0] if kind == 2 else 1.0))) if weapon else maxi(1, int(round(v * GEAR_BAL_ATK))) if kind == 1 else 0
 	var mag := 0 if kind != 2 else int(round(v * GEAR_MAG_WPN[1])) if weapon else maxi(1, int(round(v * GEAR_BAL_MAG)))
 	return {"ok": true, "key": key, "hp": hp, "atk": atk, "mag": mag,
-		"price": int(round(int(p["price"]) * mult)), "tier": int(p["gear_tier"]), "guard": p["region"], "mats": RECIPES[base], "icon": base, "name": p["name"],
+		"price": int(round(int(p["price"]) * mult)), "tier": int(p["gear_tier"]), "guard": p["region"], "icon": base, "name": p["name"],
 		"grade": gear_grade(key), "kind": kind, "stage": gear_stage(key)}
 
 
@@ -1388,8 +1373,8 @@ static func gear_score(st: Dictionary) -> int: # 별 count most
 	return int(st["hp"]) + int(st["atk"]) * 10 + int(st["mag"]) * 4
 
 
-func gear_can_make(key: String) -> bool:
-	return _has_mats(gear_stats(key)["mats"], materials)
+func gear_can_make(_key: String) -> bool: # 장비 comes from 상자, no materials (12-20 사용자); still asked by panel.gd's 마네킹 board
+	return true
 
 
 static func discounted(price: int, discount: int) -> int:
@@ -1995,7 +1980,7 @@ func _ready() -> void:
 
 	assert(gear_grade("wpn_dragon@1") == 4 and gear_stats("wpn_dragon@1")["atk"] == GEAR_STAT["dragon"]["weapon"] and gear_stats("wpn_dragon@2")["price"] == int(round(PRODUCTS["wpn_dragon"]["price"] * 1.25)) and role_weapon("wpn_dragon@2", 1) == "wpn_dragon_a@2")
 	for gk in PRODUCTS.keys().filter(func(k): return PRODUCTS[k].has("gear")):
-		assert(RECIPES.has(gk) and gear_stats(gk)["guard"] == PRODUCTS[gk]["region"] and FORGE_REGION_ORDER.find(PRODUCTS[gk]["region"]) + 1 == PRODUCTS[gk]["gear_tier"], gk)
+		assert(not RECIPES.has(gk) and gear_stats(gk)["guard"] == PRODUCTS[gk]["region"] and FORGE_REGION_ORDER.find(PRODUCTS[gk]["region"]) + 1 == PRODUCTS[gk]["gear_tier"], gk)
 	var tm := {"hp": 100, "atk": 10, "gear_slots": {"weapon": "wpn_mine", "head": "head_mine", "body": "body_snow"}, "plus": {"weapon": 2, "head": 1},
 		"gems": {"weapon": "crit_2", "head": "atk_1", "body": "hp_3"}}
 	var tb := gear_bonus(tm)
@@ -3802,7 +3787,7 @@ func revive(i: int, free := false) -> bool:
 	return true
 
 
-# Legacy _equip no-op: assembled gear is bought and worn through _merc_buy_gear.
+# Legacy _equip no-op.
 func _equip(_c: Dictionary, _key: String) -> void:
 	pass
 
@@ -3855,75 +3840,6 @@ func dressed_party(j: Dictionary) -> Array:
 	for id in job_party(j): # as they are: gear is worn by hand now (2026-12-18), no set to dress in
 		out.append(merc_by_id(id).duplicate(true))
 	return out
-
-
-# Puts this piece on; the one it replaces goes into the member's bag.
-static func _wear_piece(m: Dictionary, kind: String, key: String, uses: int, plus: int) -> void:
-	if part_tier(m, kind) > 0:
-		if not m.has("bag"):
-			m["bag"] = {}
-		var b: Array = m["bag"].get(kind, [])
-		b.append({"key": worn(m, kind), "uses": part_uses(m, kind), "plus": part_plus(m, kind)})
-		m["bag"][kind] = b.slice(-GEAR_BAG)
-	m["gear_slots"][kind] = key
-	m["uses"][kind] = uses
-	m["plus"][kind] = plus
-
-
-# Dresses m for set `si` (-1 = on no hunt: the strongest piece of any set), paying out of `mats` (and `budget` gold when >= 0). Returns the stats of each piece made.
-# A part that can't be had (no materials, no gold, rank too low, bare 마네킹) stays as it is. A piece that matches the 마네킹's takes its 보석 along.
-func _dress(m: Dictionary, si: int, mats: Dictionary, budget: int = -1) -> Array:
-	var made := []
-	var role := role_of(str(m.get("sprite", ""))) # their own 직업's 마네킹
-	if lv("workshop") == 0 or forge_blueprints.is_empty() or role < 0:
-		return made
-	for kind in GEAR_PARTS:
-		var score := gear_score(gear_stats(worn(m, kind))) + part_plus(m, kind) * (FORGE_ATK * 10 if kind == "weapon" else FORGE_HP) # what its 강화 is worth, at the score's own rates
-		var st := {}
-		for i in forge_blueprints.size():
-			var bst := gear_stats(forge_blueprints[i][role][kind])
-			if not bst["ok"] or (si >= 0 and i != si) or (si < 0 and gear_score(bst) <= score):
-				continue
-			if si < 0 and (not _has_mats(bst["mats"], mats) or (budget >= 0 and budget < craft_cost(bst["key"]))):
-				continue
-			score = gear_score(bst)
-			st = bst
-		var bag: Array = m.get("bag", {}).get(kind, [])
-		if not st.is_empty() and st["key"] != worn(m, kind):
-			var kept := bag.filter(func(b): return b["key"] == st["key"])
-			if not kept.is_empty():
-				bag.erase(kept[0])
-				_wear_piece(m, kind, st["key"], kept[0]["uses"], kept[0]["plus"])
-			elif _has_mats(st["mats"], mats) and (budget < 0 or budget >= craft_cost(st["key"])):
-				for mk in st["mats"]:
-					mats[mk] -= int(st["mats"][mk])
-				if budget >= 0:
-					budget -= craft_cost(st["key"])
-				_wear_piece(m, kind, st["key"], SET_USES, 0)
-				made.append(st)
-		if part_tier(m, kind) == 0 and not bag.is_empty(): # bare: an old piece is better than none
-			var old: Dictionary = bag.pop_back()
-			_wear_piece(m, kind, old["key"], old["uses"], old["plus"])
-		if si >= 0: # on no hunt the 보석 don't matter
-			var on_set: bool = worn(m, kind) != "" and worn(m, kind) == forge_blueprints[si][role][kind]
-			m.get_or_add("gems", {})[kind] = forge_blueprints[si][role]["gems"].get(kind, "") if on_set else ""
-	return made
-
-
-static func _has_mats(need: Dictionary, mats: Dictionary) -> bool:
-	return need.keys().all(func(k): return int(mats.get(k, 0)) >= int(need[k]))
-
-
-# The guild crafts and equips what a member wears at the 2F forge: their hunt's set, or the strongest when on none.
-func _merc_buy_gear(m: Dictionary) -> void:
-	var q = merc_job(m["id"])
-	for st in _dress(m, job_set(q) if q != null and not is_trade(q) else -1, materials, int(wallet)):
-		var gcost := craft_cost(st["key"])
-		wallet -= gcost
-		records["craft"] = int(records.get("craft", 0)) + 1
-		staff_act["staff_smith"] = STAFF_ACT
-		_add_extra("장비 지급", -gcost)
-		_pop("item_" + str(st["icon"]), "-%dG" % gcost, Vector2(FORGE_RECT.get_center().x, F2_FEET - 36), 1.8)
 
 
 # 남은 작업 탭(개발 메모): [묶음, 내용]. 끝난 것은 지운다.
