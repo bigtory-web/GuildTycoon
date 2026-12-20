@@ -60,7 +60,7 @@ const ITEM_DESC := { # the hover / long-press tip of an item
 	"fur_mitten": "손끝까지 따뜻해요", "jelly_candy": "말랑하고 달콤한 사탕", "herb_tea": "쌉쌀한 들판의 차", "fur_pillow": "야영에서도 푹 자요", "silk_net": "끈적하고 질긴 그물", "leather_flask": "물이 새지 않아요", "smoked_meat": "오래 두고 먹어요", "silk_scarf": "비단처럼 부드러워요", "bone_flute": "갱도에 울리는 소리", "dried_shroom": "향이 짙어져요", "gem_ring": "투박하게 박은 원석", "iron_lantern": "젤리 기름으로 오래 타요", "fur_earmuff": "눈보라에도 귀가 멀쩡", "frost_lamp": "차갑게 빛나는 등불", "ice_meat": "얼음에 재운 고기", "bone_sled": "설원을 미끄러져요", "sulfur_match": "어디서든 불이 붙어요", "tail_jerky": "씹을수록 뜨거워요", "dragon_bone": "용의 기운이 깃든 부적", "fire_ring": "손가락이 따끈해요", "deco_vase": "식탁에 들꽃 한 송이", "deco_lace": "섬세한 식탁보", "deco_bonecandle": "으스스한 분위기", "deco_frostflower": "녹지 않는 서리꽃", "deco_censer": "화산의 향이 피어요", "fur_stool": "폭신한 작은 의자", "bookshelf": "모험 이야기가 가득", "bone_chair": "묘하게 편해요", "bed_silk": "거미줄로 짠 이불", "deco_frostlamp": "방이 은은하게 시원해요", "deco_brazier": "밤새 따뜻한 불", "bed_royal": "왕도 부러워할 침대", "deco_statue": "길드의 자랑",
 	"deco_leaf": "싱싱한 잎을 깔아요", "deco_fur": "포근한 깔개", "deco_iron": "묵직한 접시", "deco_gem": "반짝이는 접시", "deco_ice": "끝까지 시원해요", "deco_dragon": "접시부터 전설",
 }
-const STAT_LINES := [["hp", "체력"], ["atk", "공격력"]]
+const STAT_LINES := [["hp", "체력"], ["atk", "공격력"], ["mag", "마력"]]
 var craft_sel := ""           # "" = nothing touched: the info pane stays empty
 var craft_pane := {}
 var craft_status: Label
@@ -504,7 +504,10 @@ func _button_face(b: Button, icon: String, label: String, toggle := false) -> vo
 		var font := b.get_theme_font("font")
 		var fs := b.get_theme_font_size("font_size")
 		var tw := tex.get_width() + 4.0 if tex and not toggle else 0.0
-		var x := roundf((b.size.x - tw - font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) / 2.0)
+		var fee := int(b.get_meta("fee", 0)) # a cost in the button's words: "자동 출동 (🪙20G)"
+		var coin := _line_coin()
+		var fee_w := font.get_string_size(" (", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 14.0 + font.get_string_size("%dG)" % fee, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if fee > 0 else 0.0
+		var x := roundf((b.size.x - tw - font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x - fee_w) / 2.0)
 		var on := b.button_pressed
 		var col: Color = b.get_theme_color("font_pressed_color" if on else "font_color")
 		if toggle:
@@ -512,7 +515,15 @@ func _button_face(b: Button, icon: String, label: String, toggle := false) -> vo
 		if tex:
 			var ix := b.get_theme_stylebox("normal").get_margin(SIDE_LEFT) if toggle else x
 			b.draw_texture(tex, Vector2(ix, roundf((b.size.y - tex.get_height()) / 2.0)), Color.WHITE)
-		b.draw_string(font, Vector2(x + tw, roundf((b.size.y + font.get_ascent(fs) - font.get_descent(fs)) / 2.0)), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col))
+		var base := roundf((b.size.y + font.get_ascent(fs) - font.get_descent(fs)) / 2.0)
+		b.draw_string(font, Vector2(x + tw, base), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		if fee > 0:
+			var fx := x + tw + font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			b.draw_string(font, Vector2(fx, base), " (", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+			fx += font.get_string_size(" (", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			if coin:
+				b.draw_texture(coin, Vector2(fx, roundf((b.size.y - coin.get_height()) / 2.0)))
+			b.draw_string(font, Vector2(fx + 14.0, base), "%dG)" % fee, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col))
 
 
 # The foot the auto-making tabs share (제작, 요리): priority 1..5 over the [자동 …] toggle. Paint it with _prio_paint.
@@ -1354,7 +1365,7 @@ func _build_party_picker() -> void:
 		var mid: int = mm["id"]
 		var in_this: bool = mid in cur_ids
 		var eff: Vector2i = S.merc_eff(mm)
-		var segs: Array = [["hp", "%d" % eff.x, Color(0.6, 0.95, 0.6)], ["atk", "%d" % eff.y, Color(1.0, 0.72, 0.45)]]
+		var segs: Array = _merc_segs(eff, S.merc_mag(mm))
 		var mark: Array = [] # right of the name: only what keeps them from leaving at once
 		if in_this:
 			mark = ["", Color.WHITE]
@@ -1405,8 +1416,7 @@ func _offer_rows(list: Array, _k: String) -> void:
 			map_offer_mode = true
 			map_pick = ""
 			main.seen_job(id)
-			_close_battle()
-			_open_battle(id)) # does nothing unless it is out
+			_close_battle())
 		var face := _frame_cell(oh, _mon_tex(o["monster"]), S.RARITY_COLORS[0], "", 22.0) # who is hunted (교역: what comes back)
 		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_ignore(face)
@@ -2593,8 +2603,8 @@ func _draw_stars(c: CanvasItem, at: Vector2, key: String, w := 6.0, _fit := 0.0,
 	if key == "":
 		return
 	var n: int = S.gear_stage(key) + 1
-	var bal: bool = S.gear_kind(key) == 1
-	var atk := _ui("atk") if bal else null
+	var kind: int = S.gear_kind(key)
+	var atk := _ui("atk") if kind == 1 else _ui("mag") if kind == 2 else null # the kind mark: 균형형 공격, 마력형 마력
 	var extra := w + 2.0 if atk else 0.0
 	c.draw_rect(Rect2(at - Vector2(1, 1), Vector2(w * n + extra + 2, w + 2)), Color(0, 0, 0, 0.55))
 	for i in (n if shown < 0 else mini(n, shown)):
@@ -2615,13 +2625,15 @@ func _gear_card_icon(b: Button, key: String) -> void:
 	_draw_stars(b, Vector2(5, b.size.y - 12), key, 6.0, 32.0)
 
 
-# A piece's numbers as segs: 체력 and 공격, each only when above 0 (a 균형형 has both).
+# A piece's numbers as segs: 체력, 공격 and 마력, each only when above 0 (a 균형형 has two, a 마력형 has 마력).
 func _gear_segs(st: Dictionary) -> Array:
 	var out := []
 	if int(st["hp"]) > 0:
 		out.append(["hp", "+%d" % int(st["hp"]), Color(0.6, 0.95, 0.6)])
 	if int(st["atk"]) > 0:
 		out.append(["atk", "+%d" % int(st["atk"]), Color(1.0, 0.72, 0.45)])
+	if int(st["mag"]) > 0:
+		out.append(["mag", "+%d" % int(st["mag"]), Color(0.55, 0.75, 1.0)])
 	return out
 
 
@@ -4399,38 +4411,6 @@ func _dim(text: String) -> Label:
 
 
 
-# A member level ("Lv.N") as a small framed badge: art/ui/rank_frame.png, or a bordered box.
-func _rank_badge(lv: int) -> Label:
-	var l := Label.new()
-	var t := _ui("rank_frame")
-	var sb: StyleBox
-	if t:
-		var tb := StyleBoxTexture.new()
-		tb.texture = t
-		tb.set_texture_margin_all(3)
-		tb.content_margin_left = 4
-		tb.content_margin_right = 4
-		sb = tb
-	else:
-		var fb := StyleBoxFlat.new()
-		fb.set_border_width_all(1)
-		fb.border_color = Color(0.1, 0.06, 0.03)
-		fb.set_corner_radius_all(2)
-		fb.content_margin_left = 4
-		fb.content_margin_right = 4
-		fb.shadow_color = Color(0, 0, 0, 0.5)
-		fb.shadow_size = 1
-		fb.shadow_offset = Vector2(1, 1)
-		sb = fb
-	l.add_theme_stylebox_override("normal", sb)
-	l.add_theme_color_override("font_color", Color(0.12, 0.08, 0.04))
-	l.add_theme_font_size_override("font_size", 11)
-	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_set_badge(l, lv)
-	return l
-
-
 # art/ui/region_<key>.png, or a little square in the region's colour until it exists.
 func _region_tex(k: String) -> Texture2D:
 	var t := _ui("region_" + k)
@@ -4486,10 +4466,6 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	head.add_theme_constant_override("separation", 6)
 	var face := _frame_cell(head, _mon_tex(o["monster"]), S.RARITY_COLORS[0])
 	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	face.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	face.gui_input.connect(func(e): # the face opens the 전투 화면 while the party is out
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_open_battle(id))
 	var trade: bool = S.is_trade(o)
 	var named := VBoxContainer.new()
 	named.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4501,6 +4477,19 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	title.clip_text = true
 	var titled := HBoxContainer.new() # the hunt's name, and at the right end how long it takes
 	titled.add_child(title)
+	var detail := Button.new() # [자세히]: the 전투 화면 in the right column while the party is out; again, back to the list
+	detail.text = "자세히"
+	detail.focus_mode = Control.FOCUS_NONE
+	detail.custom_minimum_size = Vector2(52, 20)
+	detail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	detail.add_theme_font_size_override("font_size", 11)
+	detail.pressed.connect(func():
+		if battle_id == id:
+			_close_battle()
+		else:
+			_open_battle(id)
+		refresh())
+	titled.add_child(detail)
 	named.add_child(titled)
 	var stats := HBoxContainer.new() # the name's second line: the monster's 체력 · 공격력 (a trade: how many go)
 	stats.add_theme_constant_override("separation", 14)
@@ -4578,22 +4567,17 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	prow.add_child(plbl)
 	var p_ids: Array = main.job_party(o)
 	var cap: int = S.PARTY_MAX
-	var subs := []
 	var zzs := []
 	for i in cap: # filled slots first, then the empty ones: no fixed 직업 per slot (2026-12-18 사용자: 3명)
 		var scol := VBoxContainer.new()
 		scol.add_theme_constant_override("separation", 0)
 		var slot_btn := _cell_button(Color(0.55, 0.42, 0.28))
 		slot_btn.toggle_mode = false
-		var sub := VBoxContainer.new() # 체력 / 공격력 of the member, two lines (empty slots keep the height)
-		sub.add_theme_constant_override("separation", 0)
-		sub.custom_minimum_size = Vector2(0, 28)
 		if i < p_ids.size():
 			var mid: int = p_ids[i]
 			var m = main.merc_by_id(mid)
 			_cell_style(slot_btn, S.RARITY_COLORS[0])
 			slot_btn.icon = _portrait(m["sprite"]) if m != null else null
-			subs.append([_chip(sub, "hp", "체력", 30), _chip(sub, "atk", "공격력", 30)])
 			var zz := TextureRect.new() # a member resting after a trip: 💤 on the face (can still be put in a party)
 			zz.texture = _ui("emote_zzz")
 			zz.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4613,22 +4597,20 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 			_cell_style(slot_btn, Color(1.0, 0.85, 0.3) if map_pick == "party" else Color(0.55, 0.42, 0.28))
 			slot_btn.pressed.connect(func(): _open_pick("party"))
 		scol.add_child(slot_btn)
-		scol.add_child(sub)
 		prow.add_child(scol)
 	box.add_child(prow)
 	var fill := Control.new() # info on top, the touch rows at the bottom
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(fill)
-	var lower := HBoxContainer.new() # the fee at the right end, over the toggle
-	var room := Control.new()
-	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lower.add_child(room)
-	var fee := _chip(lower, "gold", "출동비") # what each trip costs
-	box.add_child(lower)
+	var cnt := Label.new() # "(1/20) (1회 성공)": runs done and won since it was turned on
+	cnt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cnt.add_theme_font_size_override("font_size", 11)
+	cnt.add_theme_color_override("font_color", Color(0.85, 0.8, 0.6))
+	box.add_child(cnt)
 	var go := _auto_toggle(box, "자동 출동", func(v): # the party leaves and repeats by itself
 		main.set_go(id, v)
 		refresh())
-	side = {"id": id, "o": o, "subs": subs, "pwr": pwr, "fee": fee, "zzs": zzs, "go": go, "haul": haul, "give": give, "gets": gets}
+	side = {"id": id, "o": o, "pwr": pwr, "cnt": cnt, "detail": detail, "zzs": zzs, "go": go, "haul": haul, "give": give, "gets": gets}
 
 
 # A 36 px pick cell of the hunt card (party, potions): a dark square, gold edge while picked.
@@ -4686,10 +4668,22 @@ func _reward_slot(parent: Control, tex: Texture2D, num: String, tip: String, spe
 	return l
 
 
-# A member's hover: the name and the job, nothing else (2026-12-20 사용자).
-func _merc_tip(m) -> String:
+# A party member's hover (see below).
+func _merc_tip(m) -> String: # a party member: name, 직업 at the line's end (the tab), then 레벨 · 능력치 · 장비 · 스킬 (2026-12-20 사용자)
 	var role: int = S.role_of(str(m["sprite"]))
-	return main.merc_label(m) + ("\n" + S.ROLES[role] if role >= 0 else "")
+	var eff: Vector2i = S.merc_eff(m)
+	var lines: Array = [main.merc_label(m) + ("\t" + S.ROLES[role] if role >= 0 else ""), "Lv.%d" % m["lv"],
+		"체력 %d · 공격력 %d · 마력 %d" % [eff.x, eff.y, S.merc_mag(m)]]
+	var worn: Array = []
+	for part in S.GEAR_PARTS:
+		var st: Dictionary = S.gear_stats(S.worn(m, part))
+		if st["ok"]:
+			worn.append(str(st["name"]))
+	if not worn.is_empty():
+		lines.append(" · ".join(worn))
+	if S.SKILLS.has(m.get("skill", "")):
+		lines.append(str(S.SKILLS[m["skill"]]["name"]))
+	return "\n".join(lines)
 
 
 func _refresh_jobs() -> void:
@@ -4707,17 +4701,17 @@ func _refresh_jobs() -> void:
 		var preview := o.duplicate()
 		preview.erase("state") # the next trip's party, not the crew out now
 		var ms: Array = main.dressed_party(preview)
-		for si in mini(ms.size(), side["subs"].size()):
-			var me: Vector2i = S.merc_eff(ms[si])
-			side["subs"][si][0].text = str(me.x)
-			side["subs"][si][1].text = str(me.y)
 		for zp in side["zzs"]:
 			var zm = main.merc_by_id(zp[0])
 			zp[1].visible = zm != null and zm["state"] == "rest"
 		var fee_v: int = main.dispatch_fee(o)
-		side["fee"].get_parent().visible = not main.job_party(o).is_empty()
-		side["fee"].text = "%d" % fee_v
-		side["fee"].add_theme_color_override("font_color", Color.WHITE if main.wallet >= fee_v else Color(1.0, 0.45, 0.4)) # short of gold: red
+		side["go"].set_meta("fee", fee_v if not main.job_party(o).is_empty() else 0) # shown in the button's own words
+		side["go"].queue_redraw()
+		var gn: int = int(o.get("go_n", 0))
+		side["cnt"].text = "(%d/%d) (%d회 성공)" % [gn, S.GO_MAX, int(o.get("go_won", 0))] if going_on or gn > 0 else ""
+		side["detail"].visible = o.get("state", "") == "taken" and not S.is_trade(o)
+		if battle_id != -1 and battle_view.ended: # the run is over: back to the list; the next one does not open by itself
+			_close_battle()
 		if S.is_trade(o):
 			side["pwr"].text = "%d/%d" % [ms.size(), S.PARTY_MAX]
 			for k in side["give"]:
@@ -4933,6 +4927,7 @@ var merc_seen := ""          # merc ids the list was built for
 var merc_rows := {}          # merc id -> inventory slot
 var merc_sel := -1           # member shown on the right
 var merc_page := "merc"      # "merc" = 길드원, "gear" = 장비 (the 보관함·진열 lists)
+var fire_armed := -1         # member whose [내보내기] was pressed once
 var merc_app := ""           # a 지원자's name picked instead (hire it with the foot button)
 var merc_gear := ""          # a gear slot of that member is tapped: the right list shows the chest's pieces for it ("weapon" · "head" · "body")
 var merc_pane := {}          # the inventory split's parts
@@ -4960,15 +4955,23 @@ func _merc_tab() -> Control:
 	var gap := Control.new() # the chips sit at the bar's right end
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inv["bar"].add_child(gap)
-	inv["count"] = _chip(inv["bar"], "member", "모은 길드원 / 전체")
+	inv["count"] = _chip(inv["bar"], "member", "길드원")
 	inv["count"].get_parent().size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	inv["price"].get_parent().visible = false
-	inv["badge"] = _rank_badge(1) # "Lv.N" right after the name
+	var badge := Label.new() # "Lv.N" right after the name, plain letters (2026-12-20 사용자)
+	badge.add_theme_font_size_override("font_size", 11)
+	badge.add_theme_color_override("font_color", Color(0.85, 0.8, 0.6))
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	inv["badge"] = badge
 	inv["title"].add_child(inv["badge"])
 	var state := Label.new() # never shown: the card on the right carries the state
 	state.visible = false
 	inv["sub"].add_child(state)
 	inv["state"] = state
+	var sbody := VBoxContainer.new() # 체력·공격력·마력 and the 스킬: a member's and an applicant's alike
+	sbody.add_theme_constant_override("separation", 3)
+	inv["body"].add_child(sbody)
+	inv["sbody"] = sbody
 	var mbody := VBoxContainer.new() # a member's numbers (명단, and the fallen who left a record)
 	mbody.add_theme_constant_override("separation", 3)
 	inv["body"].add_child(mbody)
@@ -4976,7 +4979,7 @@ func _merc_tab() -> Control:
 	inv["stat"] = {}
 	var srow := HBoxContainer.new() # 체력·공격력 on one line, icon and number only (12-15 사용자); green when gear changed it
 	srow.add_theme_constant_override("separation", 12)
-	mbody.add_child(srow)
+	sbody.add_child(srow)
 	for sd in STAT_LINES:
 		inv["stat"][sd[0]] = _chip(srow, sd[0], sd[1])
 	var xbar := Control.new() # experience under the name: a green-gold bar, "2/4" (or MAX) inside
@@ -4996,6 +4999,7 @@ func _merc_tab() -> Control:
 		xbar.draw_string(font, Vector2((w - tw) / 2.0, 9), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE))
 	inv["sub"].add_child(xbar)
 	inv["xbar"] = xbar
+	inv["skill"] = _chip(sbody, "atk", "스킬") # the 스킬's name, with the icon of the stat it follows
 	inv["trust"] = _chip(mbody, "trust", "신뢰")
 	var gbox := VBoxContainer.new() # the gear part: not on the 부활 page, the dead lose it
 	gbox.add_theme_constant_override("separation", 3)
@@ -5067,8 +5071,21 @@ func _merc_tab() -> Control:
 		refresh())
 	inv["fire"] = _foot_button(inv["foot"], "내보내기")
 	inv["fire"].pressed.connect(func():
-		if merc_app == "" and main.dismiss_merc(merc_sel):
+		if merc_app != "":
+			return
+		if fire_armed != merc_sel: # the first press arms it, a second within 3 seconds sends them away for good
+			fire_armed = merc_sel
+			get_tree().create_timer(3.0).timeout.connect(_disarm_fire)
+		elif main.dismiss_merc(merc_sel):
+			fire_armed = -1
 			merc_seen = ""
+		refresh())
+	inv["reroll"] = _foot_button(inv["foot"], "") # new applicants for a fee
+	_button_face(inv["reroll"], "gold", "새로 뽑기 %d" % S.REROLL_FEE)
+	inv["reroll"].pressed.connect(func():
+		merc_app = "" # the ones on the list are gone after it
+		main.reroll_applicants()
+		merc_seen = ""
 		refresh())
 	return merc_box
 
@@ -5095,6 +5112,9 @@ func _draw_person_card(b: Button, tex: Texture2D, lv: int, known: bool, title: S
 		else:
 			mw = font.get_string_size(mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 			b.draw_string(font, Vector2(b.size.x - 6 - mw, 15), mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, mark[1])
+			if mark.size() > 2 and _ui(mark[2]): # an icon before the word (the 고용비's coin)
+				b.draw_texture(_ui(mark[2]), Vector2(b.size.x - 6 - mw - 14, 4))
+				mw += 14.0
 	var tmax: float = b.size.x - (64 if mark.is_empty() else 48 + mw)
 	b.draw_string(font, Vector2(40, 16), title, HORIZONTAL_ALIGNMENT_LEFT, tmax, 12, Color(0.75, 0.75, 0.75) if faded else Color.WHITE)
 	if known: # the level right after the name
@@ -5104,6 +5124,11 @@ func _draw_person_card(b: Button, tex: Texture2D, lv: int, known: bool, title: S
 	var am := _ui("auto") if auto else null
 	if am:
 		b.draw_texture(am, Vector2(b.size.x - am.get_width() - 4, b.size.y - am.get_height() - 3))
+
+
+# 체력 · 공격력 · 마력 of a person, as card segs.
+func _merc_segs(eff: Vector2i, mag: int) -> Array:
+	return [["hp", "%d" % eff.x, Color(0.6, 0.95, 0.6)], ["atk", "%d" % eff.y, Color(1.0, 0.72, 0.45)], ["mag", "%d" % mag, Color(0.55, 0.75, 1.0)]]
 
 
 func _merc_state(m: Dictionary) -> Array: # [text, colour, short mark for the slot ("" = none)]
@@ -5145,12 +5170,12 @@ func _refresh_mercs() -> void:
 	for pb in gear_pane["bar"].get_children():
 		if pb is Button and pb.has_meta("page"):
 			pb.visible = true
-	p["count"].text = "%d / %d" % [main.mercs.size(), main.member_cap()]
+	p["count"].text = "%d" % main.mercs.size()
 	# rebuild the cards when the list changes
 	var cur = main.merc_by_id(merc_sel)
 	if merc_gear != "" and cur == null:
 		merc_gear = "" # gone: nothing to dress (out or resting can be dressed: it counts from the next trip)
-	var key: String = ",".join(main.mercs.map(func(m): return "%d:%d:%s:%s:%s" % [m["id"], m["lv"], str(m.get("revealed", true)), str(S.merc_eff(m)), m["state"] == "job"])) + "|A" + ",".join(main.applicants.map(func(a): return a["name"]))
+	var key: String = ",".join(main.mercs.map(func(m): return "%d:%d:%s:%s:%s" % [m["id"], m["lv"], str(m.get("revealed", true)), str(S.merc_eff(m)), m["state"] == "job"])) + "|A" + ",".join(main.applicants.map(func(a): return "%s:%s:%d:%d" % [a["name"], a["skill"], a["hp"], a["wage"]])) + "|" + str(main.wallet >= S.REROLL_FEE)
 	if merc_gear != "":
 		key += "|%s|%d|%s|%s" % [merc_gear, merc_sel, str(main.gear_bag), S.worn(cur, merc_gear)]
 	if key != merc_seen:
@@ -5165,15 +5190,15 @@ func _refresh_mercs() -> void:
 			var mm: Dictionary = m
 			merc_rows["m%d" % mid] = _card_button(grid, func(b):
 				_draw_person_card(b, _portrait(mm["sprite"]), mm["lv"], mm.get("revealed", true),
-					main.merc_label(mm) if mm.get("revealed", true) else "???", [["hp", "%d" % S.merc_eff(mm).x, Color(0.6, 0.95, 0.6)], ["atk", "%d" % S.merc_eff(mm).y, Color(1.0, 0.72, 0.45)]], false, [], mm["state"] == "job"), func():
+					main.merc_label(mm) if mm.get("revealed", true) else "???", _merc_segs(S.merc_eff(mm), S.merc_mag(mm)), false, [], mm["state"] == "job"), func():
 				merc_sel = mid
 				merc_app = "")
 		for a in main.applicants if merc_gear == "" else []: # the applicants after them, faded
 			var an: String = a["name"]
-			var al: int = a["lv"]
 			var ad: Dictionary = a
 			merc_rows["a:" + an] = _card_button(grid, func(b):
-				_draw_person_card(b, _portrait(str(main._roster_entry(an)[0])), al, true, an, [["hp", "%d" % S.merc_stats(al).x, Color(0.6, 0.95, 0.6)], ["atk", "%d" % S.merc_stats(al).y, Color(1.0, 0.72, 0.45)], ["gold", "%dG" % S.hire_cost(ad), GOLD_COL if main.wallet >= S.hire_cost(ad) else Color(1.0, 0.5, 0.45)]], true), func():
+				_draw_person_card(b, _portrait(str(ad["sprite"])), ad["lv"], true, an, _merc_segs(Vector2i(ad["hp"], ad["atk"]), int(ad["mag"])), true,
+					["%dG" % S.hire_cost(ad), GOLD_COL if main.wallet >= S.hire_cost(ad) else Color(1.0, 0.5, 0.45), "gold"]), func():
 				merc_app = an)
 	# the pick: kept if still there, else the first card
 	var sel := "a:" + merc_app if merc_app != "" else "m%d" % merc_sel
@@ -5196,14 +5221,20 @@ func _refresh_mercs() -> void:
 	p["hire"].visible = is_app # set once per refresh: hide-then-show cancels a press
 	p["fire"].visible = not is_app and sel != "" and merc_gear == ""
 	p["abody"].visible = sel != ""
+	p["sbody"].visible = sel != ""
+	p["reroll"].visible = merc_gear == ""
+	p["reroll"].disabled = main.wallet < S.REROLL_FEE
+	p["reroll"].set_meta("label", "새로 뽑기 %d" % S.REROLL_FEE)
+	p["fire"].text = "정말? 한 번 더" if fire_armed == merc_sel else "내보내기"
 	if sel == "":
 		return
 	if is_app:
 		var a: Dictionary = main.applicants.filter(func(x): return x["name"] == merc_app)[0]
 		var hc: int = S.hire_cost(a)
-		_pane_head(p, _portrait(str(main._roster_entry(merc_app)[0])), merc_app, "", false, S.RARITY_COLORS[0])
+		_pane_head(p, _portrait(str(a["sprite"])), merc_app, "", false, S.RARITY_COLORS[0])
 		_set_badge(p["badge"], a["lv"])
-		_show_role(S.role_of(str(main._roster_entry(merc_app)[0])))
+		_show_role(S.role_of(str(a["sprite"])))
+		_show_stats(int(a["hp"]), int(a["hp"]), int(a["atk"]), int(a["atk"]), int(a["mag"]), int(a["mag"]), str(a.get("skill", "")))
 		p["mbody"].visible = false
 		p["gbox"].visible = false
 		p["xbar"].visible = false
@@ -5259,6 +5290,12 @@ func _build_gear_cards(grid: GridContainer, m: Dictionary) -> void:
 
 
 # The 직업 mark right of the name, for a member and for an applicant alike (role -1 = hidden).
+func _disarm_fire() -> void:
+	fire_armed = -1
+	if is_instance_valid(merc_pane.get("fire")):
+		merc_pane["fire"].text = "내보내기"
+
+
 func _show_role(role: int) -> void:
 	var p := merc_pane
 	if not p.has("role"): # the 직업 mark, right of the name
@@ -5276,6 +5313,25 @@ func _show_role(role: int) -> void:
 	p["role"].queue_redraw()
 
 
+# 체력 · 공격력 · 마력 (green when gear changed it: the second number is the bare one) and the 스킬's name.
+func _show_stats(hp: int, hp0: int, atk: int, atk0: int, mag: int, mag0: int, skill: String) -> void:
+	var p := merc_pane
+	var vals := {"hp": [hp, hp0], "atk": [atk, atk0], "mag": [mag, mag0]}
+	for sk in vals:
+		var a: Array = vals[sk]
+		var v: Label = p["stat"][sk]
+		v.text = "%d" % a[0]
+		if a[0] != a[1]:
+			v.add_theme_color_override("font_color", Color(0.5, 0.9, 0.5))
+		else:
+			v.remove_theme_color_override("font_color")
+	var sd: Dictionary = S.SKILLS.get(skill, {})
+	p["skill"].get_parent().visible = not sd.is_empty()
+	if not sd.is_empty():
+		p["skill"].get_parent().get_child(0).texture = _ui(str(sd["stat"]))
+		p["skill"].text = str(sd["name"])
+
+
 func _fill_merc(m: Dictionary, known: bool) -> void:
 	var p := merc_pane
 	_pane_head(p, _portrait(m["sprite"]), main.merc_label(m), "", not known, S.RARITY_COLORS[0])
@@ -5283,15 +5339,7 @@ func _fill_merc(m: Dictionary, known: bool) -> void:
 	_show_role(S.role_of(str(m["sprite"])) if known else -1)
 	p["mbody"].visible = true
 	var eff: Vector2i = S.merc_eff(m) # with the gear on
-	var vals := {"hp": [eff.x, int(m["hp"])], "atk": [eff.y, int(m["atk"])]}
-	for sk in vals:
-		var a: Array = vals[sk]
-		var v: Label = p["stat"][sk]
-		v.text = "%d" % a[0]
-		if a[0] != a[1]: # gear changed it
-			v.add_theme_color_override("font_color", Color(0.5, 0.9, 0.5))
-		else:
-			v.remove_theme_color_override("font_color")
+	_show_stats(eff.x, int(m["hp"]), eff.y, int(m["atk"]), S.merc_mag(m), int(m.get("mag", 0)), str(m.get("skill", "")))
 	var top: bool = m["lv"] >= S.MERC_LV_MAX
 	var need: int = S.merc_exp_need(m["lv"])
 	p["xbar"].visible = true
@@ -5832,8 +5880,6 @@ func _wrap_label() -> Label:
 
 func _set_badge(l: Label, lv: int) -> void:
 	l.text = "Lv.%d" % lv
-	if l.get_theme_stylebox("normal") is StyleBoxTexture: # dark framed tile: a light letter
-		l.add_theme_color_override("font_color", Color(0.95, 0.9, 0.7))
 
 
 # ---------- 길게 누르기 설명창 ----------
@@ -5957,12 +6003,26 @@ func _tip_open(at: Vector2, hover: bool) -> void:
 	v.add_child(head)
 	head.visible = parts[0] != ""
 	var name_l := Label.new()
+	var job_txt := ""
+	if parts[0].contains("\t"): # "이름\t직업": the 직업 goes to the line's end
+		job_txt = parts[0].get_slice("\t", 1)
+		parts[0] = parts[0].get_slice("\t", 0)
 	name_l.text = parts[0]
 	name_l.add_theme_font_size_override("font_size", 13)
 	name_l.add_theme_color_override("font_color", Color(1.0, 0.88, 0.5))
 	name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(name_l)
+	if job_txt != "":
+		var jl := Label.new()
+		jl.text = job_txt
+		jl.add_theme_font_size_override("font_size", 11)
+		jl.add_theme_color_override("font_color", Color(0.78, 0.76, 0.72))
+		jl.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+		jl.custom_minimum_size = Vector2(40, 0)
+		jl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		jl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		head.add_child(jl)
 	var heat: Texture2D = _storage_mark(tip_key)
 	if heat:
 		var hp := _pic(heat)

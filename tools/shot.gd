@@ -143,6 +143,9 @@ func _physics_process(_d: float) -> void:
 		panel.upg_group = int(OS.get_environment("CS_UGRP")) # which group button
 		panel.upg_pick = OS.get_environment("CS_UPG")
 		panel.refresh()
+	if _s_f == _s_start + 20 and OS.get_environment("CS_TIP") != "": # a hover tip opened at x,y (screen coordinates of the window)
+		var tp := OS.get_environment("CS_TIP").split(",")
+		panel._tip_open(Vector2(float(tp[0]), float(tp[1])), true)
 	if _s_f >= _s_start and OS.get_environment("CS_INNSCROLL") != "": # scroll the 여관 piece list
 		panel.inn_pane["grid"].get_parent().scroll_vertical = int(OS.get_environment("CS_INNSCROLL"))
 	if _s_f >= _s_start and OS.get_environment("CS_SCROLL") != "": # scroll the 영수증 detail column
