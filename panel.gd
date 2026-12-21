@@ -6892,6 +6892,7 @@ func _fx_setup() -> void:
 		fx_players.append(p)
 	fx_msec = Time.get_ticks_msec()
 	get_tree().process_frame.connect(_fx_tick)
+	get_tree().node_added.connect(_fx_press_hook)
 
 
 # Bell tones: each note = a sine with a soft octave and twelfth, fast attack, exponential decay.
@@ -6985,6 +6986,22 @@ func _fx_tick() -> void:
 		_fx_gain(int(gain), src)
 	_fx_milestones()
 	_fx_step(dt)
+
+
+# 버튼 눌림: every button in this window gets a short squash-and-spring when pressed (no sound), hooked once as it enters the tree.
+func _fx_press_hook(n: Node) -> void:
+	if n is BaseButton and is_ancestor_of(n):
+		n.button_down.connect(_fx_press.bind(n))
+
+
+func _fx_press(b: Control) -> void:
+	b.pivot_offset = b.size / 2.0
+	b.scale = Vector2(0.94, 0.94)
+	if b.has_meta("fx_press"):
+		b.get_meta("fx_press").kill() # pressed again mid-spring: restart from the squash
+	var tw := b.create_tween()
+	tw.tween_property(b, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	b.set_meta("fx_press", tw)
 
 
 func _fx_gain(g: int, src: Vector2) -> void:
