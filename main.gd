@@ -1695,6 +1695,8 @@ func shop_items() -> Array:
 			for m in MONSTERS[mk]["loot"]:
 				if m != "gem":
 					mats[m] = true
+	if gym_open():
+		out += GYM_GEAR.keys().map(func(k): return "g:" + k)
 	return out + MATERIALS.keys().filter(func(m): return mats.has(m)).map(func(m): return "m:" + m)
 
 
@@ -1707,6 +1709,8 @@ static func shop_price(item: String) -> int:
 			return SHOP_BOX_G[int(k.get_slice("@", 1))] * (REGIONS.keys().find(k.get_slice("@", 0)) + 1)
 		"m:":
 			return int(MATERIALS[k]["price"]) * SHOP_MAT_RATE * SHOP_MAT_PACK
+		"g:":
+			return train_fee(gym_gain_of([{"key": k}])) * GYM_PRICE_DAYS
 	return 0
 
 
@@ -1722,12 +1726,149 @@ func shop_buy(item: String) -> bool:
 			boxes[k] = int(boxes.get(k, 0)) + 1
 		"m:":
 			materials[k] += SHOP_MAT_PACK
+		"g:":
+			gym_owned[k] = int(gym_owned.get(k, 0)) + 1
 	wallet -= g
 	_add_extra("상점", -g)
 	staff_act["staff_shop"] = STAFF_ACT # hands it over, then bows
 	jobs_version += 1
 	save_game()
 	return true
+
+
+# ---------- 훈련장 (12-21 사용자): 3층 왼쪽, 직업마다 방 하나. 영구히 세지는 곳 ("영구적으로 수치를 올려주는 무엇인가") ----------
+# Pieces bought in 상점 go on a room's 5×5 board; each day one member of that 직업 trains there (priority 1..5 first,
+# the same priority by turns), pays the 훈련비 as it starts, can't go out that day, and at the day's close keeps what
+# the room's pieces add. Numbers 임시.
+const GYM_RANK := 3                 # 길드 C급
+const GYM_GEAR := {
+	"gym_mat": {"name": "훈련 매트", "hp": 3, "atk": 0},
+	"gym_dummy": {"name": "나무 인형", "hp": 0, "atk": 1},
+	"gym_treadmill": {"name": "러닝머신", "hp": 6, "atk": 0, "shape": "h2"},
+	"gym_weights": {"name": "역기", "hp": 0, "atk": 2, "shape": "h2"},
+	"gym_bag": {"name": "샌드백", "hp": 10, "atk": 0, "shape": "v2"},
+	"gym_target": {"name": "과녁", "hp": 0, "atk": 3, "shape": "v2"},
+}
+const GYM_FEE := Vector2i(2, 10)    # 훈련비: G per 체력 · 공격 the day adds
+const GYM_PRICE_DAYS := 15          # a piece costs its day's 훈련비 × this
+const TRAIN_CAP := Vector2i(200, 20) # most one member gets from training
+var gym_rooms := [{"blocks": []}, {"blocks": []}, {"blocks": []}] # ROLES order
+var gym_owned := {}                 # pieces bought and not on a board
+
+
+func gym_open() -> bool:
+	return rep_level() >= GYM_RANK
+
+
+static func gym_shape(key: String) -> Array:
+	return FURN_SHAPES[GYM_GEAR[key].get("shape", "1")]
+
+
+static func gym_fits(blocks: Array, key: String, cell: Vector2i, ignore := -1) -> bool:
+	var used := {}
+	for i in blocks.size():
+		if i != ignore:
+			for o in gym_shape(blocks[i]["key"]):
+				used[o + Vector2i(blocks[i]["x"], blocks[i]["y"])] = true
+	return gym_shape(key).all(func(o): var c: Vector2i = cell + o; return c.x >= 0 and c.x < INN_GRID.x and c.y >= 0 and c.y < INN_GRID.y and not used.has(c))
+
+
+# Puts an owned piece (or moves block from_i) at cell; whatever is in the way goes back to the owned pile.
+func gym_place(r: int, key: String, cell: Vector2i, from_i := -1) -> bool:
+	if r < 0 or r >= gym_rooms.size() or not GYM_GEAR.has(key) or not gym_open():
+		return false
+	var blocks: Array = gym_rooms[r]["blocks"]
+	var moving = blocks[from_i] if from_i >= 0 and from_i < blocks.size() else null
+	if moving == null and int(gym_owned.get(key, 0)) <= 0:
+		return false
+	var cells := {}
+	for o in gym_shape(key):
+		cells[cell + o] = true
+	if not cells.keys().all(func(c): return c.x >= 0 and c.x < INN_GRID.x and c.y >= 0 and c.y < INN_GRID.y):
+		return false
+	for i in range(blocks.size() - 1, -1, -1):
+		if blocks[i] != moving and gym_shape(blocks[i]["key"]).any(func(o): return cells.has(o + Vector2i(blocks[i]["x"], blocks[i]["y"]))):
+			gym_remove(r, i, false)
+	if moving == null:
+		gym_owned[key] = int(gym_owned[key]) - 1
+		blocks.append({"key": key, "x": cell.x, "y": cell.y})
+	else:
+		moving["x"] = cell.x
+		moving["y"] = cell.y
+	save_game()
+	return true
+
+
+func gym_remove(r: int, i: int, save := true) -> void:
+	var blocks: Array = gym_rooms[r]["blocks"]
+	if i < 0 or i >= blocks.size():
+		return
+	gym_owned[blocks[i]["key"]] = int(gym_owned.get(blocks[i]["key"], 0)) + 1
+	blocks.remove_at(i)
+	if save:
+		save_game()
+
+
+static func gym_gain_of(blocks: Array) -> Vector2i: # 체력 · 공격 a day in a room with these pieces
+	var g := Vector2i.ZERO
+	for b in blocks:
+		g += Vector2i(int(GYM_GEAR[b["key"]]["hp"]), int(GYM_GEAR[b["key"]]["atk"]))
+	return g
+
+
+func gym_gain(r: int) -> Vector2i:
+	return gym_gain_of(gym_rooms[r]["blocks"])
+
+
+static func train_fee(g: Vector2i) -> int:
+	return g.x * GYM_FEE.x + g.y * GYM_FEE.y
+
+
+static func trained(m: Dictionary) -> Vector2i:
+	var t = m.get("trained", {})
+	return Vector2i(int(t.get("hp", 0)), int(t.get("atk", 0))) if t is Dictionary else Vector2i.ZERO
+
+
+static func train_full(m: Dictionary) -> bool:
+	var t := trained(m)
+	return t.x >= TRAIN_CAP.x and t.y >= TRAIN_CAP.y
+
+
+func gym_trainee(r: int) -> Dictionary: # who is in room r today ({} = nobody)
+	for m in mercs:
+		if m["state"] == "train" and role_of(str(m["sprite"])) == r:
+			return m
+	return {}
+
+
+func set_train_prio(m: Dictionary, p: int) -> void:
+	m["train_prio"] = clampi(p, 1, 5)
+
+
+# At the day's close: today's trainees keep what their room adds, and the next of each 직업 goes in.
+func _settle_gym() -> void:
+	for r in gym_rooms.size():
+		var t := gym_trainee(r)
+		if not t.is_empty():
+			var g := gym_gain(r)
+			var had := trained(t)
+			t["trained"] = {"hp": mini(had.x + g.x, TRAIN_CAP.x), "atk": mini(had.y + g.y, TRAIN_CAP.y)}
+			t["state"] = "idle"
+		if not gym_open():
+			continue
+		var g2 := gym_gain(r)
+		var fee := train_fee(g2)
+		if g2 == Vector2i.ZERO or wallet < fee:
+			continue # no pieces, or no money: nobody trains tomorrow
+		var pick := mercs.filter(func(m): return role_of(str(m["sprite"])) == r and bool(m.get("train_on", true)) and not train_full(m) and m["state"] == "idle")
+		if pick.is_empty():
+			continue
+		pick.sort_custom(func(a, b): return int(a.get("train_prio", 3)) > int(b.get("train_prio", 3)) or int(a.get("train_prio", 3)) == int(b.get("train_prio", 3)) and int(a.get("train_last", 0)) < int(b.get("train_last", 0)))
+		var m: Dictionary = pick[0]
+		wallet -= fee
+		_add_extra("훈련비", -fee)
+		m["state"] = "train"
+		m["train_last"] = day_of(game_time)
 
 
 # 1층 x of the furniture seller: left of where the rabbit stands by the festival poster.
@@ -2087,6 +2228,9 @@ func _ready() -> void:
 		assert(REGIONS.has(TRADES[t]["region"]) and TRADES[t]["give"].keys().all(func(k): return PRODUCTS.has(k)) and not MONSTERS.has(t) and trade_gold(t) > 0, t)
 	assert(trade_gold("tr_meadow_bed") == int(round((PRODUCTS["jelly_candy"]["price"] * 4 + PRODUCTS["herb_tea"]["price"] * 2) * TRADE_GAIN)) and job_title({"monster": "tr_meadow_bed"}) == "초원 마을 교역")
 	assert(TRADES.size() == 2 * REGIONS.size() and FURNITURE.values().all(func(fu): return fu["mats"].is_empty() and fu["base"].is_empty()))
+	assert(gym_fits([{"key": "gym_treadmill", "x": 0, "y": 0}], "gym_bag", Vector2i(2, 0)) and not gym_fits([{"key": "gym_treadmill", "x": 0, "y": 0}], "gym_bag", Vector2i(1, 0)) \
+		and gym_gain_of([{"key": "gym_bag"}, {"key": "gym_target"}]) == Vector2i(10, 3) and train_fee(Vector2i(10, 3)) == 50)
+	assert(merc_eff({"hp": 100, "atk": 10, "trained": {"hp": 30, "atk": 2}}).x == 130 + gear_bonus({"hp": 100, "atk": 10})["hp"])
 	assert(shop_price("f:bed_straw") == (INN_BASE + 1) * FURN_DAYS and shop_price("b:forest@2") == SHOP_BOX_G[2] * 2 and shop_price("m:jelly") == MATERIALS["jelly"]["price"] * SHOP_MAT_RATE * SHOP_MAT_PACK)
 	assert(craft_cost("bed_straw") == (INN_BASE + 1) * FURN_DAYS and gold_cost("deco_statue") == 10 * FURN_DAYS)
 	assert(mat_rarity("wildherb") == 0 and mat_rarity("jelly") == 1 and mat_rarity("gem") == 2 and job_rarity("slime_king") == 2 and job_rarity("tr_mine_s") == 2)
@@ -3414,7 +3558,8 @@ static func skill_dmg(m: Dictionary) -> int: # what one 스킬 adds to its blow 
 # Stats with the gear worn, as shown (in green when gear changes them): capped like the base stats.
 static func merc_eff(m: Dictionary) -> Vector2i:
 	var b := gear_bonus(m)
-	return Vector2i(mini(int(m["hp"]) + b["hp"], HP_MAX), mini(int(m["atk"]) + b["atk"], ATK_MAX))
+	var t := trained(m) # 훈련장: kept apart from the level's own numbers (_lv_stats rewrites those)
+	return Vector2i(mini(int(m["hp"]) + b["hp"] + t.x, HP_MAX), mini(int(m["atk"]) + b["atk"] + t.y, ATK_MAX))
 
 
 static func worn(m: Dictionary, part: String) -> String: # the piece's product key ("" = bare)
@@ -4143,7 +4288,7 @@ func _update_jobs(delta: float) -> void:
 	if Engine.get_process_frames() % 15 == 0 and not game_over:
 		for o in job_offers.duplicate():
 			var p_ids := job_party(o)
-			if o.get("go", false) and can_go(o) and p_ids.all(func(mid): var mm = merc_by_id(mid); return mm != null and not mm["state"] in ["job", "rest"]):
+			if o.get("go", false) and can_go(o) and p_ids.all(func(mid): var mm = merc_by_id(mid); return mm != null and not mm["state"] in ["job", "rest", "train"]):
 				_dispatch_party(o)
 	for i in range(fallen.size() - 1, -1, -1):
 		if fallen[i].has("merc"):
@@ -5878,6 +6023,7 @@ func _add_extra(label: String, gold: int) -> void:
 func _close_day() -> void:
 	_settle_inn()
 	_pay_wages()
+	_settle_gym()
 	_use_up_posters(int(today["day"]))
 	var r := {"day": today["day"], "wallet": today["wallet"], "end_wallet": int(wallet),
 		"sold": today["sold"], "extra": today["extra"]}
@@ -6845,7 +6991,7 @@ func save_game() -> void:
 			"orders": orders, "stats": stats, "game_time": game_time, "red_days": red_days, "next_due_day": next_due_day,
 			"research": research_lv, "researching": researching, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "region_day": region_day, "learned_recipes": learned_recipes, 
 			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "cut5_v": 1, "cut6_v": 1, "trade_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 4, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
-			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "menu_sets": menu_sets, "menu_cur": menu_cur, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
+			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "menu_sets": menu_sets, "menu_cur": menu_cur, "order_settings": order_settings, "displays": displays, "gym_rooms": gym_rooms, "gym_owned": gym_owned, "furniture": furniture, "inn_rooms": inn_rooms,
 			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread, "reports": reports, "reports_unread": reports_unread, "fall_v": 1, "gear_bag": gear_bag, "gear_shop": gear_shop, "drop_v": 1, "gear_v": 5, "applicants": applicants, "applied": applied, "boxes": boxes}))
 		f.close()
 		if not ok: # disk full: the good save stays
@@ -7102,12 +7248,14 @@ func load_game() -> void:
 			mercs.append({"id": int(m["id"]), "name": str(m.get("name", "용병")), "sprite": str(m.get("sprite", TOWNSFOLK[0])),
 				"lv": clampi(int(m["lv"]), 1, MERC_LV_MAX) if m.has("lv") else rank_to_lv(clampi(int(m.get("rank", 0)), 0, MERC_RANKS.size() - 1)), "hp": int(m.get("hp", 40)),
 				"atk": int(m.get("atk", 8)), "exp": int(m.get("exp", 0)),
-				"state": st if st in ["job", "rest"] else "idle", "rest_t": minf(float(m.get("rest_t", 0.0)), REST_TIME), "post": str(m.get("post", "")),
+				"state": st if st in ["job", "rest", "train"] else "idle", "rest_t": minf(float(m.get("rest_t", 0.0)), REST_TIME), "post": str(m.get("post", "")),
 				"trait": str(m["trait"]) if MERC_TRAITS.has(m.get("trait", "")) else MERC_TRAITS.keys().pick_random(),
 				"joined": int(m.get("joined", 1)), "wins": int(m.get("wins", 0)), "fails": int(m.get("fails", 0)),
 				"kills": int(m.get("kills", 0)), "spent": int(m.get("spent", 0)), "auto_revive": bool(m.get("auto_revive", false)),
 				"gear_slots": gslots, "uses": mu, "plus": mp, "bag": _load_bag(m.get("bag")), "gems": _load_gems(m.get("gems")),
-				"revealed": true, "skill": str(m.get("skill", ""))}) # no 낯선 용병 any more (2026-12-13 사용자: 처음부터 모습을 보여 줌)
+				"revealed": true, "skill": str(m.get("skill", "")),
+				"trained": {"hp": int(m.get("trained", {}).get("hp", 0)), "atk": int(m.get("trained", {}).get("atk", 0))} if m.get("trained") is Dictionary else {"hp": 0, "atk": 0},
+				"train_on": bool(m.get("train_on", true)), "train_prio": clampi(int(m.get("train_prio", 3)), 1, 5), "train_last": int(m.get("train_last", 0))}) # no 낯선 용병 any more (2026-12-13 사용자: 처음부터 모습을 보여 줌)
 			if SKILLS.has(m.get("skill", "")):
 				for k in ["roll", "wage"]:
 					mercs[-1][k] = m[k]
@@ -7276,6 +7424,16 @@ func load_game() -> void:
 					posters[i][row[0]][j] = pk
 				else:
 					_poster_back(pk)
+	var saved_gym = data.get("gym_rooms", [])
+	for r in mini(saved_gym.size() if saved_gym is Array else 0, gym_rooms.size()):
+		for b in (saved_gym[r].get("blocks", []) if saved_gym[r] is Dictionary else []):
+			var gk := str(b.get("key", "")) if b is Dictionary else ""
+			if GYM_GEAR.has(gk) and gym_fits(gym_rooms[r]["blocks"], gk, Vector2i(int(b.get("x", 0)), int(b.get("y", 0)))):
+				gym_rooms[r]["blocks"].append({"key": gk, "x": int(b["x"]), "y": int(b["y"])})
+	var saved_owned = data.get("gym_owned", {})
+	for gk in (saved_owned if saved_owned is Dictionary else {}):
+		if GYM_GEAR.has(str(gk)):
+			gym_owned[str(gk)] = int(saved_owned[gk])
 	var saved_rooms = data.get("inn_rooms", [])
 	for r in mini(saved_rooms.size() if saved_rooms is Array else 0, inn_rooms.size()):
 		for b in (saved_rooms[r].get("blocks", []) if saved_rooms[r] is Dictionary else []):
