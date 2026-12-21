@@ -1665,11 +1665,67 @@ func _left_page_at(p: Vector2) -> String:
 	if can_cook() and Rect2(PUB_X, F2_TOP, 600.0 - PUB_X, F2_FEET - F2_TOP).has_point(p): # the pub: its 메뉴판 (요리 탭 없앰, 12-15 사용자)
 		return "메뉴판"
 	var rooms := inn_room_count()
-	if rooms > 0 and Rect2(shop_x() - 12.0, BACK_Y - 44.0, 24.0, 44.0).has_point(p): # the furniture seller: the rooms, where pieces are bought
-		return "여관"
 	if rooms > 0 and Rect2(INN_FRONT_X1 - INN_FRONT_W * rooms, F3_TOP, INN_FRONT_W * rooms, F3_FEET - F3_TOP).has_point(p):
 		return "여관"
 	return ""
+
+
+# 상점 (12-21 사용자): 가구, 장비 상자, 토벌 재료 for gold, one big buy each ("한번에 확 나가는게 더 재밌다"). Prices 임시.
+const SHOP_BOX_G := [200, 600, 1500] # 동·은·금, × the region's place (초원 1 … 용 5)
+const SHOP_MAT_PACK := 10            # 재료 come ten at a time
+const SHOP_MAT_RATE := 3             # at this many times their worth, so hunting stays the cheap way
+
+
+func shop_open() -> bool:
+	return inn_room_count() > 0
+
+
+# What the 상점 sells now: "f:<furniture>", "b:<region>@<tier>", "m:<material>".
+func shop_items() -> Array:
+	var out := FURNITURE.keys().filter(func(k): return furniture_open(k)).map(func(k): return "f:" + k)
+	for r in REGIONS:
+		if region_open(r):
+			for t in 3:
+				out.append("b:%s@%d" % [r, t])
+	var mats := {}
+	for mk in MONSTERS:
+		if region_open(MONSTERS[mk]["region"]) and not MONSTERS[mk].has("season"):
+			for m in MONSTERS[mk]["loot"]:
+				if m != "gem":
+					mats[m] = true
+	return out + MATERIALS.keys().filter(func(m): return mats.has(m)).map(func(m): return "m:" + m)
+
+
+static func shop_price(item: String) -> int:
+	var k := item.substr(2)
+	match item.left(2):
+		"f:":
+			return gold_cost(k)
+		"b:":
+			return SHOP_BOX_G[int(k.get_slice("@", 1))] * (REGIONS.keys().find(k.get_slice("@", 0)) + 1)
+		"m:":
+			return int(MATERIALS[k]["price"]) * SHOP_MAT_RATE * SHOP_MAT_PACK
+	return 0
+
+
+func shop_buy(item: String) -> bool:
+	var g := shop_price(item)
+	if game_over or not shop_open() or not item in shop_items() or wallet < g:
+		return false
+	var k := item.substr(2)
+	match item.left(2):
+		"f:":
+			furniture[k] = int(furniture.get(k, 0)) + 1
+		"b:":
+			boxes[k] = int(boxes.get(k, 0)) + 1
+		"m:":
+			materials[k] += SHOP_MAT_PACK
+	wallet -= g
+	_add_extra("상점", -g)
+	staff_act["staff_shop"] = STAFF_ACT # hands it over, then bows
+	jobs_version += 1
+	save_game()
+	return true
 
 
 # 1층 x of the furniture seller: left of where the rabbit stands by the festival poster.
@@ -2027,6 +2083,7 @@ func _ready() -> void:
 		assert(REGIONS.has(TRADES[t]["region"]) and TRADES[t]["give"].keys().all(func(k): return PRODUCTS.has(k)) and not MONSTERS.has(t) and trade_gold(t) > 0, t)
 	assert(trade_gold("tr_meadow_bed") == int(round((PRODUCTS["jelly_candy"]["price"] * 4 + PRODUCTS["herb_tea"]["price"] * 2) * TRADE_GAIN)) and job_title({"monster": "tr_meadow_bed"}) == "초원 마을 교역")
 	assert(TRADES.size() == 2 * REGIONS.size() and FURNITURE.values().all(func(fu): return fu["mats"].is_empty() and fu["base"].is_empty()))
+	assert(shop_price("f:bed_straw") == (INN_BASE + 1) * FURN_DAYS and shop_price("b:forest@2") == SHOP_BOX_G[2] * 2 and shop_price("m:jelly") == MATERIALS["jelly"]["price"] * SHOP_MAT_RATE * SHOP_MAT_PACK)
 	assert(craft_cost("bed_straw") == (INN_BASE + 1) * FURN_DAYS and gold_cost("deco_statue") == 10 * FURN_DAYS)
 	assert(mat_rarity("wildherb") == 0 and mat_rarity("jelly") == 1 and mat_rarity("gem") == 2 and job_rarity("slime_king") == 2 and job_rarity("tr_mine_s") == 2)
 	assert(TRADES.values().all(func(t): return t["give"].keys().all(func(k): return made_on_sale(k) and not UPGRADED.has(k) and not UPGRADED.has(STEP.get(k, "")) and not UPGRADED.has(STEP.get(STEP.get(k, ""), "")))), "a 교역 must not need a bought recipe")
@@ -5045,8 +5102,6 @@ func inn_place(r: int, key: String, cell: Vector2i, from_i := -1) -> bool:
 		if blocks[i] != moving and furn_cells(blocks[i]).any(func(c): return cells.has(c)):
 			inn_remove(r, i, false)
 	if moving == null:
-		if int(furniture.get(key, 0)) <= 0:
-			craft_one(key) # made as it goes in (12-15 사용자)
 		furniture[key] = int(furniture[key]) - 1
 		blocks.append({"key": key, "x": cell.x, "y": cell.y})
 	else:
@@ -5159,8 +5214,8 @@ func piece_makeable(key: String) -> bool:
 
 
 # A piece can go on its board: one in the pile (taken off a board) or one made right then.
-func furn_ready(key: String) -> bool:
-	return int(furniture.get(key, 0)) > 0 or piece_makeable(key)
+func furn_ready(key: String) -> bool: # 가구 is bought in 상점 only (12-21 사용자 19-1): the board places what is owned
+	return int(furniture.get(key, 0)) > 0 if FURNITURE.has(key) else int(furniture.get(key, 0)) > 0 or piece_makeable(key)
 
 
 static func recipe_gold_cost(k: String) -> int:
@@ -6624,6 +6679,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				return
 			if e.pressed and BOARD.grow(2).has_point(p) and not quest_hides_jobs():
 				_chip_pressed("의뢰")
+				return
+			if e.pressed and inn_room_count() > 0 and Rect2(shop_x() - 12.0, BACK_Y - 44.0, 24.0, 44.0).has_point(p): # the seller: his 상점 tab
+				_chip_pressed("상점")
 				return
 			var left := _left_page_at(p) # the other placing spots: their 진열 screen (2026-12-14 사용자)
 			if left != "":
