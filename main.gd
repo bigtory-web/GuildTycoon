@@ -359,6 +359,23 @@ const PRODUCTS := {
 		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 4, "region": "meadow", "mix": true},
 	"herb_tea": {"name": "약초차", "storage": "shelf", "price": 9, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.5, 0.75, 0.35),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 4, "region": "meadow", "mix": true},
+	# 생활용품 (12-21 사용자: 매대 용도 "생활용품"). 숫자 임시
+	"herb_soap": {"name": "약초 비누", "storage": "shelf", "price": 8, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.5, 0.8, 0.4),
+		"shape": [Vector2i(0, 0)], "bundle": 3, "region": "meadow", "mix": true},
+	"fur_towel": {"name": "털 수건", "storage": "shelf", "price": 14, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.95, 0.92, 0.85),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 3, "region": "meadow", "mix": true},
+	"bone_comb": {"name": "뼈 빗", "storage": "shelf", "price": 18, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.88, 0.8),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 3, "region": "forest", "mix": true},
+	"hand_mirror": {"name": "손거울", "storage": "shelf", "price": 24, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.8, 0.85),
+		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 3, "region": "mine", "mix": true},
+	"mint_soap": {"name": "서리 박하 비누", "storage": "shelf", "price": 30, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.9, 1.0),
+		"shape": [Vector2i(0, 0)], "bundle": 3, "region": "snow", "mix": true},
+	"ice_pack": {"name": "얼음 찜질팩", "storage": "shelf", "price": 40, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.4, 0.6, 0.95),
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)], "bundle": 3, "region": "snow", "mix": true},
+	"bath_salt": {"name": "온천 소금", "storage": "shelf", "price": 60, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(1.0, 0.65, 0.55),
+		"shape": [Vector2i(0, 0), Vector2i(0, 1)], "bundle": 3, "region": "dragon", "mix": true},
+	"warm_stone": {"name": "따뜻한 돌 주머니", "storage": "shelf", "price": 70, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.4, 0.2),
+		"shape": [Vector2i(0, 0)], "bundle": 3, "region": "dragon", "mix": true},
 	"fur_pillow": {"name": "토끼털 베개", "storage": "shelf", "price": 16, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.9, 0.85, 0.75),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 3, "region": "meadow", "mix": true},
 	"silk_net": {"name": "거미줄 그물", "storage": "shelf", "price": 22, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.85, 0.9),
@@ -579,6 +596,14 @@ const RECIPES := {
 	"jelly_candy": {"wildherb": 1, "jelly": 1},
 	"herb_tea": {"wildherb": 3},
 	"fur_pillow": {"fur": 2, "wildherb": 2},
+	"herb_soap": {"wildherb": 2, "jelly": 1},
+	"fur_towel": {"fur": 3},
+	"bone_comb": {"bone": 2},
+	"hand_mirror": {"ore": 2, "silk": 1},
+	"mint_soap": {"ice": 1, "wildherb": 2},
+	"ice_pack": {"ice": 2, "pelt": 1},
+	"bath_salt": {"sulfur": 1, "ore": 1},
+	"warm_stone": {"sulfur": 1, "pelt": 1},
 	"silk_net": {"silk": 2, "fur": 1},
 	"leather_flask": {"pelt": 1, "wildherb": 1},
 	"smoked_meat": {"meat": 2, "wildherb": 1},
@@ -1590,9 +1615,9 @@ const GOOD_USES := {
 		"fire_pot", "sulfur_candle", "scale_brazier"],
 	"jewel": ["gem_ring", "ice_necklace", "bone_flute", "frost_scale", "dragon_bone", "fire_ring", "bouquet", "ice_statue"],
 	"magic": ["scroll", "scroll2", "scale_charm", "frost", "emberstone"],
-	"life": ["fur_pillow"],
+	"life": ["fur_pillow", "herb_soap", "fur_towel", "bone_comb", "hand_mirror", "mint_soap", "ice_pack", "bath_salt", "warm_stone"],
 }
-const GOOD_TEMPS := {"cold": ["frost_lamp", "ice_necklace", "frost_scale", "ice_meat"], "hot": ["fire_ring", "sulfur_match"]} # besides the old 얼음·화염 goods
+const GOOD_TEMPS := {"cold": ["frost_lamp", "ice_necklace", "frost_scale", "ice_meat", "mint_soap", "ice_pack"], "hot": ["fire_ring", "sulfur_match", "bath_salt", "warm_stone"]} # besides the old 얼음·화염 goods
 
 
 static func is_shelf_good(key: String) -> bool:
