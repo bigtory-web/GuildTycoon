@@ -494,7 +494,7 @@ const GUILD_RANKS := ["F", "E", "D", "C", "B", "A"] # guild rank name per reputa
 const UPGRADE_REP := {"pub": 1, "workshop": 1, "inn": 2, "trade": 2}
 # key -> [시설, [단계마다 필요한 길드 등급 0 F · 1 E · 2 D · 3 C · 4 B]] (12-15: 시설 등급 없앰, 연구는 [길드] 한 묶음)
 const UPGRADE_FAC := {
-	"supplier": ["shop", [0, 1, 1, 2]], "auto_shelf": ["shop", [4]], "shelves": ["shop", [1, 3]],
+	"supplier": ["shop", [0, 1, 1, 2]], "shelves": ["shop", [1, 3]],
 	"pub": ["pub", [0]], "set_slots": ["pub", [2, 3, 4]],
 	"inn": ["inn", [0]],
 }
@@ -523,7 +523,7 @@ const STEP := {
 	"scale_brazier": "frost_lamp", "fire_ring": "ice_necklace", "frost_scale": "ice_necklace", "lava_shroom": "frost_shroom", "dragon_bone": "ice_arrows",
 	"emberstone": "frost",
 }
-const KEEP := 10 # of each good a higher one needs, kept in the warehouse ("10개까지는 미리 보관"); only what is over is sold
+const KEEP := 20 # 12-21 사용자: 20개까지; of each good a higher one needs, kept in the warehouse ("10개까지는 미리 보관"); only what is over is sold
 const RECIPES := {
 	"potion": {"wildherb": 2},
 	"potion2": {"mushroom": 2, "jelly": 1},
@@ -955,7 +955,6 @@ var upgrades := {
 	"workshop": {"label": "공방", "desc": "전리품으로 고급품 제작", "base": 300.0, "mult": 1.0, "max": 1, "level": 0},
 	"supplier": {"label": "거래처 확장", "desc": "발주 품목 추가 (횃불·밧줄 → 해독제 → 지도 → 텐트)", "base": 100.0, "mult": 2.5, "max": 4, "level": 0},
 	"shelves": {"label": "매대 추가", "desc": "1층 매대 +1", "base": 600.0, "mult": 2.5, "max": 2, "level": 0},
-	"auto_shelf": {"label": "자동 진열", "desc": "창고에 있는 상품을 매대 빈 칸에 저절로 놓음", "base": 1500.0, "mult": 1.0, "max": 1, "level": 0},
 	"stamina_lab": {"label": "스테미너 물약", "desc": "연금술사가 스테미너 물약을 만듦", "base": 300.0, "mult": 1.0, "max": 1, "level": 0},
 	"elixir_lab": {"label": "지역 엘릭서", "desc": "연금술사가 지역 엘릭서를 만듦", "base": 600.0, "mult": 1.0, "max": 1, "level": 0},
 	"trade": {"label": "교역", "desc": "열린 지역의 교역이 들어옴", "base": 800.0, "mult": 1.0, "max": 1, "level": 0},
@@ -2127,9 +2126,6 @@ func _sync_displays() -> void:
 		if not displays.has(id):
 			displays[id] = {"blocks": []}
 			_bump("slot:" + id)
-			var free := slot_choices(id).filter(func(k): return not displayed(k))
-			if not free.is_empty() and slot_kind(id) != "forge" and quest != 0: # 대장간 boards start empty (2026-12-12 사용자); quest 0 asks the player to fill the first 매대
-				displays[id]["blocks"].append({"key": free[0], "x": 0, "y": 0, "units": 0, "discount": 0})
 	_sync_forge_blueprints()
 	_recount()
 
@@ -4565,13 +4561,26 @@ func heal(id: int) -> bool:
 	return true
 
 
+# How a fight ended, as the 전투 화면 plays it: [[party left, party full], [monster left, monster full]] ([] for a 교역).
+func _fight_end(j: Dictionary, ms: Array, ok: bool) -> Array:
+	if is_trade(j) or ms.is_empty():
+		return [[], []]
+	var heroes := ms.map(func(m): var e := merc_eff(m); return {"hp": e.x, "atk": maxi(e.y, 1), "dmg": skill_dmg(m)})
+	var st := monster_stats(j["monster"])
+	var p: Dictionary = preload("res://battle.gd").plan_fight(heroes, st.x, 1, float(j.get("t0", job_time(j))), ok, st.y, hash("%d|%d" % [int(j["id"]), int(j.get("runs", 0))]), SKILL_EVERY)
+	var full := int(p["full"])
+	return [[int(round(p["full"] - p["loss"])) if ok else 0, full], [0 if ok else maxi(1, int(round(st.x * (1.0 - float(p["units"]))))), st.x]]
+
+
 func _report(j: Dictionary, ok: bool, loot: Dictionary, ms: Array, hurt = null, gear := "") -> void:
 	var pots := {} # 들고 간 물약 (12-18 사용자: 보고서에 차감된 물약도)
 	for k in ["supply", "stamina"]:
 		var key := str(j.get(k, ""))
 		if key != "" and PRODUCTS.has(key):
 			pots[key] = int(pots.get(key, 0)) + (maxi(1, int(j.get("supply_n", 1))) if k == "supply" else 1)
-	reports.append({"day": day_of(game_time), "monster": j["monster"], "ok": ok, "loot": loot.duplicate(),
+	var end := _fight_end(j, ms, ok)
+	reports.append({"day": day_of(game_time), "monster": j["monster"], "ok": ok, "loot": loot.duplicate(), "job": int(j["id"]),
+		"run": int(j.get("runs", 0)) + 1, "hp": end[0], "mhp": end[1],
 		"hurt": merc_label(hurt) if hurt != null else "", "party": ms.map(func(x): return merc_label(x)), "potions": pots, "gear": gear})
 	while reports.size() > REPORTS_KEEP:
 		reports.pop_front()
@@ -5876,9 +5885,6 @@ const AUTO_OPEN := ["workshop", "inn", "trade"] # 다락방도 길드 D급이면
 
 
 func _auto_open() -> void:
-	if Engine.get_process_frames() % 20 == 0:
-		if lv("auto_shelf") > 0:
-			_auto_shelf()
 	_sync_rank_gifts()
 	for k in AUTO_OPEN:
 		if lv(k) == 0 and upgrade_open(k):
@@ -5887,16 +5893,6 @@ func _auto_open() -> void:
 			_sync_displays()
 			save_game()
 
-
-# 자동 진열 (매대 B, 2026-12-14): a good in the warehouse that is on no display goes on the first free cell.
-func _auto_shelf() -> void:
-	for id in slot_ids().filter(func(i): return slot_kind(i) != "forge"):
-		for k in slot_choices(id):
-			if on_display(k) or have_unit(k) <= 0 or not in_season(k):
-				continue
-			var at := find_spot(displays[id]["blocks"], GRID[slot_kind(id)], k)
-			if not at.is_empty():
-				place_block(id, k, at[0], at[1])
 
 
 # ---------- 1~3일차 퀘스트 (2026-12-13 사용자: 튜토리얼 대신, 직접 하고 퀘스트는 안내만) ----------

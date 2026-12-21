@@ -102,7 +102,7 @@ static func plan_fight(heroes: Array, mhp: int, n: int, T: float, win: bool, mat
 	var full: float = heroes.reduce(func(t, h): return t + h["hp"], 0.0)
 	var loss := minf(full * 0.9, matk * hits * n) if win else full # a blow for each of our hits; a lucky win ends with 10% left
 	var blows := clampi(ceili(loss / maxf(matk, 1.0) / units), 1, maxi(1, shown - 1)) # each takes its 공격, so they are as many as that needs (12-20)
-	var p := {"T": T, "n": n, "win": win, "d": d, "fight": fight, "walk": d - fight, "hits": shown, "mhp": mhp, "full": full,
+	var p := {"T": T, "n": n, "win": win, "units": units, "d": d, "fight": fight, "walk": d - fight, "hits": shown, "mhp": mhp, "full": full,
 		"atks": heroes.map(func(h): return h["atk"] * up), "every": every,
 		"dmgs": heroes.map(func(h): return h.get("dmg", 0) * up), "blows": blows, "loss": loss}
 	p["all_blows"] = maxi(1, _blows_by(p, T))
