@@ -1207,7 +1207,7 @@ func _draw_mini() -> void:
 			var g: int = main.region_progress[k]["grade"]
 			var flag := _ui("grade_" + S.GRADES[g].to_lower())
 			if flag:
-				c.draw_texture_rect(flag, Rect2((at - flag.get_size()).round(), flag.get_size() * 2.0), false) # same size as the locks
+				c.draw_texture_rect(flag, Rect2((at - Vector2(12, 12)).round(), Vector2(24, 24)), false) # 24 px whatever the art size (12 px ×2 or 24 px), like the locks
 			else:
 				var letter: String = S.GRADES[g]
 				var w := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 5
