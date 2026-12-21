@@ -25,9 +25,10 @@ description: 연출 세션: 팝·말풍선·축하·동전·효과음 같은 연
 | 반짝임 파티클 | `panel._fx_sparkle(at, n, col)` · 금빛 `FX_GOLD[1]`, 보라 `(0.75,0.65,1.0)`, 따뜻한 흰색 `(1,0.95,0.7)` | 큰 수입 14개, 새 멤버 22개 |
 | 불꽃놀이·엠블럼 | `_fx_fireworks(n, gap)` · `_fx_crest()` · 시트는 `FX_SHEETS`(firework-burst, soul-rise, power-star), 쓰기는 `fx_anims.append({key,p,t,col})` | 랭크업 4발, 엔딩 14발, 멤버 사망 `soul-rise` |
 | 방이 통통 튐 | `main._bump(key)` (0.5초) | 여관 가구 놓기 |
+| 버튼 눌림 튐(소리 없음) | `panel._fx_press_hook`이 패널 안 모든 `BaseButton`의 `button_down`에 자동 연결 → `_fx_press`(scale 0.94→1.0, 0.12초, 가운데 기준). 직접 부르지 않음 | 상세 창의 버튼·칩·토글·카드 |
 | 새 연출을 붙이는 법 | 로직 쪽은 `_pop/_emote/_celebrate`만 부르고, 소리·반짝임은 `_fx_milestones`에서 snapshot 변화로 잡는다(main에서 직접 안 부름) | |
 
 ## 고칠 거리 (손대지 않음)
-- 버튼 눌림 반응(소리·튐)은 코드에 없다. 필요하면 사용자 확인 뒤 새로 정한다.
+- 직접 그리는 판(진열판·여관판·메뉴판 등)을 누를 때는 튐이 없다. 소리는 넣지 않기로(12-21 사용자).
 - 같은 일 두 방식: 보상 알림이 `_pop`(제자리 팝)과 `_celebrate`(토스트)로 갈림. 기준: 숫자·작은 변화는 `_pop`, 이름이 있는 큰 소식(등급·랭크·멤버·몬스터 도감)은 `_celebrate`.
 - 소리 켜기는 `user://fx.cfg`, 기본 꺼짐.
