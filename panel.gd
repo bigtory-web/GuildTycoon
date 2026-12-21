@@ -1650,7 +1650,7 @@ const UPGRADE_TREE := {
 	"workshop": "", "forge": "workshop", "forge_size": "forge", "auto_fit": "workshop",
 	"pub": "", "set_slots": "pub",
 	"inn": "pub", "inn_rooms": "inn",
-	"supplier": "", "auto_shelf": "",
+	"supplier": "", "auto_shelf": "", "shelves": "",
 }
 
 # The 연구 list's groups (2026-12-14 사용자): one per facility (main.UPGRADE_FAC, the room from main.GIFT_FAC,
@@ -4934,7 +4934,7 @@ func _refresh_display() -> void:
 			ch.queue_free()
 		for id in ids:
 			var kind: String = S.slot_kind(id) # the buttons' short names; hover tips keep the stand's full name
-			var b := _sub_button("%s %d" % [{"shelf": "일반"}.get(kind, S.STORAGE_NAMES[kind]), int(id.right(1)) + 1])
+			var b := _sub_button("%s %d" % [{"shelf": "매대"}.get(kind, S.STORAGE_NAMES[kind]), int(id.right(1)) + 1])
 			b.set_meta("slot", id)
 			b.pressed.connect(func(): selected_slot = id; palette_key = ""; hover = {}; selected_block = -1)
 			slot_bar.add_child(b)
