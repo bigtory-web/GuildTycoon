@@ -1581,28 +1581,55 @@ func remove_block(id: String, i: int) -> void:
 # 매대 묶음 효과 (docs/기획안_배치효과.md, 12-20 사용자 "이대로"): goods of one kind touching side to side are a group; each one
 # joined adds GROUP_BONUS % to the price of all of them.
 const GROUP_BONUS := 5
-const GOOD_KIND_KEYS := ["food", "medicine", "light", "tool", "jewel", "cloth", "cold", "hot"]
-const GOOD_KINDS := { # 얼음·화염 are known by their "storage"
-	"food": ["bread", "sandwich", "herb_tea", "jelly_candy", "jelly_jerky", "smoked_meat", "dried_shroom", "shroom_pie", "ice_meat", "tail_jerky", "shroom_basket"],
-	"medicine": ["herb", "salve", "antidote", "antidote2", "herb_pouch", "jelly_balm", "scale_charm"],
-	"light": ["torch", "torch2", "iron_lantern", "frost_lamp", "sulfur_match", "lantern"],
-	"tool": ["scroll", "scroll2", "map", "map2", "rope", "rope2", "tent", "tent2", "silk_net", "leather_flask", "jelly_polish", "bone_sled"],
-	"jewel": ["gem_ring", "ice_necklace", "bone_flute", "frost_scale", "dragon_bone", "fire_ring", "bouquet"],
-	"cloth": ["fur_mitten", "fur_pillow", "silk_scarf", "fur_earmuff", "cloak"],
+# 매대 상품의 두 속성 (12-21 사용자): 온도(일반·차가움·뜨거움)와 용도 5가지. 붙어 있는 같은 용도끼리, 같은 온도끼리 따로 묶여
+# 각각 +5%씩, 둘 다면 더한다. 일반 온도와 용도 없는 것(음식·옷, 나중에 정리)은 묶이지 않는다.
+const GOOD_USE_KEYS := ["medicine", "tool", "jewel", "magic", "life"] # 약 · 도구 · 보석 · 마법 · 생활용품
+const GOOD_USES := {
+	"medicine": ["herb", "salve", "antidote", "antidote2", "herb_pouch", "jelly_balm"],
+	"tool": ["map", "map2", "rope", "rope2", "tent", "tent2", "silk_net", "leather_flask", "jelly_polish", "bone_sled",
+		"torch", "torch2", "iron_lantern", "frost_lamp", "sulfur_match", "lantern", "coldflask", "ice_arrows", "frost_fan",
+		"fire_pot", "sulfur_candle", "scale_brazier"],
+	"jewel": ["gem_ring", "ice_necklace", "bone_flute", "frost_scale", "dragon_bone", "fire_ring", "bouquet", "ice_statue"],
+	"magic": ["scroll", "scroll2", "scale_charm", "frost", "emberstone"],
+	"life": ["fur_pillow"],
 }
+const GOOD_TEMPS := {"cold": ["frost_lamp", "ice_necklace", "frost_scale", "ice_meat"], "hot": ["fire_ring", "sulfur_match"]} # besides the old 얼음·화염 goods
 
 
-static func good_kind(key: String) -> String: # "" = not a 매대 good
-	if PRODUCTS.get(key, {}).get("storage", "") in ["cold", "hot"]:
-		return PRODUCTS[key]["storage"]
-	for k in GOOD_KINDS:
-		if key in GOOD_KINDS[k]:
+static func is_shelf_good(key: String) -> bool:
+	return PRODUCTS.get(key, {}).get("storage", "") in ["shelf", "cold", "hot"] and not PRODUCTS[key].has("gear")
+
+
+static func good_use(key: String) -> String: # "" = none
+	for k in GOOD_USES:
+		if key in GOOD_USES[k]:
 			return k
 	return ""
 
 
+static func good_temp(key: String) -> String: # "" = 일반
+	var st: String = PRODUCTS.get(key, {}).get("storage", "")
+	if st in ["cold", "hot"]:
+		return st
+	for k in GOOD_TEMPS:
+		if key in GOOD_TEMPS[k]:
+			return k
+	return ""
+
+
+static func good_attr(key: String, attr: String) -> String:
+	return good_temp(key) if attr == "temp" else good_use(key)
+
+
+# shortcut: old one-kind name still read by panel.gd (card mark, hand highlight); remove once the UI uses good_use/good_temp.
+static func good_kind(key: String) -> String:
+	if not is_shelf_good(key):
+		return ""
+	return good_temp(key) if good_temp(key) != "" else (good_use(key) if good_use(key) != "" else "food")
+
+
 # The groups on a 매대: [[block index, ...], ...], a lone block is a group of one. off = goods that do not count (out of season).
-static func shelf_groups(blocks: Array, off := []) -> Array:
+static func shelf_groups(blocks: Array, off := [], attr := "use") -> Array: # attr "use" 용도 · "temp" 온도
 	var at := {} # cell -> block index
 	for i in blocks.size():
 		if not blocks[i]["key"] in off:
@@ -1615,12 +1642,12 @@ static func shelf_groups(blocks: Array, off := []) -> Array:
 			continue
 		seen[i] = true
 		var group := [i]
-		if not blocks[i]["key"] in off:
+		if not blocks[i]["key"] in off and good_attr(blocks[i]["key"], attr) != "":
 			for g in group: # grows while it is walked
 				for c in block_cells(blocks[g]):
 					for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 						var n: int = at.get(c + d, -1)
-						if n >= 0 and not seen.has(n) and good_kind(blocks[n]["key"]) == good_kind(blocks[i]["key"]):
+						if n >= 0 and not seen.has(n) and good_attr(blocks[n]["key"], attr) == good_attr(blocks[i]["key"], attr):
 							seen[n] = true
 							group.append(n)
 		out.append(group)
@@ -1635,19 +1662,25 @@ static func group_pct(n: int) -> int: # what a group of n adds, %
 	return GROUP_BONUS * (n - 1)
 
 
-func block_group(b: Dictionary) -> int: # how many goods are in this block's group
+# The block's groups: [[attr, value, n], ...] for each attr whose group holds more than this block (for the price and the hover tip).
+func block_synergy(b: Dictionary) -> Array:
+	var out := []
 	for id in displays:
 		var blocks: Array = displays[id]["blocks"]
 		for i in blocks.size():
 			if is_same(blocks[i], b):
-				for g in shelf_groups(blocks, off_season_goods()):
-					if i in g:
-						return g.size()
-	return 1
+				for attr in ["use", "temp"]:
+					for g in shelf_groups(blocks, off_season_goods(), attr):
+						if i in g and g.size() > 1:
+							out.append([attr, good_attr(b["key"], attr), g.size()])
+	return out
 
 
 func block_price(b: Dictionary) -> int:
-	return discounted(ceili(base_price(b["key"]) * (100 + group_pct(block_group(b))) / 100.0), int(b["discount"]))
+	var pct := 0
+	for s in block_synergy(b):
+		pct += group_pct(s[2])
+	return discounted(ceili(base_price(b["key"]) * (100 + pct) / 100.0), int(b["discount"]))
 
 
 # Shelf price before discount: the festival poster's ad only.
@@ -2196,12 +2229,17 @@ func _ready() -> void:
 		var bp: Dictionary = Battle.plan_fight([{"hp": 100, "atk": 10}, {"hp": 120, "atk": 14}], 20, 65, 150.0, bw, 3, 7)
 		assert((Battle.party_hp(bp, Battle._blows_by(bp, 150.0)) > 0) == bw and Battle.party_hp(bp, Battle._blows_by(bp, 75.0)) > 0, "battle")
 	assert(box_odds("slime") == [0.0, 0.0, 0.0] and is_equal_approx(box_odds("slime_king")[2], 0.03))
-	for k in PRODUCTS: # every 매대 good has one kind
-		assert((good_kind(k) != "") == (PRODUCTS[k]["storage"] in ["shelf", "cold", "hot"] and not PRODUCTS[k].has("gear")), k)
+	for u in GOOD_USES: # 용도 lists name real 매대 goods, each once
+		for k in GOOD_USES[u]:
+			assert(is_shelf_good(k) and good_use(k) == u, k)
 	var gb := [{"key": "torch", "x": 0, "y": 0}, {"key": "torch2", "x": 0, "y": 0}, {"key": "bread", "x": 0, "y": 0}]
 	gb[1]["x"] = block_cells(gb[0]).map(func(c): return c.x).max() + 1
 	gb[2]["x"] = block_cells(gb[1]).map(func(c): return c.x).max() + 1
 	assert(shelf_groups(gb) == [[0, 1], [2]] and shelf_groups(gb, ["torch2"]) == [[0], [1], [2]] and group_pct(5) == 20)
+	var gc := [{"key": "coldflask", "x": 0, "y": 0}, {"key": "ice_statue", "x": 0, "y": 0}, {"key": "rope", "x": 0, "y": 0}]
+	gc[1]["x"] = block_cells(gc[0]).map(func(c): return c.x).max() + 1
+	gc[2]["x"] = block_cells(gc[1]).map(func(c): return c.x).max() + 1
+	assert(shelf_groups(gc, [], "temp") == [[0, 1], [2]] and shelf_groups(gc) == [[0], [1], [2]] and good_temp("rope") == "" and good_use("bread") == "")
 	assert(GRADE_WINS.size() == GRADES.size() - 1 and BOX_STAGE_P.size() == 3 and ([BOX_TIER_P] + BOX_STAGE_P).all(func(w): return w[0] + w[1] + w[2] == 100))
 	assert(gear_key("head_mine", 1, 2) == "head_mine@12" and _gear_v5("head_mine@532") == "head_mine@1")
 	assert(party_success([{"hp": 167, "atk": 10}], {"monster": "slime", "count": 100, "guard": true}) < party_success([{"hp": 167, "atk": 10}, {"hp": 167, "atk": 10}], {"monster": "slime", "count": 100, "guard": true}))
