@@ -122,6 +122,7 @@ func _ready() -> void:
 	merc_box.add_child(_gear_tab()) # 12-19 사용자: 장비 lives inside 관리, next to [길드원]
 
 	tabs.add_child(_upgrade_tab())
+	tabs.add_child(_shop_tab()) # after 연구: opens with the attic
 	report_tab = _report_tab()
 	tabs.add_child(report_tab)
 	receipt_tab = _receipt_tab()
@@ -132,7 +133,7 @@ func _ready() -> void:
 
 # Tabs with nothing open yet stay out of the tab row (order kept, no gaps); a hidden current tab falls back to the first shown.
 func _refresh_tab_shown() -> void:
-	var hide := {"의뢰": main.quest_hides_jobs(), "연구": main.quest_hides_lab()} # 의뢰: 퀘스트 판매 10개 뒤 (2026-12-13)
+	var hide := {"의뢰": main.quest_hides_jobs(), "연구": main.quest_hides_lab(), "상점": not main.shop_open()} # 의뢰: 퀘스트 판매 10개 뒤 (2026-12-13)
 	for i in tabs.get_tab_count():
 		var nm: String = tabs.get_tab_control(i).name
 		var h: bool = hide.get(nm, false)
@@ -2496,6 +2497,7 @@ func refresh() -> void:
 	_refresh_map()
 	_refresh_jobs()
 	_refresh_inn()
+	_refresh_shop()
 	_refresh_fest_board()
 	_refresh_menu()
 	_refresh_forge()
@@ -3030,7 +3032,101 @@ func _inn_tab() -> Control:
 		inn_cards[k].set_meta("tip", S.FURNITURE[k]["name"])
 	inv["trash"].tooltip_text = "빼기"
 	inv["trash"].pressed.connect(func(): main.inn_remove(inn_room, inn_sel); inn_sel = -1; refresh())
+	inn_shop_btn = Button.new() # nothing in the pile: the way to the 상점
+	inn_shop_btn.text = "상점"
+	inn_shop_btn.focus_mode = Control.FOCUS_NONE
+	inn_shop_btn.custom_minimum_size = Vector2(0, 42)
+	inn_shop_btn.pressed.connect(func(): main._chip_pressed("상점"))
+	inv["grid"].add_child(inn_shop_btn)
+	inv["grid"].move_child(inn_shop_btn, 0)
 	return box
+
+
+# ---------- 상점: furniture, 장비 상자 and hunt materials for gold (12-21 사용자), the 진열 tab's list frame ----------
+
+var inn_shop_btn: Button
+var shop_pane := {}
+var shop_rows := {}   # item -> its card
+var shop_cat := "f"   # f 가구 · b 상자 · m 재료
+var shop_sel := ""
+
+
+func _shop_tab() -> Control:
+	var box := VBoxContainer.new()
+	box.name = "상점"
+	var inv := _std_tab(box)
+	shop_pane = inv
+	for c in [["f", "가구"], ["b", "상자"], ["m", "재료"]]:
+		var cat: String = c[0]
+		var cb := _sub_button(c[1])
+		cb.set_meta("cat", cat)
+		cb.pressed.connect(func(): shop_cat = cat; shop_sel = ""; refresh())
+		inv["bar"].add_child(cb)
+	inv["price"].get_parent().get_child(0).texture = _ui("cost") # what I pay
+	inv["fx"] = _chip(inv["body"], "gold", "숙박비")
+	inv["own"] = _chip(inv["body"], "box", "가진 수")
+	inv["buy"] = _foot_button(inv["foot"], "사기")
+	inv["buy"].pressed.connect(func():
+		if main.shop_buy(shop_sel):
+			refresh())
+	return box
+
+
+func _shop_parts(item: String) -> Dictionary: # picture, name, edge, own count for one item
+	var k := item.substr(2)
+	match item.left(2):
+		"f:":
+			return {"tex": _top_tex(k, _furn_tex(k)), "name": S.FURNITURE[k]["name"], "edge": S.RARITY_COLORS[S.FURNITURE[k]["grade"]], "own": int(main.furniture.get(k, 0))}
+		"b:":
+			return {"tex": _box_tex(k), "name": S.REGIONS[k.get_slice("@", 0)]["name"], "edge": _box_edge(k), "own": int(main.boxes.get(k, 0))}
+	return {"tex": _icon(k), "name": S.MATERIALS[k]["name"], "edge": _item_edge(k), "own": int(main.materials.get(k, 0))}
+
+
+func _draw_shop_card(b: Button, item: String) -> void:
+	var pt := _shop_parts(item)
+	_card_icon(b, pt["tex"], pt["edge"])
+	var room := _draw_price(b, ["cost", "%d" % S.shop_price(item), GOLD_COL], 6.0)
+	_draw_name(b, pt["name"], b.size.x - 44 - room)
+	if item.begins_with("f:"):
+		_draw_segs(b, Vector2(40, 33), [["gold", "+%d" % S.FURNITURE[item.substr(2)]["appeal"], GOLD_COL]], b.size.x - 4)
+	elif item.begins_with("m:"):
+		_draw_segs(b, Vector2(40, 33), [["box", "×%d" % S.SHOP_MAT_PACK, Color.WHITE]], b.size.x - 4)
+
+
+func _refresh_shop() -> void:
+	var p := shop_pane
+	var items: Array = main.shop_items() if main.shop_open() else []
+	for it in items:
+		if not shop_rows.has(it):
+			var k: String = it
+			shop_rows[k] = _card_button(p["grid"], func(b): _draw_shop_card(b, k), func(): shop_sel = k; refresh())
+			shop_rows[k].set_meta("tip", _shop_parts(k)["name"])
+	var first := ""
+	for i in items.size():
+		var row: Button = shop_rows[items[i]]
+		p["grid"].move_child(row, i)
+		row.visible = items[i].left(1) == shop_cat
+		row.modulate.a = 1.0 if main.wallet >= S.shop_price(items[i]) else 0.5 # short of gold: dim, as a good that cannot be made
+		row.set_pressed_no_signal(items[i] == shop_sel)
+		row.queue_redraw()
+		if row.visible and first == "":
+			first = items[i]
+	for cb in p["bar"].get_children():
+		cb.set_pressed_no_signal(cb.get_meta("cat", "") == shop_cat)
+	if not shop_sel in items or shop_sel.left(1) != shop_cat:
+		shop_sel = first
+	var has: bool = shop_sel != ""
+	p["info"].visible = has
+	if not has:
+		return
+	var pt := _shop_parts(shop_sel)
+	_pane_head(p, pt["tex"], pt["name"], "", false, pt["edge"])
+	p["price"].text = "%dG" % S.shop_price(shop_sel)
+	p["fx"].get_parent().visible = shop_sel.begins_with("f:")
+	if shop_sel.begins_with("f:"):
+		p["fx"].text = "+%dG" % S.FURNITURE[shop_sel.substr(2)]["appeal"]
+	p["own"].text = "%d" % pt["own"]
+	p["buy"].disabled = main.wallet < S.shop_price(shop_sel)
 
 
 # art/items/<key>.png, or a little drawn stand-in until it exists.
@@ -3214,7 +3310,7 @@ func _draw_furn_card(b: Button, k: String) -> void:
 	_card_icon(b, _top_tex(k, _furn_tex(k)), S.RARITY_COLORS[fu["grade"]])
 	var font := get_theme_default_font()
 	var shape: Array = S.furn_shape(k)
-	var room := _draw_price(b, _cost_seg(k), 11.0 + _shape_width(shape) * 8) # left of the shape mark: what it costs (the card dims when it is short)
+	var room := _draw_price(b, ["box", "×%d" % int(main.furniture.get(k, 0)), Color.WHITE], 11.0 + _shape_width(shape) * 8) # left of the shape mark: how many are in the pile
 	_draw_name(b, fu["name"], b.size.x - 44 - room)
 	_draw_segs(b, Vector2(40, 33), [["gold", "+%d" % fu["appeal"], GOLD_COL]], b.size.x - 4)
 	_draw_shape_mark(b, shape)
@@ -3230,15 +3326,16 @@ func _refresh_inn() -> void:
 	for i in 4:
 		inn_room_btns[i].visible = i < rooms
 		inn_room_btns[i].set_pressed_no_signal(i == inn_room)
-	if inn_key != "" and not main.furn_ready(inn_key):
+	if inn_key != "" and int(main.furniture.get(inn_key, 0)) <= 0:
 		inn_key = ""
+	var any_owned := false
 	for k in inn_cards:
-		var ok: bool = main.furn_ready(k) # in the pile or makeable now
-		inn_cards[k].visible = ok or main.furniture_open(k)
-		inn_cards[k].disabled = not ok
-		inn_cards[k].modulate.a = 1.0 if ok else 0.5
+		var own: bool = int(main.furniture.get(k, 0)) > 0 # only what is in the pile (bought in the 상점)
+		any_owned = any_owned or own
+		inn_cards[k].visible = own
 		inn_cards[k].set_pressed_no_signal(k == inn_key)
 		inn_cards[k].queue_redraw()
+	inn_shop_btn.visible = not any_owned # an empty list: the way to the 상점
 	if inn_sel >= main.inn_rooms[inn_room]["blocks"].size():
 		inn_sel = -1
 	inn_pane["trash"].visible = inn_sel >= 0
