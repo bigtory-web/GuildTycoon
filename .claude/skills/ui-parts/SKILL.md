@@ -26,20 +26,18 @@ description: UI 세션: 화면에 아이콘 칸·카드·칩·버튼·토글·�
 | 1열 상세·2열 목록 틀 | `_std_tab(parent, left)` → info·bar·grid·trash | 상점·훈련장·여관 |
 | 상세 머리(그림·이름·태그) | `_pane_head(p, tex, title, tag, hidden, edge)` | 길드원·상점 |
 | 판 머리줄 `< 이름 >` | `_left_switch(pic, key)` (안에서 `_switch_head`) | 매대·메뉴판·훈련장 |
-| 5×5 판 | `_draw_frame(c, "room", S.INN_GRID)` + `_inn_slot`·`_inn_cell_at` + 놓인 것 `_draw_piece_box(c, rect, edge, picked)` | 여관, 훈련장 |
+| 5×5 판 | `_draw_frame(c, "room", S.INN_GRID)` + `_inn_slot`·`_inn_cell_at` + 놓인 것 `_draw_piece_box(c, rect, edge, picked)`(직각, 12-21 사용자) | 여관, 훈련장 |
 | 빈 칸 | 판 `_draw_cell_line(c, rect)` · 컨트롤 `_slot_box()` | 판 빈 칸 |
 | 우선순위 1~5 | `_auto_foot(inv, "글자", on_auto, on_prio)` + `_prio_paint(p, n)` · 카드 안 숫자 `_draw_prio(b, n, on, spin)` | 제작, 훈련장 길드원 |
 | 켜기·끄기 토글 | `_foot_button(foot, "", true)` + `_button_face(b, "auto", "판매", true)` | 제작 [자동 제작], 세트 [판매] |
 | 아래 버튼(사기 등) | `_foot_button(foot, text)` (너비·높이 같음) | 상점 [사기] |
 | 목록 줄(층·들여쓰기) | `_list_row(level, kind, picked, on_pick, off)` | 의뢰·연구 목록 |
 | 숫자 줄(하트·검) | `_chip(parent, "hp"/"atk", tip)` | 길드원·상점 상세 |
-| 못 쓰는 것 흐리게 | `modulate.a = 0.5` | 메뉴 카드, 상한 닿은 길드원 |
-| 뒤로 버튼(금색) | 메뉴판 `menu_back`: `_flat(금색 12%, Color(0.85,0.66,0.34), 3, 1)` 세 상태 | 메뉴판 편집 |
+| 못 쓰는 것 흐리게 | `modulate.a = 0.5`(어디서나 50, 12-21 사용자) | 메뉴 카드, 상한 닿은 길드원 |
+| 뒤로 버튼 | 글자 "<" 하나, 판 머리줄 < > 버튼과 같은 모양(12-21 사용자) | 메뉴판 편집 |
 | 세로 구분선 | `VSeparator.new()` | 칩 줄 |
 | 가운데 제목 머리 | `_header(text)` | 상세 창 제목 |
 | 다른 탭 바로가기 | **넣지 않는다**(12-21 사용자) | — |
 
 ## 고칠 거리 (아직 안 고침)
-- 판 위 놓인 것 상자: `_draw_piece_box`(기준)와 `_draw_shape_box`(매대) 두 가지.
-- 흐림: 세트 빈 줄만 0.6(나머지 0.5).
-- 뒤로 버튼 금색 스타일이 `_menu_tab` 안에 그대로 있음. 다른 곳에 쓰면 함수로 뺀다.
+- 판 위 놓인 것 상자: `_draw_piece_box`(직각, 기준)와 `_draw_shape_box`(매대, 여러 칸 한 윤곽).
