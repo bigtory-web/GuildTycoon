@@ -53,7 +53,6 @@ const DESK := Rect2(98, 518, 48, 30) # where the desk stood (gone 2026-12-12 사
 const UPGRADE_PARENT := {
 		"inn": "pub", "inn_rooms": "inn", "set_slots": "pub", "fridge": "workshop", "stamina_lab": "fridge", "elixir_lab": "fridge"}
 const SLOT_PROPS := {"shelf": "shelf", "fridge": "cabinet_mana", "freezer": "chest_ice", "forge": "rack_weapon", "cold": "shelf_cold", "hot": "shelf_hot"}
-const SHOP_ORDER := ["shelf"] # the 1층 displays drawn side by side (얼음·화염 매대 gone 12-20: every good goes on the one 매대)
 const MAX_QUEUE := 10 # shoppers inside at once: the rest of an hour's group waits outside until one leaves
 const VISIT_WAVE := [2, 3, 4, 5, 6, 8] # visitors arriving on each hour 06~19, by guild rank F..A (2026-12-14 사용자)
 const CROWD := 2.0 # the guild is no shopping mall: visitors come this many times less often and each buys this many times more
@@ -495,7 +494,7 @@ const GUILD_RANKS := ["F", "E", "D", "C", "B", "A"] # guild rank name per reputa
 const UPGRADE_REP := {"pub": 1, "workshop": 1, "inn": 2, "trade": 2}
 # key -> [시설, [단계마다 필요한 길드 등급 0 F · 1 E · 2 D · 3 C · 4 B]] (12-15: 시설 등급 없앰, 연구는 [길드] 한 묶음)
 const UPGRADE_FAC := {
-	"supplier": ["shop", [0, 1, 1, 2]], "auto_shelf": ["shop", [4]],
+	"supplier": ["shop", [0, 1, 1, 2]], "auto_shelf": ["shop", [4]], "shelves": ["shop", [1, 3]],
 	"pub": ["pub", [0]], "set_slots": ["pub", [2, 3, 4]],
 	"inn": ["inn", [0]],
 }
@@ -955,6 +954,7 @@ var upgrades := {
 
 	"workshop": {"label": "공방", "desc": "전리품으로 고급품 제작", "base": 300.0, "mult": 1.0, "max": 1, "level": 0},
 	"supplier": {"label": "거래처 확장", "desc": "발주 품목 추가 (횃불·밧줄 → 해독제 → 지도 → 텐트)", "base": 100.0, "mult": 2.5, "max": 4, "level": 0},
+	"shelves": {"label": "매대 추가", "desc": "1층 매대 +1", "base": 600.0, "mult": 2.5, "max": 2, "level": 0},
 	"auto_shelf": {"label": "자동 진열", "desc": "창고에 있는 상품을 매대 빈 칸에 저절로 놓음", "base": 1500.0, "mult": 1.0, "max": 1, "level": 0},
 	"stamina_lab": {"label": "스테미너 물약", "desc": "연금술사가 스테미너 물약을 만듦", "base": 300.0, "mult": 1.0, "max": 1, "level": 0},
 	"elixir_lab": {"label": "지역 엘릭서", "desc": "연금술사가 지역 엘릭서를 만듦", "base": 600.0, "mult": 1.0, "max": 1, "level": 0},
@@ -1240,8 +1240,11 @@ func capacity(key: String) -> int:
 
 
 # Display slots in the shop, : one 6×6 매대 (대장간 uses forge_blueprints, not displays).
-func slot_ids() -> Array:
-	return ["shelf0"]
+func slot_ids() -> Array: # 매대 1개 + 연구 [매대 추가] (12-21 사용자: "매대 개수는 더 늘릴 거였어")
+	var out := []
+	for i in 1 + lv("shelves"):
+		out.append("shelf%d" % i)
+	return out
 
 
 static func slot_kind(id: String) -> String:
@@ -1430,15 +1433,11 @@ func slot_rect(i: int) -> Rect2: # i = index in slot_ids()
 func rect_of(id: String) -> Rect2:
 	if slot_kind(id) == "forge":
 		return FORGE_RECT
-	return Rect2(SHOP_X + 30.0 + 36.0 * maxi(SHOP_ORDER.find(slot_kind(id)), 0), BACK_Y - 44.0, 28.0, 44.0)
+	return Rect2(SHOP_X + 30.0 + 36.0 * int(id.right(1)), BACK_Y - 44.0, 28.0, 44.0) # 매대 side by side
 
 
-func shown_ids() -> Array: # the 1층 displays drawn: the first of each kind
-	var out := []
-	for id in shop_ids():
-		if not out.any(func(o): return slot_kind(o) == slot_kind(id)):
-			out.append(id)
-	return out
+func shown_ids() -> Array: # the 1층 displays drawn
+	return shop_ids()
 
 
 func slot_x(id: String) -> float:
@@ -6826,7 +6825,7 @@ func _draw() -> void:
 
 
 	# 1층 shop: the squirrel clerk by the wall right of the displays: calls out to the street, cheers at a sale (2026-12-14 사용자)
-	var clerk_x := SHOP_X + 30.0 + 36.0 * SHOP_ORDER.size() + 18.0
+	var clerk_x := SHOP_X + 30.0 + 36.0 * shop_ids().size() + 18.0 # right of the last 매대
 	draw_hero("staff_clerk", clerk_x, BACK_Y, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_clerk", clerk_x))
 	draw_set_transform(Vector2.ZERO)
 	# 1층 shop: one display per slot; each block's items stand on the image's shelf boards, faded when empty
