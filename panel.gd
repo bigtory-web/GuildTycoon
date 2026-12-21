@@ -2497,6 +2497,7 @@ func refresh() -> void:
 	_refresh_map()
 	_refresh_jobs()
 	_refresh_inn()
+	_refresh_gym()
 	_refresh_shop()
 	_refresh_fest_board()
 	_refresh_menu()
@@ -2808,7 +2809,8 @@ func _shelf_and_board() -> Control:
 	fest_board = _fest_board_tab()
 	menu_page = _menu_tab()
 	forge_page = _forge_tab()
-	for page in [shelf_page, inn_page, fest_board, menu_page, forge_page]:
+	gym_page = _gym_tab()
+	for page in [shelf_page, inn_page, fest_board, menu_page, forge_page, gym_page]:
 		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		wrap.add_child(page)
 	display_tab = wrap
@@ -2828,6 +2830,7 @@ func _show_page(which: String) -> void:
 	fest_board.visible = which == "행사"
 	menu_page.visible = which == "메뉴판"
 	forge_page.visible = which == "대장간"
+	gym_page.visible = which == "훈련장"
 
 
 # "< 매대 >" over the left picture of 진열 / 메뉴판 / 여관 / 행사 / 대장간: one head for all, the arrows step through them.
@@ -2837,6 +2840,8 @@ func _left_pages() -> Array: # the left boards in arrow order
 		pages.append("메뉴판") # the pub's menu, once a recipe is learned
 	if main.inn_room_count() > 0:
 		pages.append("여관") # the attic, once built
+	if main.gym_open():
+		pages.append("훈련장") # from 길드 C급
 	if main.lv("workshop") > 0:
 		pages.append("행사") # the festival posters (their parts are made in the workshop)
 	return pages # no 대장간 board in this trial
@@ -3056,7 +3061,7 @@ func _shop_tab() -> Control:
 	box.name = "상점"
 	var inv := _std_tab(box)
 	shop_pane = inv
-	for c in [["f", "가구"], ["b", "상자"], ["m", "재료"]]:
+	for c in [["f", "가구"], ["b", "상자"], ["m", "재료"], ["g", "기구"]]:
 		var cat: String = c[0]
 		var cb := _sub_button(c[1])
 		cb.set_meta("cat", cat)
@@ -3079,6 +3084,8 @@ func _shop_parts(item: String) -> Dictionary: # picture, name, edge, own count f
 			return {"tex": _top_tex(k, _furn_tex(k)), "name": S.FURNITURE[k]["name"], "edge": S.RARITY_COLORS[S.FURNITURE[k]["grade"]], "own": int(main.furniture.get(k, 0))}
 		"b:":
 			return {"tex": _box_tex(k), "name": S.REGIONS[k.get_slice("@", 0)]["name"], "edge": _box_edge(k), "own": int(main.boxes.get(k, 0))}
+		"g:":
+			return {"tex": _icon(k), "name": S.GYM_GEAR[k]["name"], "edge": Color(0.55, 0.42, 0.28), "own": int(main.gym_owned.get(k, 0))}
 	return {"tex": _icon(k), "name": S.MATERIALS[k]["name"], "edge": _item_edge(k), "own": int(main.materials.get(k, 0))}
 
 
@@ -3091,6 +3098,8 @@ func _draw_shop_card(b: Button, item: String) -> void:
 		_draw_segs(b, Vector2(40, 33), [["gold", "+%d" % S.FURNITURE[item.substr(2)]["appeal"], GOLD_COL]], b.size.x - 4)
 	elif item.begins_with("m:"):
 		_draw_segs(b, Vector2(40, 33), [["box", "×%d" % S.SHOP_MAT_PACK, Color.WHITE]], b.size.x - 4)
+	elif item.begins_with("g:"):
+		_draw_segs(b, Vector2(40, 33), _gym_segs(S.GYM_GEAR[item.substr(2)]), b.size.x - 4)
 
 
 func _refresh_shop() -> void:
@@ -3113,6 +3122,7 @@ func _refresh_shop() -> void:
 			first = items[i]
 	for cb in p["bar"].get_children():
 		cb.set_pressed_no_signal(cb.get_meta("cat", "") == shop_cat)
+		cb.visible = cb.get_meta("cat", "") != "g" or main.gym_open() # [기구] opens with the 훈련장
 	if not shop_sel in items or shop_sel.left(1) != shop_cat:
 		shop_sel = first
 	var has: bool = shop_sel != ""
@@ -3122,9 +3132,14 @@ func _refresh_shop() -> void:
 	var pt := _shop_parts(shop_sel)
 	_pane_head(p, pt["tex"], pt["name"], "", false, pt["edge"])
 	p["price"].text = "%dG" % S.shop_price(shop_sel)
-	p["fx"].get_parent().visible = shop_sel.begins_with("f:")
+	p["fx"].get_parent().visible = shop_sel.begins_with("f:") or shop_sel.begins_with("g:")
 	if shop_sel.begins_with("f:"):
+		p["fx"].get_parent().get_child(0).texture = _ui("gold")
 		p["fx"].text = "+%dG" % S.FURNITURE[shop_sel.substr(2)]["appeal"]
+	elif shop_sel.begins_with("g:"): # a training piece: 체력 or 공격 a day
+		var gd: Dictionary = S.GYM_GEAR[shop_sel.substr(2)]
+		p["fx"].get_parent().get_child(0).texture = _ui("hp" if int(gd["hp"]) > 0 else "atk")
+		p["fx"].text = "+%d" % maxi(int(gd["hp"]), int(gd["atk"]))
 	p["own"].text = "%d" % pt["own"]
 	p["buy"].disabled = main.wallet < S.shop_price(shop_sel)
 
@@ -3340,6 +3355,289 @@ func _refresh_inn() -> void:
 		inn_sel = -1
 	inn_pane["trash"].visible = inn_sel >= 0
 	inn_area.queue_redraw()
+
+
+# ---------- 훈련장 (12-21 사용자): one room a 직업, pieces on a 5×5 board like the 여관; the day's trainee gains what the pieces add ----------
+
+var gym_page: Control
+var gym_area: Control
+var gym_pane := {}
+var gym_info := {}            # the left info card of a picked member (shown instead of the board on [길드원])
+var gym_room := 0
+var gym_chip := "gear"        # "gear" 기구 · "merc" 길드원
+var gym_key := ""             # piece picked from the list
+var gym_sel := -1             # block picked on the board
+var gym_merc := -1            # member picked on [길드원]
+var gym_cards := {}           # piece key -> card
+var gym_merc_cards := {}      # merc id -> card
+var gym_room_btns := []
+var gym_chip_btns := []
+var gym_shop_btn: Button
+
+
+func _gym_tab() -> Control:
+	var box := VBoxContainer.new()
+	box.name = "훈련장"
+	gym_area = Control.new()
+	gym_area.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	gym_area.draw.connect(_draw_gym)
+	gym_area.gui_input.connect(_gym_input)
+	var inv := _std_tab(box, gym_area)
+	_left_switch(gym_area, "훈련장")
+	gym_pane = inv
+	var bv: Control = inv["grid"].get_parent().get_parent()
+	var rooms := HBoxContainer.new() # a room a 직업, by its icon
+	rooms.add_theme_constant_override("separation", 4)
+	bv.add_child(rooms)
+	bv.move_child(rooms, 0)
+	for ri in S.ROLES.size():
+		var r: int = ri
+		var rb := _sub_button("")
+		rb.icon = _ui(S.ROLE_ICONS[r])
+		rb.expand_icon = false
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rb.pressed.connect(func():
+			gym_room = r
+			gym_sel = -1
+			gym_merc = -1
+			refresh())
+		rooms.add_child(rb)
+		gym_room_btns.append(rb)
+	for c in [["gear", "기구"], ["merc", "길드원"]]:
+		var cat: String = c[0]
+		var cb := _sub_button(c[1])
+		cb.pressed.connect(func():
+			gym_chip = cat
+			gym_key = ""
+			gym_sel = -1
+			refresh())
+		inv["bar"].add_child(cb)
+		gym_chip_btns.append(cb)
+	for gk in S.GYM_GEAR:
+		var k: String = gk
+		gym_cards[k] = _card_button(inv["grid"], func(b): _draw_gym_card(b, k), func():
+			gym_key = k
+			gym_sel = -1
+			refresh())
+		gym_cards[k].set_meta("tip", S.GYM_GEAR[k]["name"])
+	gym_shop_btn = Button.new() # no piece owned: the way to the 상점
+	gym_shop_btn.text = "상점"
+	gym_shop_btn.focus_mode = Control.FOCUS_NONE
+	gym_shop_btn.custom_minimum_size = Vector2(0, 42)
+	gym_shop_btn.pressed.connect(func(): main._chip_pressed("상점"))
+	inv["grid"].add_child(gym_shop_btn)
+	inv["grid"].move_child(gym_shop_btn, 0)
+	inv["trash"].tooltip_text = "빼기"
+	inv["trash"].pressed.connect(func():
+		main.gym_remove(gym_room, gym_sel)
+		gym_sel = -1
+		refresh())
+	# the left card of a picked member: 1..5 and [훈련] under it, as on 제작 (it takes the board's place on [길드원])
+	var d := _info_pane()
+	var old: Control = d["foot"]
+	var foot := VBoxContainer.new()
+	foot.add_theme_constant_override("separation", 4)
+	old.get_parent().add_child(foot)
+	old.get_parent().move_child(foot, old.get_index())
+	old.get_parent().remove_child(old)
+	old.queue_free()
+	d["foot"] = foot
+	d["price"].get_parent().visible = false
+	d["hp"] = _chip(d["body"], "hp", "체력")
+	d["atk"] = _chip(d["body"], "atk", "공격")
+	_auto_foot(d, "훈련", func(v):
+		var m = main.merc_by_id(gym_merc)
+		if m != null:
+			m["train_on"] = v
+		refresh(), func(n):
+		var m = main.merc_by_id(gym_merc)
+		if m != null:
+			main.set_train_prio(m, n)
+		refresh())
+	var info: Control = d["info"]
+	info.custom_minimum_size = Vector2(BOARD_SIDE_W, 0)
+	info.size_flags_horizontal = Control.SIZE_FILL
+	info.size_flags_stretch_ratio = 1.0
+	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info.visible = false
+	gym_area.get_parent().add_child(info)
+	gym_info = d
+	return box
+
+
+func _gym_cells(b: Dictionary) -> Array:
+	return S.gym_shape(b["key"]).map(func(o): return o + Vector2i(b["x"], b["y"]))
+
+
+func _gym_size(k: String) -> Vector2i:
+	var size := Vector2i.ONE
+	for o in S.gym_shape(k):
+		size = size.max(o + Vector2i.ONE)
+	return size
+
+
+func _gym_anchor(key: String, cell: Vector2i) -> Vector2i: # where a tap puts the piece down: any cell it would cover will do
+	for o in S.gym_shape(key):
+		var at: Vector2i = cell - o
+		if S.gym_shape(key).all(func(p): var c: Vector2i = at + p; return c.x >= 0 and c.x < S.INN_GRID.x and c.y >= 0 and c.y < S.INN_GRID.y):
+			return at
+	return Vector2i(-9, -9)
+
+
+func _gym_moving(blocks: Array) -> String:
+	return gym_key if gym_key != "" else (blocks[gym_sel]["key"] if gym_sel >= 0 and gym_sel < blocks.size() else "")
+
+
+func _draw_gym() -> void:
+	_draw_frame(gym_area, "room", S.INN_GRID)
+	var font := get_theme_default_font() # the top plank: who trains today, and what the room adds a day
+	var tr: Dictionary = main.gym_trainee(gym_room)
+	var g: Vector2i = main.gym_gain(gym_room)
+	var x := 14.0
+	if not tr.is_empty():
+		var face := _portrait(str(tr["sprite"]))
+		if face:
+			gym_area.draw_texture_rect(face, Rect2(x, 6.0, 16, 16), false)
+		x += 20.0
+	for gi in [["hp", g.x], ["atk", g.y]]:
+		var ic := _ui(gi[0])
+		if ic:
+			gym_area.draw_texture(ic, Vector2(x, 8.0))
+		var txt := "+%d" % gi[1]
+		gym_area.draw_string_outline(font, Vector2(x + 14.0, 19.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
+		gym_area.draw_string(font, Vector2(x + 14.0, 19.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.6, 0.95, 0.6) if gi[0] == "hp" else Color(1.0, 0.72, 0.45))
+		x += 18.0 + font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 6.0
+	var blocks: Array = main.gym_rooms[gym_room]["blocks"]
+	for i in blocks.size():
+		var k: String = blocks[i]["key"]
+		var at := Rect2(_inn_slot(Vector2i(blocks[i]["x"], blocks[i]["y"])).position, Vector2(_gym_size(k)) * _inn_slot(Vector2i.ZERO).size)
+		_draw_piece_box(gym_area, at.grow(-2), Color(0.55, 0.42, 0.28), i == gym_sel)
+		var tex := _icon(k)
+		if tex:
+			var ms := _item_size(tex, at.size - Vector2(10, 10))
+			gym_area.draw_texture_rect(tex, Rect2((at.get_center() - ms / 2.0).round(), ms), false)
+	var moving := _gym_moving(blocks)
+	if moving != "": # dim where it can't go
+		for y in S.INN_GRID.y:
+			for cx in S.INN_GRID.x:
+				if _gym_anchor(moving, Vector2i(cx, y)).x == -9:
+					gym_area.draw_rect(_inn_slot(Vector2i(cx, y)), Color(0, 0, 0, 0.55))
+
+
+func _gym_input(e: InputEvent) -> void:
+	if not (e is InputEventMouseButton and e.pressed):
+		return
+	var cell := _inn_cell_at(e.position)
+	if cell.x < 0:
+		return
+	var blocks: Array = main.gym_rooms[gym_room]["blocks"]
+	var at := -1
+	for i in blocks.size():
+		if cell in _gym_cells(blocks[i]):
+			at = i
+	var moving := _gym_moving(blocks)
+	var to := _gym_anchor(moving, cell) if moving != "" else Vector2i(-9, -9)
+	var stays: bool = gym_sel >= 0 and gym_sel < blocks.size() and to == Vector2i(blocks[gym_sel]["x"], blocks[gym_sel]["y"])
+	if e.button_index == MOUSE_BUTTON_RIGHT and at >= 0:
+		main.gym_remove(gym_room, at)
+		gym_sel = -1
+	elif e.button_index != MOUSE_BUTTON_LEFT:
+		return
+	elif gym_key == "" and at >= 0 and (gym_sel < 0 or at == gym_sel or stays): # pick it
+		gym_sel = at
+	elif to.x != -9:
+		if main.gym_place(gym_room, moving, to, -1 if gym_key != "" else gym_sel):
+			gym_key = ""
+			gym_sel = -1
+	refresh()
+
+
+func _draw_gym_card(b: Button, k: String) -> void:
+	var gd: Dictionary = S.GYM_GEAR[k]
+	_card_icon(b, _icon(k), Color(0.55, 0.42, 0.28))
+	var shape: Array = S.gym_shape(k)
+	var room := _draw_price(b, ["box", "×%d" % int(main.gym_owned.get(k, 0)), Color.WHITE], 11.0 + _shape_width(shape) * 8)
+	_draw_name(b, gd["name"], b.size.x - 44 - room)
+	_draw_segs(b, Vector2(40, 33), _gym_segs(gd), b.size.x - 4)
+	_draw_shape_mark(b, shape)
+
+
+func _gym_segs(gd: Dictionary) -> Array: # what a piece adds a day: 체력 or 공격
+	var out := []
+	if int(gd["hp"]) > 0:
+		out.append(["hp", "+%d" % int(gd["hp"]), Color(0.6, 0.95, 0.6)])
+	if int(gd["atk"]) > 0:
+		out.append(["atk", "+%d" % int(gd["atk"]), Color(1.0, 0.72, 0.45)])
+	return out
+
+
+func _draw_gym_merc(b: Button, id: int) -> void:
+	var m = main.merc_by_id(id)
+	if m == null:
+		return
+	_card_icon(b, _portrait(m["sprite"]), S.RARITY_COLORS[0])
+	if m["state"] == "train": # training counts as resting: the same 💤 on the face
+		b.draw_texture_rect(_ui("emote_zzz"), Rect2(26, 2, 12, 12), false)
+	_draw_prio(b, int(m.get("train_prio", 3)), bool(m.get("train_on", true)), false)
+	_draw_name(b, main.merc_label(m), b.size.x - 44 - 24)
+	var t: Vector2i = S.trained(m)
+	_draw_segs(b, Vector2(40, 33), [["hp", "%d/%d" % [t.x, S.TRAIN_CAP.x], Color(0.6, 0.95, 0.6)], ["atk", "%d/%d" % [t.y, S.TRAIN_CAP.y], Color(1.0, 0.72, 0.45)]], b.size.x - 4)
+
+
+func _refresh_gym() -> void:
+	if not main.gym_open():
+		if gym_page.visible:
+			_show_page("진열")
+		return
+	var p := gym_pane
+	for i in gym_room_btns.size():
+		gym_room_btns[i].set_pressed_no_signal(i == gym_room)
+	gym_chip_btns[0].set_pressed_no_signal(gym_chip == "gear")
+	gym_chip_btns[1].set_pressed_no_signal(gym_chip == "merc")
+	if gym_key != "" and int(main.gym_owned.get(gym_key, 0)) <= 0:
+		gym_key = ""
+	var any_owned := false
+	for k in gym_cards:
+		var own: bool = int(main.gym_owned.get(k, 0)) > 0
+		any_owned = any_owned or own
+		gym_cards[k].visible = gym_chip == "gear" and own
+		gym_cards[k].set_pressed_no_signal(k == gym_key)
+		gym_cards[k].queue_redraw()
+	gym_shop_btn.visible = gym_chip == "gear" and not any_owned
+	var first := -1
+	for m in main.mercs: # a card a member, only the room's 직업 shown
+		var id: int = m["id"]
+		if not gym_merc_cards.has(id):
+			gym_merc_cards[id] = _card_button(p["grid"], func(b): _draw_gym_merc(b, id), func():
+				gym_merc = id
+				refresh())
+		var here: bool = S.role_of(str(m["sprite"])) == gym_room
+		gym_merc_cards[id].visible = gym_chip == "merc" and here
+		gym_merc_cards[id].modulate.a = 0.5 if S.train_full(m) else 1.0 # at the cap: dim
+		gym_merc_cards[id].set_pressed_no_signal(id == gym_merc)
+		gym_merc_cards[id].queue_redraw()
+		if here and first < 0:
+			first = id
+	var cur = main.merc_by_id(gym_merc)
+	if cur == null or S.role_of(str(cur["sprite"])) != gym_room:
+		gym_merc = first
+		cur = main.merc_by_id(gym_merc)
+	var on_merc: bool = gym_chip == "merc"
+	gym_area.visible = not on_merc
+	var info: Control = gym_info["info"]
+	info.visible = on_merc and cur != null
+	if info.visible:
+		_pane_head(gym_info, _portrait(cur["sprite"]), main.merc_label(cur), "", false)
+		var t: Vector2i = S.trained(cur)
+		gym_info["hp"].text = "%d/%d" % [t.x, S.TRAIN_CAP.x]
+		gym_info["atk"].text = "%d/%d" % [t.y, S.TRAIN_CAP.y]
+		_prio_paint(gym_info, int(cur.get("train_prio", 3)))
+		gym_info["auto"].set_pressed_no_signal(bool(cur.get("train_on", true)))
+	var blocks: Array = main.gym_rooms[gym_room]["blocks"]
+	if gym_sel >= blocks.size():
+		gym_sel = -1
+	p["trash"].visible = gym_sel >= 0 and not on_merc
+	gym_area.queue_redraw()
 
 
 # ---------- 행사 판: each season's festival poster (ribbon on top, two ads in the middle, 4 decorations below) ----------
@@ -4897,7 +5195,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 			zz.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			zz.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			zz.position = Vector2(20, 1)
-			zz.visible = m != null and m["state"] == "rest"
+			zz.visible = m != null and m["state"] in ["rest", "train"]
 			slot_btn.add_child(zz)
 			zzs.append([mid, zz])
 			var rb := ProgressBar.new() # under the face: this member's rest left (blue, only while resting)
@@ -5052,7 +5350,7 @@ func _refresh_jobs() -> void:
 				rp[1].value = 1.0 - float(rm["rest_t"]) / S.REST_TIME
 		for zp in side["zzs"]:
 			var zm = main.merc_by_id(zp[0])
-			zp[1].visible = zm != null and zm["state"] == "rest"
+			zp[1].visible = zm != null and zm["state"] in ["rest", "train"]
 		var fee_v: int = main.dispatch_fee(o)
 		side["go"].set_meta("fee", fee_v if main.can_go(o) else 0) # shown in the button's own words
 		side["go"].queue_redraw()
@@ -5276,7 +5574,7 @@ var fire_armed := -1         # member whose [내보내기] was pressed once
 var merc_app := ""           # a 지원자's name picked instead (hire it with the foot button)
 var merc_gear := ""          # a gear slot of that member is tapped: the right list shows the chest's pieces for it ("weapon" · "head" · "body")
 var merc_pane := {}          # the inventory split's parts
-const MERC_STATES := {"idle": "대기", "visit": "방문 중", "job": "의뢰 중", "rest": "휴식"}
+const MERC_STATES := {"idle": "대기", "visit": "방문 중", "job": "의뢰 중", "rest": "휴식", "train": "휴식"} # training shows as resting (12-21)
 
 
 func _merc_tab() -> Control:

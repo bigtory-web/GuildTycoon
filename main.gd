@@ -1666,6 +1666,8 @@ func _left_page_at(p: Vector2) -> String:
 		return "행사"
 	if can_cook() and Rect2(PUB_X, F2_TOP, 600.0 - PUB_X, F2_FEET - F2_TOP).has_point(p): # the pub: its 메뉴판 (요리 탭 없앰, 12-15 사용자)
 		return "메뉴판"
+	if gym_open() and Rect2(GYM_FRONT.position.x, F3_TOP, GYM_FRONT.size.x, F3_FEET - F3_TOP).has_point(p):
+		return "훈련장"
 	var rooms := inn_room_count()
 	if rooms > 0 and Rect2(INN_FRONT_X1 - INN_FRONT_W * rooms, F3_TOP, INN_FRONT_W * rooms, F3_FEET - F3_TOP).has_point(p):
 		return "여관"
@@ -2414,6 +2416,8 @@ func _ready() -> void:
 			props["face_" + t] = load(tp)
 			props["mon_" + t] = props["face_" + t]
 
+	if ResourceLoader.exists("res://art/building/gym_front.png"):
+		props["gym_front"] = load("res://art/building/gym_front.png")
 	if ResourceLoader.exists("res://art/building/inn_front.png"):
 		props["inn_front"] = load("res://art/building/inn_front.png")
 	for i in 4: # the season's festival poster on the shop wall, left of the wanted board (2026-12-13 사용자)
@@ -6410,7 +6414,13 @@ func draw_visitor(c: Dictionary, font: Font) -> void:
 
 
 # The inn on 3층's right: one front wall with its door per 4인실 (방1 rightmost), seen from the hall.
+const GYM_FRONT := Rect2(76, 0, 96, 0) # 3층 left: x and width of the 훈련장 front (the floor's height is filled in)
+
+
 func _draw_inn() -> void:
+	var gt: Texture2D = props.get("gym_front")
+	if gym_open() and has_f3() and gt != null: # 훈련장 on 3층's left (12-21 사용자)
+		draw_texture_rect(gt, Rect2(GYM_FRONT.position.x, F3_TOP, GYM_FRONT.size.x, F3_FEET - F3_TOP), false)
 	for i in inn_room_count():
 		_draw_inn_front(Rect2(INN_FRONT_X1 - INN_FRONT_W * (i + 1), F3_TOP, INN_FRONT_W, F3_FEET - F3_TOP), props.get("inn_front_%d" % (i + 1), props.get("inn_front")))
 	_bump_on("inn", Vector2(INN_DOOR_X, F3_FEET))
