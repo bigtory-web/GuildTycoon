@@ -1379,12 +1379,20 @@ func _open_pick(what: String) -> void: # a tap on the card's cell; the same cell
 	refresh()
 
 
+# The back button of a second screen: the board head's "<" (UI규칙 "뒤로 버튼 <"), the same 32 px wide in the 메뉴판 and the 파티 짜기.
+func _back_button(on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = "<"
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(32, 0)
+	b.pressed.connect(on_press)
+	return b
+
+
 func _pick_top(text: String) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
-	var back := _sub_button("의뢰 목록")
-	back.toggle_mode = false
-	back.pressed.connect(func(): _open_pick(""))
+	var back := _back_button(func(): _open_pick(""))
 	top.add_child(back)
 	var info := _dim(text)
 	info.add_theme_font_size_override("font_size", 11)
@@ -3883,24 +3891,12 @@ func _menu_tab() -> Control:
 		refresh())
 	_board_btns(inv, false) # the 데코 spot moved left: the buttons sit at the right end
 	inv["ok"].pressed.connect(func(): menu_sel = -1; menu_key = ""; refresh())
-	menu_del = Button.new() # the picked 세트 off the list: the same red X as 내리기, in the board's other bottom corner
-	menu_del.focus_mode = Control.FOCUS_NONE
+	menu_del = _board_btn("x") # the picked 세트 off the list: the same X as the top strip's, in the board's bottom-right corner
 	menu_del.tooltip_text = "세트 지우기"
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.85, 0.22, 0.18) if st == "normal" else (Color(0.95, 0.32, 0.26) if st == "hover" else Color(0.65, 0.16, 0.13))
-		sb.border_color = Color(0.35, 0.08, 0.06)
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(15)
-		menu_del.add_theme_stylebox_override(st, sb)
-	menu_del.draw.connect(func():
-		var c := menu_del.size / 2.0
-		for dv in [Vector2(6, 6), Vector2(6, -6)]:
-			menu_del.draw_line(c - dv, c + dv, Color.WHITE, 3.0, true))
 	menu_del.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	menu_del.offset_left = -36
+	menu_del.offset_left = -30
 	menu_del.offset_right = -6
-	menu_del.offset_top = -36
+	menu_del.offset_top = -30
 	menu_del.offset_bottom = -6
 	menu_del.visible = false
 	menu_del.pressed.connect(func():
@@ -3916,11 +3912,7 @@ func _menu_tab() -> Control:
 	menu_head.add_theme_constant_override("separation", 6)
 	bv.add_child(menu_head)
 	bv.move_child(menu_head, 0)
-	menu_back = Button.new()
-	menu_back.text = "<" # the same button as the board head's < (_switch_head)
-	menu_back.focus_mode = Control.FOCUS_NONE
-	menu_back.custom_minimum_size = Vector2(32, 0)
-	menu_back.pressed.connect(func():
+	menu_back = _back_button(func():
 		menu_in_list = true
 		menu_key = ""
 		menu_sel = -1
@@ -4489,19 +4481,8 @@ func _block_card(d: Dictionary) -> void:
 	block_take.tooltip_text = "빼기 (창고로)"
 	block_take.pressed.connect(func(): main.remove_block(selected_slot, selected_block); selected_block = -1; refresh())
 	block_card = d
-	turn_btn = Button.new() # turns the good in hand 90° (a picked block turns where it stands if it still fits)
-	turn_btn.focus_mode = Control.FOCUS_NONE
+	turn_btn = _board_btn("turn") # turns the good in hand 90° (a picked block turns where it stands if it still fits)
 	turn_btn.tooltip_text = "돌리기"
-	for st in ["normal", "hover", "pressed"]:
-		var sb := _flat(Color(0.25, 0.45, 0.75) if st == "normal" else (Color(0.32, 0.55, 0.88) if st == "hover" else Color(0.18, 0.35, 0.6)), Color(0.08, 0.15, 0.3), 1, 0)
-		sb.set_corner_radius_all(12)
-		turn_btn.add_theme_stylebox_override(st, sb)
-	turn_btn.draw.connect(func():
-		var c := turn_btn.size / 2.0
-		turn_btn.draw_arc(c, 6.0, -PI * 0.9, PI * 0.6, 14, Color.WHITE, 2.0, true)
-		var tip := c + Vector2.from_angle(PI * 0.6) * 6.0
-		turn_btn.draw_colored_polygon(PackedVector2Array([tip + Vector2(-4, -1), tip + Vector2(2, -3), tip + Vector2(1, 3)]), Color.WHITE))
-	turn_btn.size = Vector2(BOARD_BTN, BOARD_BTN)
 	turn_btn.visible = false
 	block_take.get_parent().add_child(turn_btn)
 	turn_btn.pressed.connect(_turn_held)
@@ -6012,10 +5993,12 @@ func _fill_merc(m: Dictionary, known: bool) -> void:
 		var cell: Dictionary = p["gear"][part]
 		var st: Dictionary = S.gear_stats(S.worn(m, part))
 		cell["gem"].texture = null # 특징 보석 are off in this trial
-		var ghost_key: String = {"weapon": "wpn_meadow" + ["", "_a", "_m"][clampi(S.role_of(str(m["sprite"])), 0, 2)], "head": "head_meadow", "body": "body_meadow"}[part]
-		var gt: Texture2D = _icon(str(st["icon"])) if st["ok"] else _icon(ghost_key) # an empty part: its first piece, faded
+		var role_sfx: String = ["", "_a", "_m"][clampi(S.role_of(str(m["sprite"])), 0, 2)]
+		var ghost_key: String = {"weapon": "wpn_meadow" + role_sfx, "head": "head_meadow", "body": "body_meadow"}[part]
+		var slot_art := _ui({"weapon": "slot_weapon" + role_sfx, "head": "slot_head", "body": "slot_body"}[part]) # the empty part's outline (24 px), once drawn
+		var gt: Texture2D = _icon(str(st["icon"])) if st["ok"] else slot_art if slot_art else _icon(ghost_key) # else its first piece, faded
 		cell["pic"].texture = gt
-		cell["pic"].modulate.a = 1.0 if st["ok"] else 0.3
+		cell["pic"].modulate.a = 1.0 if st["ok"] or slot_art else 0.3
 		cell["slot"].modulate.a = 1.0
 		cell["slot"].add_theme_stylebox_override("panel", _edge_box(Color(1.0, 0.85, 0.3)) if merc_gear == part else _edge_box(_gear_edge(S.worn(m, part))) if st["ok"] else cell["empty"])
 		cell["stars"].set_meta("key", S.worn(m, part) if st["ok"] else "")
@@ -6238,35 +6221,12 @@ func _std_tab(parent: Control, left: Control = null) -> Dictionary:
 	if left: # a picture on the left (진열 shelf, 게시 board): no info card; the card bag goes to the bottom,
 		# and a trash can sits in the picture's bottom-left corner while something is picked (tap = throw it away)
 		root.tree_exiting.connect(info.queue_free) # never shown: its parts are only written to
-		var trash := Button.new()
-		trash.focus_mode = Control.FOCUS_NONE
-		for st in ["normal", "hover", "pressed", "disabled"]: # a red round cell with a white X
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(0.85, 0.22, 0.18) if st == "normal" else (Color(0.95, 0.32, 0.26) if st == "hover" else Color(0.65, 0.16, 0.13))
-			sb.border_color = Color(0.35, 0.08, 0.06)
-			sb.set_border_width_all(1)
-			sb.set_corner_radius_all(4) # square cells with rounded corners (12-21 사용자), up in the board's top strip
-			trash.add_theme_stylebox_override(st, sb)
-		trash.draw.connect(func():
-			var c := trash.size / 2.0
-			for dv in [Vector2(5, 5), Vector2(5, -5)]:
-				trash.draw_line(c - dv, c + dv, Color.WHITE, 3.0, true))
-		trash.size = Vector2(BOARD_BTN, BOARD_BTN)
+		var trash := _board_btn("x") # up in the board's top strip
 		trash.visible = false
 		left.add_child(trash)
 		d["trash"] = trash
-		var okb := Button.new() # 확인 = let go of what is picked
-		okb.focus_mode = Control.FOCUS_NONE
+		var okb := _board_btn("ok") # 확인 = let go of what is picked
 		okb.tooltip_text = "선택 취소"
-		for st in ["normal", "hover", "pressed"]:
-			var osb := _flat(Color(0.25, 0.6, 0.3) if st == "normal" else (Color(0.32, 0.7, 0.38) if st == "hover" else Color(0.18, 0.45, 0.22)), Color(0.07, 0.2, 0.09), 1, 0)
-			osb.set_corner_radius_all(4)
-			okb.add_theme_stylebox_override(st, osb)
-		okb.draw.connect(func():
-			var ok_tex := _ui("ok")
-			if ok_tex:
-				okb.draw_texture(ok_tex, ((okb.size - ok_tex.get_size()) / 2.0).round(), Color.WHITE))
-		okb.size = Vector2(BOARD_BTN, BOARD_BTN)
 		okb.visible = false
 		left.add_child(okb)
 		d["ok"] = okb
@@ -6284,6 +6244,34 @@ func _std_tab(parent: Control, left: Control = null) -> Dictionary:
 
 const SYN_PINK := Color(1.0, 0.5, 0.75) # the border of goods grouped with the picked one (12-21 사용자)
 const BOARD_BTN := 24.0 # a board's X / 돌리기 / 확인 buttons, in its top strip over no cell
+
+
+# The one look of a board's buttons (12-21 사용자): a 24 px square with rounded corners, a 2 px border in a darker shade of its
+# colour, and a white icon (so it never melts into its colour). kind: "x" red, "ok" green, "turn" blue.
+func _board_btn(kind: String) -> Button:
+	var base: Color = {"x": Color(0.85, 0.22, 0.18), "ok": Color(0.2, 0.55, 0.28), "turn": Color(0.25, 0.45, 0.75)}[kind]
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = base.lightened(0.12) if st == "hover" else base.darkened(0.2) if st == "pressed" else base
+		sb.border_color = base.darkened(0.6)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(4)
+		b.add_theme_stylebox_override(st, sb)
+	b.draw.connect(func():
+		var c := b.size / 2.0
+		if kind == "x":
+			for dv in [Vector2(5, 5), Vector2(5, -5)]:
+				b.draw_line(c - dv, c + dv, Color.WHITE, 3.0, true)
+		elif kind == "ok":
+			b.draw_polyline(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1, 4), c + Vector2(6, -4)]), Color.WHITE, 3.0, true)
+		else:
+			b.draw_arc(c, 6.0, -PI * 0.9, PI * 0.6, 14, Color.WHITE, 2.0, true)
+			var tip := c + Vector2.from_angle(PI * 0.6) * 6.0
+			b.draw_colored_polygon(PackedVector2Array([tip + Vector2(-4, -1), tip + Vector2(2, -3), tip + Vector2(1, 3)]), Color.WHITE))
+	b.size = Vector2(BOARD_BTN, BOARD_BTN)
+	return b
 
 
 # Puts the board's buttons in a row in the top strip: [X] [돌리기] [확인], flush right (or left where the strip's right end holds
