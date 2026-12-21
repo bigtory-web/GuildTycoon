@@ -3027,7 +3027,7 @@ func _inn_tab() -> Control:
 	var inv := _std_tab(box, inn_area)
 	_left_switch(inn_area, "여관")
 	inn_pane = inv
-	for i in 4:
+	for i in main.inn_rooms.size():
 		var rb := _sub_button("1인실%d" % (i + 1))
 		rb.pressed.connect(func(): inn_room = i; inn_sel = -1; refresh())
 		inv["bar"].add_child(rb)
@@ -3331,7 +3331,7 @@ func _refresh_inn() -> void:
 			_show_page("진열")
 		return
 	inn_room = clampi(inn_room, 0, rooms - 1)
-	for i in 4:
+	for i in inn_room_btns.size():
 		inn_room_btns[i].visible = i < rooms
 		inn_room_btns[i].set_pressed_no_signal(i == inn_room)
 	if inn_key != "" and int(main.furniture.get(inn_key, 0)) <= 0:
