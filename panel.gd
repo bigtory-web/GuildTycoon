@@ -3280,8 +3280,7 @@ func _draw_furn_flat(b: Dictionary) -> void:
 # The box of a piece standing on a placing board (진열, 여관): rounded, its grade round it, gold while picked.
 func _draw_piece_box(c: Control, r: Rect2, edge: Color, picked: bool) -> void:
 	var box := _flat(Color(0.3, 0.23, 0.1, 0.95) if picked else Color(0.05, 0.035, 0.025, 0.95), Color(1.0, 0.85, 0.3) if picked else edge, 2 if picked else 1, 0)
-	box.set_corner_radius_all(3)
-	c.draw_style_box(box, r)
+	c.draw_style_box(box, r) # square corners (12-21 사용자: boards are square)
 
 
 # Tap-tap, as on the shelf: a piece picked from the list goes onto the tapped cell (replacing); a tapped piece moves.
@@ -3874,16 +3873,9 @@ func _menu_tab() -> Control:
 	bv.add_child(menu_head)
 	bv.move_child(menu_head, 0)
 	menu_back = Button.new()
-	menu_back.text = "◀ 뒤로"
+	menu_back.text = "<" # the same button as the board head's < (_switch_head)
 	menu_back.focus_mode = Control.FOCUS_NONE
-	for st in ["normal", "hover", "pressed"]: # gold like the board's < > head, so it reads apart from the chips
-		var bsb := _flat(Color(1.0, 0.85, 0.5, 0.12 if st == "normal" else 0.25), Color(0.85, 0.66, 0.34), 3, 1)
-		bsb.content_margin_left = 8
-		bsb.content_margin_right = 8
-		bsb.content_margin_top = 3
-		bsb.content_margin_bottom = 3
-		menu_back.add_theme_stylebox_override(st, bsb)
-	menu_back.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+	menu_back.custom_minimum_size = Vector2(32, 0)
 	menu_back.pressed.connect(func():
 		menu_in_list = true
 		menu_key = ""
@@ -4092,7 +4084,7 @@ func _refresh_menu() -> void:
 		menu_set_rows[i][1].set_pressed_no_signal(on)
 		var empty: bool = S.set_dishes(main.menu_sets[i]["board"]).is_empty()
 		menu_set_rows[i][1].disabled = not on and (empty or main.menu_on_count() >= main.menu_set_cap()) # empty, or the 판매 seats are full
-		menu_set_rows[i][0].modulate.a = 0.6 if empty else 1.0
+		menu_set_rows[i][0].modulate.a = 0.5 if empty else 1.0
 		menu_set_rows[i][1].queue_redraw()
 	menu_set_sc.visible = menu_in_list
 	menu_pane["grid"].get_parent().visible = not menu_in_list
