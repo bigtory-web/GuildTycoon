@@ -2411,7 +2411,7 @@ func _ready() -> void:
 	for n in names:
 		sprites[n] = load("res://art/%s.png" % n)
 		assert(sprites[n] != null, "missing art/%s.png" % n)
-	for n in ["staff_board", "staff_fest", "staff_inn", "staff_shop"]: # owl board keeper, rabbit festival promoter, sheep innkeeper, furniture seller: drawn once the picture is in
+	for n in ["staff_board", "staff_fest", "staff_inn", "staff_shop", "staff_gym"]: # owl board keeper, rabbit festival promoter, sheep innkeeper, furniture seller: drawn once the picture is in
 		if ResourceLoader.exists("res://art/%s.png" % n):
 			sprites[n] = load("res://art/%s.png" % n)
 	if ResourceLoader.exists("res://art/npc_researcher.png"):
@@ -6479,6 +6479,9 @@ func _draw_inn() -> void:
 	var gt: Texture2D = props.get("gym_front")
 	if gym_open() and has_f3() and gt != null: # 훈련장 on 3층's left (12-21 사용자)
 		draw_texture_rect(gt, Rect2(GYM_FRONT.position.x, F3_TOP, GYM_FRONT.size.x, F3_FEET - F3_TOP), false)
+	if gym_open() and has_f3() and sprites.has("staff_gym"): # the 훈련장 trainer in front of the room (12-21 사용자)
+		var gx := GYM_FRONT.position.x + GYM_FRONT.size.x - 14.0
+		draw_hero("staff_gym", gx, F3_FEET, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_gym", gx))
 	for i in inn_room_count():
 		_draw_inn_front(Rect2(INN_FRONT_X1 - INN_FRONT_W * (i + 1), F3_TOP, INN_FRONT_W, F3_FEET - F3_TOP), props.get("inn_front_%d" % (i + 1), props.get("inn_front")))
 	_bump_on("inn", Vector2(INN_DOOR_X, F3_FEET))
