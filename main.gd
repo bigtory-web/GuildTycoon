@@ -1621,12 +1621,6 @@ static func good_attr(key: String, attr: String) -> String:
 	return good_temp(key) if attr == "temp" else good_use(key)
 
 
-# shortcut: old one-kind name still read by panel.gd (card mark, hand highlight); remove once the UI uses good_use/good_temp.
-static func good_kind(key: String) -> String:
-	if not is_shelf_good(key):
-		return ""
-	return good_temp(key) if good_temp(key) != "" else (good_use(key) if good_use(key) != "" else "food")
-
 
 # The groups on a 매대: [[block index, ...], ...], a lone block is a group of one. off = goods that do not count (out of season).
 static func shelf_groups(blocks: Array, off := [], attr := "use") -> Array: # attr "use" 용도 · "temp" 온도

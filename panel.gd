@@ -4598,7 +4598,6 @@ func _draw_grid() -> void:
 		else:
 			grid_area.draw_rect(Rect2(mid.get_center() - Vector2(8, 8), Vector2(16, 16)), Color(col, a))
 
-	_draw_groups(blocks)
 	if not hover.is_empty(): # ghost: green = fits, red = doesn't
 		var ghost: Array = S.block_cells({"key": hover["key"], "x": hover["cell"].x, "y": hover["cell"].y, "r": hold_r}) \
 			.filter(func(c): return c.x >= 0 and c.y >= 0 and c.x < g.x and c.y < g.y)
@@ -4606,59 +4605,6 @@ func _draw_grid() -> void:
 		_draw_cells(ghost, Color(gc, 0.3), gc)
 		if ghost.size() == S.shape_of(hover["key"]).size(): # the picture turns with 회전 too (2026-12-15 사용자)
 			_draw_block_art(ghost, hover["key"], hold_r, 0.75)
-
-
-# 묶음: a thick border in the kind's colour round each group of 2+, its mark + count + % over its top edge; with a good in hand
-# (picked card or block) the blocks of its kind light up.
-func _draw_groups(blocks: Array) -> void:
-	var hand := ""
-	if palette_key != "":
-		hand = palette_key
-	elif selected_block >= 0 and selected_block < blocks.size():
-		hand = blocks[selected_block]["key"]
-	if hand != "" and S.good_kind(hand) != "":
-		for i in blocks.size():
-			if i != selected_block and S.good_kind(blocks[i]["key"]) == S.good_kind(hand):
-				for c in S.block_cells(blocks[i]):
-					grid_area.draw_rect(_cell_rect(c).grow(-1), Color(1, 1, 0.85, 0.3))
-	var groups: Array = S.shelf_groups(blocks, main.off_season_goods()).filter(func(gr): return gr.size() > 1)
-	groups.sort_custom(func(a, b): return a.size() > b.size())
-	var font := get_theme_default_font()
-	var placed: Array = []
-	for gr in groups:
-		var kind: String = S.good_kind(blocks[gr[0]]["key"])
-		var col: Color = KIND_COL.get(kind, Color.WHITE)
-		var cells := {}
-		for bi in gr:
-			for c in S.block_cells(blocks[bi]):
-				cells[c] = true
-		var top := Rect2()
-		for c in cells:
-			var r := _cell_rect(c)
-			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				if cells.has(c + d):
-					continue
-				var a: Vector2 = r.position
-				var b: Vector2 = r.end
-				var seg: Array = [Vector2(a.x, a.y), Vector2(b.x, a.y)] if d == Vector2i.UP else [Vector2(a.x, b.y), Vector2(b.x, b.y)] if d == Vector2i.DOWN \
-					else [Vector2(a.x, a.y), Vector2(a.x, b.y)] if d == Vector2i.LEFT else [Vector2(b.x, a.y), Vector2(b.x, b.y)]
-				grid_area.draw_line(seg[0], seg[1], col, 3.0)
-			top = r if top.size == Vector2.ZERO else top.merge(r)
-		var txt := "%d +%d%%" % [gr.size(), S.group_pct(gr.size())]
-		var tex := _kind_tex(kind)
-		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + (13 if tex else 0) + 6
-		var chip := Rect2(top.position + Vector2(2, -1), Vector2(w, 12))
-		for q in placed: # not on another chip: step down
-			if chip.intersects(q):
-				chip.position.y = q.end.y + 1
-		placed.append(chip)
-		grid_area.draw_rect(chip, Color(0.05, 0.03, 0.02, 0.85))
-		grid_area.draw_rect(chip, col, false, 1.0)
-		var x := chip.position.x + 3
-		if tex:
-			grid_area.draw_texture_rect(tex, Rect2(Vector2(x, chip.position.y + 1), Vector2(10, 10)), false)
-			x += 13
-		grid_area.draw_string(font, Vector2(x, chip.position.y + 9), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
 
 
 # One picture over a block's whole shape (art/shelf, 24 px a cell), turned by r; false if the good has none.
@@ -4853,12 +4799,12 @@ func _draw_card(b: Button, key: String) -> void:
 	var cells := 0 if order_card else _shape_width(p["shape"])
 	var room := _draw_price(b, ["cost", "%d" % S.gold_cost(key), GOLD_COL] if order_card else ["gold", "%d" % main.base_price(key), GOLD_COL], 6.0 if order_card else 9.0 + cells * 8)
 	_draw_name(b, p["name"], b.size.x - 41 - room)
-	var heat := _storage_mark(key)
-	if heat: # the good's kind: a small mark on the second line, under the name's start
-		b.draw_texture_rect(heat, Rect2(Vector2(40, 23), Vector2(10, 10)), false)
+	var marks := _storage_marks(key)
+	for mi in marks.size(): # the good's 용도 then 온도: small marks on the second line, under the name's start
+		b.draw_texture_rect(marks[mi], Rect2(Vector2(40 + mi * 12, 23), Vector2(10, 10)), false)
 	if not order_card:
 		_draw_shape_mark(b, p["shape"])
-	_draw_stats(b, Vector2(40 + (14 if heat else 0), 33), key, order_card)
+	_draw_stats(b, Vector2(40 + 14 * marks.size(), 33), key, order_card)
 	if not order_card and main.kept(key): # the warehouse's count of a good that is kept back
 		_draw_segs(b, Vector2(78, 33), [["box", "%d/%d" % [int(main.backroom.get(key, 0)), S.KEEP], Color.WHITE]])
 	if order_card: # 발주 keys: the shelf block's price tags after the price, the auto-order mark in the bottom-right corner
@@ -6592,8 +6538,12 @@ func _tip_split(text: String) -> Array:
 
 # The tip box for what is under at: a near-black card with a gold edge, the name in gold (its picture in a framed cell
 # when there is one), a thin line, then what it does in small grey.
+var tip_syn := []            # the groups of the shelf good under the tip: [[attr, value, n]...]
+
+
 func _tip_open(at: Vector2, hover: bool) -> void:
 	tip_key = ""
+	tip_syn = []
 	var under := _ctl_at(self, at)
 	var raw := _hold_text(under, at)
 	var mm = main.merc_by_id(int(raw.substr(6))) if raw.begins_with("@merc:") else null
@@ -6666,8 +6616,7 @@ func _tip_open(at: Vector2, hover: bool) -> void:
 		jl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		jl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		head.add_child(jl)
-	var heat: Texture2D = _storage_mark(tip_key)
-	if heat:
+	for heat in _storage_marks(tip_key):
 		var hp := _pic(heat)
 		hp.custom_minimum_size = hp.custom_minimum_size.min(Vector2(12, 12))
 		head.add_child(hp)
@@ -6698,6 +6647,22 @@ func _tip_open(at: Vector2, hover: bool) -> void:
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				l.custom_minimum_size = Vector2(220, 0)
 			v.add_child(l)
+	for sy in tip_syn: # a shelf good in a 묶음: one row a group under the text, [mark] n +p%
+		var srow := HBoxContainer.new()
+		srow.add_theme_constant_override("separation", 4)
+		srow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var stex := _kind_tex(str(sy[1]))
+		if stex:
+			var sp := _pic(stex)
+			sp.custom_minimum_size = sp.custom_minimum_size.min(Vector2(12, 12))
+			srow.add_child(sp)
+		var sl := Label.new()
+		sl.text = "%d +%d%%" % [sy[2], S.group_pct(int(sy[2]))]
+		sl.add_theme_font_size_override("font_size", 11)
+		sl.add_theme_color_override("font_color", Color(0.55, 0.95, 0.5))
+		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		srow.add_child(sl)
+		v.add_child(srow)
 	add_child(hold_box)
 
 
@@ -6771,6 +6736,7 @@ func _hold_text(c: Control, at: Vector2) -> String:
 		var i := _block_at(_cell_at(at - grid_area.global_position))
 		if i >= 0:
 			var b: Dictionary = main.displays[selected_slot]["blocks"][i]
+			tip_syn = main.block_synergy(b)
 			return _tip_item(b["key"])
 	if c == inn_area: # room furniture tip + whole-room nightly fee
 		var cell := _inn_cell_at(at - inn_area.global_position)
@@ -6794,20 +6760,24 @@ func _hold_text(c: Control, at: Vector2) -> String:
 
 
 # 매대 묶음 (docs/기획안_배치효과.md): each kind of good has a colour and a mark. Marks are stand-ins until the 8 icons are drawn.
-const KIND_COL := {"food": Color(0.95, 0.6, 0.25), "medicine": Color(0.4, 0.85, 0.4), "light": Color(1.0, 0.88, 0.3), "tool": Color(0.7, 0.7, 0.8),
-	"jewel": Color(0.75, 0.45, 0.95), "cloth": Color(0.95, 0.5, 0.7), "cold": Color(0.5, 0.85, 1.0), "hot": Color(1.0, 0.4, 0.25)}
-const KIND_STAND_IN := {"food": "bread", "medicine": "herb", "light": "torch", "tool": "map", "jewel": "gem_ring", "cloth": "fur_mitten"}
+const KIND_STAND_IN := {"medicine": "herb", "tool": "rope", "jewel": "gem_ring", "magic": "scroll", "life": "fur_pillow"} # 용도 marks, stand-ins until drawn
 
 
-func _kind_tex(kind: String) -> Texture2D:
+func _kind_tex(kind: String) -> Texture2D: # a 용도 or 온도 value ("cold" / "hot")
 	if kind == "cold" or kind == "hot":
 		return _ui("hazard_cold" if kind == "cold" else "hazard_fire")
 	return _icon(KIND_STAND_IN[kind]) if KIND_STAND_IN.has(kind) else null
 
 
-# The kind mark of a good (null = not a 매대 good).
-func _storage_mark(key: String) -> Texture2D:
-	return _kind_tex(S.good_kind(key)) if S.PRODUCTS.has(key) else null
+# The marks of a good: its 용도, then 차가움·뜨거움 if it has one (none = not a 매대 good).
+func _storage_marks(key: String) -> Array:
+	var out := []
+	if S.PRODUCTS.has(key):
+		for v in [S.good_use(key), S.good_temp(key)]:
+			var t := _kind_tex(v) if v != "" else null
+			if t:
+				out.append(t)
+	return out
 
 
 # Sets the tip up for an item (rarity colour) and returns its name.
