@@ -3558,7 +3558,130 @@ func _menu_tab() -> Control:
 		main.menu_remove(menu_sel)
 		menu_sel = -1
 		refresh())
+	menu_del = Button.new() # the picked 세트 off the list: the same red X as 내리기, in the board's other bottom corner
+	menu_del.focus_mode = Control.FOCUS_NONE
+	menu_del.tooltip_text = "세트 지우기"
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.85, 0.22, 0.18) if st == "normal" else (Color(0.95, 0.32, 0.26) if st == "hover" else Color(0.65, 0.16, 0.13))
+		sb.border_color = Color(0.35, 0.08, 0.06)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(15)
+		menu_del.add_theme_stylebox_override(st, sb)
+	menu_del.draw.connect(func():
+		var c := menu_del.size / 2.0
+		for dv in [Vector2(6, 6), Vector2(6, -6)]:
+			menu_del.draw_line(c - dv, c + dv, Color.WHITE, 3.0, true))
+	menu_del.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	menu_del.offset_left = -36
+	menu_del.offset_right = -6
+	menu_del.offset_top = -36
+	menu_del.offset_bottom = -6
+	menu_del.visible = false
+	menu_del.pressed.connect(func():
+		main.menu_set_remove(main.menu_cur)
+		menu_in_list = true
+		menu_key = ""
+		menu_sel = -1
+		refresh())
+	menu_area.add_child(menu_del)
+	# 세트 목록 (12-21 사용자): the right column's first screen; a set picked opens the dish list with 「◀ 세트 목록」 over it
+	var sc: Control = inv["grid"].get_parent()
+	var bv: Control = sc.get_parent()
+	menu_head = HBoxContainer.new()
+	menu_head.add_theme_constant_override("separation", 6)
+	bv.add_child(menu_head)
+	bv.move_child(menu_head, 0)
+	menu_back = Button.new()
+	menu_back.text = "◀ 세트 목록"
+	menu_back.focus_mode = Control.FOCUS_NONE
+	menu_back.pressed.connect(func():
+		menu_in_list = true
+		menu_key = ""
+		menu_sel = -1
+		refresh())
+	menu_head.add_child(menu_back)
+	menu_count = Label.new()
+	menu_count.add_theme_font_size_override("font_size", 12)
+	menu_head.add_child(menu_count)
+	menu_set_sc = ScrollContainer.new()
+	menu_set_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_set_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	menu_set_box = VBoxContainer.new()
+	menu_set_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu_set_box.add_theme_constant_override("separation", 4)
+	menu_set_sc.add_child(menu_set_box)
+	bv.add_child(menu_set_sc)
 	return box
+
+
+var menu_in_list := true     # the right column shows the 세트 list (else the dishes of the picked set)
+var menu_del: Button
+var menu_head: HBoxContainer
+var menu_back: Button
+var menu_count: Label
+var menu_set_sc: ScrollContainer
+var menu_set_box: VBoxContainer
+var menu_set_rows := []      # per set: [card, toggle]
+var menu_set_add_btn: Button
+
+
+# The list: a row a 세트 (its dishes small, its price, 판매 toggle) and a [+] at the end.
+func _rebuild_menu_sets() -> void:
+	for ch in menu_set_box.get_children():
+		menu_set_box.remove_child(ch)
+		ch.queue_free()
+	menu_set_rows.clear()
+	for si in main.menu_sets.size():
+		var i: int = si
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		var card := _card_button(row, func(b): _draw_set_row(b, i), func():
+			main.menu_set_pick(i)
+			menu_in_list = false
+			menu_key = ""
+			menu_sel = -1
+			refresh())
+		card.custom_minimum_size = Vector2(0, 44)
+		var tg := _foot_button(row, "", true) # the same toggle as [자동 제작]: the turning mark left, the word in the middle
+		tg.size_flags_horizontal = Control.SIZE_SHRINK_END
+		tg.custom_minimum_size = Vector2(76, 44)
+		_button_face(tg, "auto", "판매", true)
+		tg.toggled.connect(func(on: bool):
+			if not main.menu_set_toggle(i):
+				tg.set_pressed_no_signal(not on)
+			refresh())
+		menu_set_box.add_child(row)
+		menu_set_rows.append([card, tg])
+	menu_set_add_btn = Button.new()
+	menu_set_add_btn.text = "+"
+	menu_set_add_btn.focus_mode = Control.FOCUS_NONE
+	menu_set_add_btn.custom_minimum_size = Vector2(0, 36)
+	menu_set_add_btn.pressed.connect(func():
+		if main.menu_set_add():
+			menu_in_list = false # the new set opens to be filled
+			menu_key = ""
+			menu_sel = -1
+		refresh())
+	menu_set_box.add_child(menu_set_add_btn)
+
+
+func _draw_set_row(b: Button, i: int) -> void:
+	if i >= main.menu_sets.size():
+		return
+	var board: Array = main.menu_sets[i]["board"]
+	b.draw_string(get_theme_default_font(), Vector2(6, 15), "세트 %d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.85, 0.8, 0.6))
+	var price: int = main.set_price(board)
+	if price > 0:
+		_draw_price(b, ["gold", "%d" % price, GOLD_COL], 6.0)
+	var x := 6.0
+	for k in S.set_dishes(board):
+		var tex := _icon(k)
+		if tex == null or x + 20.0 > b.size.x - 6.0:
+			continue
+		var ms := _item_size(tex, Vector2.ONE * 20.0)
+		b.draw_texture_rect(tex, Rect2(Vector2(x, 20.0 + (20.0 - ms.y) / 2.0).round(), ms), false)
+		x += 22.0
 
 
 func _menu_rect(i: int) -> Rect2:
@@ -3620,6 +3743,13 @@ func _draw_menu() -> void:
 		var hold: String = menu_key if menu_key != "" else (main.menu_board[menu_sel] if menu_sel >= 0 else "")
 		if hold != "" and S.menu_kind(hold) != zone: # dim where it can't go
 			menu_area.draw_rect(r, Color(0, 0, 0, 0.45))
+	var font := get_theme_default_font() # this 세트's price, left of the 데코 spot on the top plank
+	var fee := "%dG" % main.set_price(main.menu_board)
+	var fee_at := Vector2(MENU_DECO_RECT.position.x - 8.0 - font.get_string_size(fee, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 19.0)
+	menu_area.draw_string_outline(font, fee_at, fee, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
+	menu_area.draw_string(font, fee_at, fee, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GOLD_COL)
+	var coin := _ui("gold")
+	menu_area.draw_texture(coin, Vector2(fee_at.x - coin.get_width() - 3.0, 14.0 - coin.get_height() / 2.0).round())
 
 
 # Tap-tap, as on the other boards: a pick from the list goes onto a cell of its zone; a tapped one moves (swapping).
@@ -3664,6 +3794,22 @@ func _refresh_menu() -> void:
 		if menu_page.visible:
 			_show_page("진열")
 		return
+	if menu_set_rows.size() != main.menu_sets.size():
+		_rebuild_menu_sets()
+	for i in menu_set_rows.size():
+		var on: bool = main.menu_sets[i]["on"]
+		menu_set_rows[i][0].set_pressed_no_signal(on) # a selling set keeps the picked-card look
+		menu_set_rows[i][0].queue_redraw()
+		menu_set_rows[i][1].set_pressed_no_signal(on)
+		menu_set_rows[i][1].disabled = not on and main.menu_on_count() >= main.menu_set_cap() # the 판매 seats are full
+		menu_set_rows[i][1].queue_redraw()
+	menu_set_sc.visible = menu_in_list
+	menu_pane["grid"].get_parent().visible = not menu_in_list
+	menu_pane["bar"].visible = not menu_in_list
+	menu_back.visible = not menu_in_list
+	menu_count.visible = menu_in_list
+	menu_count.text = "판매 %d/%d" % [main.menu_on_count(), main.menu_set_cap()]
+	menu_del.visible = not menu_in_list and main.menu_sets.size() > 1
 	var zone: String = MENU_GROUPS[menu_group][1]
 	for i in MENU_GROUPS.size():
 		menu_pane["bar"].get_child(i).set_pressed_no_signal(i == menu_group)
