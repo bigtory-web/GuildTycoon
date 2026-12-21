@@ -24,7 +24,7 @@ var craft_rows := {}      # product -> inventory slot
 var craft_cat := "potion" # 제작 sub-tab: a kind from _craft_kind
 
 # by kind (2026-12-14 사용자): the grade still shows as the cards' edge colour. 접시·인형 are made from the 요리 tab.
-const CRAFT_CATS := [["potion", "물약"], ["goods", "상품"], ["furn", "가구"], ["fest", "행사"]] # 보석 and the 대장간 판 stay hidden in this trial (2026-12-18)
+const CRAFT_CATS := [["potion", "물약"], ["goods", "상품"], ["fest", "행사"]] # 보석 and the 대장간 판 stay hidden in this trial (2026-12-18)
 const PART_NAMES := {"weapon": "무기", "head": "투구", "body": "갑옷"}
 const CELL_MARK := Color(0.85, 0.75, 0.55) # the little squares on a card: shelf cells it takes
 const ITEM_DESC := { # the hover / long-press tip of an item
@@ -385,9 +385,6 @@ func _mat_region(m: String) -> String:
 	for k in S.MONSTERS: # seasonal materials: the region of the monster that drops them
 		if S.MONSTERS[k].get("loot", {}).has(m):
 			return S.MONSTERS[k]["region"]
-	for k in S.TRADES: # furniture materials come from a trade, not a hunt
-		if S.TRADES[k]["get"].has(m):
-			return S.TRADES[k]["region"]
 	return ""
 
 
@@ -402,7 +399,6 @@ func _refresh_mat_info(k: String) -> void:
 	p["uses"].visible = known
 	p["mwhere"].visible = not known or r != ""
 	var from: Array = S.MONSTERS.keys().filter(func(x): return S.MONSTERS[x].get("loot", {}).has(k)).map(func(x): return S.MONSTERS[x]["name"])
-	from.append_array(S.TRADES.keys().filter(func(x): return S.TRADES[x]["get"].has(k)).map(func(x): return S.TRADES[x]["name"]))
 	p["mwhere"].text = ("%s을(를) 열면 얻어요" % S.REGIONS[r]["name"]) if not known else "획득처 - %s" % ", ".join(from)
 	if known and p["uses_for"] != k:
 		p["uses_for"] = k
@@ -429,9 +425,6 @@ func _mat_uses(m: String) -> Array:
 	for k in S.DISHES:
 		if S.DISHES[k]["needs"].has(m):
 			out.append([k, S.DISHES[k]["name"]])
-	for k in S.FURNITURE:
-		if S.FURNITURE[k]["mats"].has(m):
-			out.append([k, S.FURNITURE[k]["name"]])
 	return out
 
 
@@ -449,7 +442,7 @@ func _craft_tab() -> Control:
 		craft_rows["gem:" + gk] = _card_button(inv["grid"], func(b): _draw_gem_craft_card(b, gk), func(): craft_sel = "gem:" + gk)
 		craft_rows["gem:" + gk].set_meta("tip", S.gem_name(gk))
 	var bought: Array = S.PRODUCTS.keys().filter(func(x): return not S.PRODUCTS[x].get("craft", false) and S.PRODUCTS[x]["storage"] != "pub")
-	var order: Array = bought + S.RECIPES.keys() + S.UPGRADED.keys() + S.FURNITURE.keys() + S.FEST_PARTS.keys() # bought goods first in [상품] (was 발주), then 1차 · 2차 · 3차
+	var order: Array = bought + S.RECIPES.keys() + S.UPGRADED.keys() + S.FEST_PARTS.keys() # bought goods first in [상품] (was 발주), then 1차 · 2차 · 3차
 	var at := {}
 	for i in order.size():
 		at[order[i]] = i
@@ -2150,6 +2143,17 @@ func _rebuild_reports() -> void:
 			n.add_theme_color_override("font_color", OUT_COL)
 			one.add_child(n)
 			loot.add_child(one)
+		if int(r.get("gold", 0)) > 0: # a trade: the gold it paid
+			var gp := HBoxContainer.new()
+			gp.add_theme_constant_override("separation", 2)
+			var gic := _pic(_ui("gold"))
+			gic.custom_minimum_size = Vector2(20, 20)
+			gp.add_child(gic)
+			var gn := Label.new()
+			gn.text = "+%dG" % int(r["gold"])
+			gn.add_theme_font_size_override("font_size", 11)
+			gp.add_child(gn)
+			loot.add_child(gp)
 		var drop: String = str(r.get("gear", ""))
 		if drop != "" and S.PRODUCTS.has(S.gear_base(drop)): # the piece of gear that dropped, in its 등급 frame
 			_frame_cell(loot, _icon(S.gear_base(drop)), _gear_edge(drop), str(S.PRODUCTS[S.gear_base(drop)]["name"]), 22.0)
@@ -3014,8 +3018,8 @@ func _inn_tab() -> Control:
 	var inv := _std_tab(box, inn_area)
 	_left_switch(inn_area, "여관")
 	inn_pane = inv
-	for i in 3:
-		var rb := _sub_button("4인실%d" % (i + 1))
+	for i in 4:
+		var rb := _sub_button("1인실%d" % (i + 1))
 		rb.pressed.connect(func(): inn_room = i; inn_sel = -1; refresh())
 		inv["bar"].add_child(rb)
 		inn_room_btns.append(rb)
@@ -3210,8 +3214,9 @@ func _draw_furn_card(b: Button, k: String) -> void:
 	_card_icon(b, _top_tex(k, _furn_tex(k)), S.RARITY_COLORS[fu["grade"]])
 	var font := get_theme_default_font()
 	var shape: Array = S.furn_shape(k)
-	var room := _draw_price(b, ["gold", "+%d" % fu["appeal"], GOLD_COL], 11.0 + _shape_width(shape) * 8) # left of the shape mark
+	var room := _draw_price(b, _cost_seg(k), 11.0 + _shape_width(shape) * 8) # left of the shape mark: what it costs (the card dims when it is short)
 	_draw_name(b, fu["name"], b.size.x - 44 - room)
+	_draw_segs(b, Vector2(40, 33), [["gold", "+%d" % fu["appeal"], GOLD_COL]], b.size.x - 4)
 	_draw_shape_mark(b, shape)
 
 
@@ -3222,7 +3227,7 @@ func _refresh_inn() -> void:
 			_show_page("진열")
 		return
 	inn_room = clampi(inn_room, 0, rooms - 1)
-	for i in 3:
+	for i in 4:
 		inn_room_btns[i].visible = i < rooms
 		inn_room_btns[i].set_pressed_no_signal(i == inn_room)
 	if inn_key != "" and not main.furn_ready(inn_key):
@@ -4594,8 +4599,8 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var give := {} # a trade: good sent -> "have/need"
 	var gets := {} # a trade: what comes back -> its number
 	if trade:
-		for k in S.TRADES[o["monster"]]["get"]:
-			gets[k] = _cell_under(rew, _icon(k), S.RARITY_COLORS[S.mat_rarity(k)], "받음: %s" % _got_name(k))
+		gets["gold"] = _cell_under(rew, _ui("gold"), Color(0.55, 0.42, 0.28), "받는 골드") # a trade pays gold
+		gets["gold"].text = "%d" % S.trade_gold(o["monster"])
 	var haul := {} # material -> the number under its cell
 	var loot_keys: Array = [] if trade else S.MONSTERS[o["monster"]].get("loot", S.REGIONS[region]["loot"]).keys()
 	for m in loot_keys: # the region basic material, then its own
@@ -4816,9 +4821,6 @@ func _refresh_jobs() -> void:
 		if S.is_trade(o):
 			for k in side["give"]:
 				_set_need(side["give"][k], main.have_unit(k), int(S.TRADES[o["monster"]]["give"][k]))
-			var got: Dictionary = S.trade_get(preview)
-			for k in side["gets"]:
-				side["gets"][k].text = "%d" % got[k]
 			return
 		var haul: Dictionary = main.loot_mat_range(preview)
 		for m in side["haul"]:
