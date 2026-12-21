@@ -1648,7 +1648,7 @@ func _refresh_map() -> void:
 const UPGRADE_TREE := {
 	"fridge": "workshop", "stamina_lab": "fridge", "elixir_lab": "fridge", "trade": "",
 	"workshop": "", "forge": "workshop", "forge_size": "forge", "auto_fit": "workshop",
-	"pub": "", "pub_sets": "pub",
+	"pub": "", "set_slots": "pub",
 	"inn": "pub", "inn_rooms": "inn",
 	"supplier": "", "auto_shelf": "",
 }
@@ -1974,6 +1974,8 @@ func _refresh_upgrades() -> void:
 	if pick[0] == "p":
 		_refresh_prod_recipe(pick[1])
 		return
+	if pick.size() < 2:
+		return # nothing picked: the list is empty
 	selected_upgrade = pick[1]
 
 	var u := _upg(selected_upgrade)
@@ -3037,19 +3039,11 @@ func _inn_tab() -> Control:
 		inn_cards[k].set_meta("tip", S.FURNITURE[k]["name"])
 	inv["trash"].tooltip_text = "빼기"
 	inv["trash"].pressed.connect(func(): main.inn_remove(inn_room, inn_sel); inn_sel = -1; refresh())
-	inn_shop_btn = Button.new() # nothing in the pile: the way to the 상점
-	inn_shop_btn.text = "상점"
-	inn_shop_btn.focus_mode = Control.FOCUS_NONE
-	inn_shop_btn.custom_minimum_size = Vector2(0, 42)
-	inn_shop_btn.pressed.connect(func(): main._chip_pressed("상점"))
-	inv["grid"].add_child(inn_shop_btn)
-	inv["grid"].move_child(inn_shop_btn, 0)
 	return box
 
 
 # ---------- 상점: furniture, 장비 상자 and hunt materials for gold (12-21 사용자), the 진열 tab's list frame ----------
 
-var inn_shop_btn: Button
 var shop_pane := {}
 var shop_rows := {}   # item -> its card
 var shop_cat := "f"   # f 가구 · b 상자 · m 재료
@@ -3350,7 +3344,6 @@ func _refresh_inn() -> void:
 		inn_cards[k].visible = own
 		inn_cards[k].set_pressed_no_signal(k == inn_key)
 		inn_cards[k].queue_redraw()
-	inn_shop_btn.visible = not any_owned # an empty list: the way to the 상점
 	if inn_sel >= main.inn_rooms[inn_room]["blocks"].size():
 		inn_sel = -1
 	inn_pane["trash"].visible = inn_sel >= 0
@@ -3372,7 +3365,6 @@ var gym_cards := {}           # piece key -> card
 var gym_merc_cards := {}      # merc id -> card
 var gym_room_btns := []
 var gym_chip_btns := []
-var gym_shop_btn: Button
 
 
 func _gym_tab() -> Control:
@@ -3420,13 +3412,6 @@ func _gym_tab() -> Control:
 			gym_sel = -1
 			refresh())
 		gym_cards[k].set_meta("tip", S.GYM_GEAR[k]["name"])
-	gym_shop_btn = Button.new() # no piece owned: the way to the 상점
-	gym_shop_btn.text = "상점"
-	gym_shop_btn.focus_mode = Control.FOCUS_NONE
-	gym_shop_btn.custom_minimum_size = Vector2(0, 42)
-	gym_shop_btn.pressed.connect(func(): main._chip_pressed("상점"))
-	inv["grid"].add_child(gym_shop_btn)
-	inv["grid"].move_child(gym_shop_btn, 0)
 	inv["trash"].tooltip_text = "빼기"
 	inv["trash"].pressed.connect(func():
 		main.gym_remove(gym_room, gym_sel)
@@ -3603,7 +3588,6 @@ func _refresh_gym() -> void:
 		gym_cards[k].visible = gym_chip == "gear" and own
 		gym_cards[k].set_pressed_no_signal(k == gym_key)
 		gym_cards[k].queue_redraw()
-	gym_shop_btn.visible = gym_chip == "gear" and not any_owned
 	var first := -1
 	for m in main.mercs: # a card a member, only the room's 직업 shown
 		var id: int = m["id"]
@@ -3877,8 +3861,7 @@ func _menu_tab() -> Control:
 	menu_del.offset_bottom = -6
 	menu_del.visible = false
 	menu_del.pressed.connect(func():
-		main.menu_set_remove(main.menu_cur)
-		menu_in_list = true
+		main.menu_set_clear(main.menu_cur) # the 칸 stays, empty
 		menu_key = ""
 		menu_sel = -1
 		refresh())
@@ -3886,19 +3869,32 @@ func _menu_tab() -> Control:
 	# 세트 목록 (12-21 사용자): the right column's first screen; a set picked opens the dish list with 「◀ 세트 목록」 over it
 	var sc: Control = inv["grid"].get_parent()
 	var bv: Control = sc.get_parent()
-	menu_head = HBoxContainer.new()
+	menu_head = HBoxContainer.new() # only the 판매 count now; the back button sits left of the chips
 	menu_head.add_theme_constant_override("separation", 6)
 	bv.add_child(menu_head)
 	bv.move_child(menu_head, 0)
 	menu_back = Button.new()
-	menu_back.text = "◀ 세트 목록"
+	menu_back.text = "◀ 뒤로"
 	menu_back.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed"]: # gold like the board's < > head, so it reads apart from the chips
+		var bsb := _flat(Color(1.0, 0.85, 0.5, 0.12 if st == "normal" else 0.25), Color(0.85, 0.66, 0.34), 3, 1)
+		bsb.content_margin_left = 8
+		bsb.content_margin_right = 8
+		bsb.content_margin_top = 3
+		bsb.content_margin_bottom = 3
+		menu_back.add_theme_stylebox_override(st, bsb)
+	menu_back.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
 	menu_back.pressed.connect(func():
 		menu_in_list = true
 		menu_key = ""
 		menu_sel = -1
 		refresh())
-	menu_head.add_child(menu_back)
+	var bar: Control = inv["bar"]
+	bar.add_child(menu_back)
+	bar.move_child(menu_back, 0)
+	menu_sep = VSeparator.new()
+	bar.add_child(menu_sep)
+	bar.move_child(menu_sep, 1)
 	menu_count = Label.new()
 	menu_count.add_theme_font_size_override("font_size", 12)
 	menu_head.add_child(menu_count)
@@ -3917,11 +3913,11 @@ var menu_in_list := true     # the right column shows the 세트 list (else the 
 var menu_del: Button
 var menu_head: HBoxContainer
 var menu_back: Button
+var menu_sep: VSeparator
 var menu_count: Label
 var menu_set_sc: ScrollContainer
 var menu_set_box: VBoxContainer
 var menu_set_rows := []      # per set: [card, toggle]
-var menu_set_add_btn: Button
 
 
 # The list: a row a 세트 (its dishes small, its price, 판매 toggle) and a [+] at the end.
@@ -3951,17 +3947,6 @@ func _rebuild_menu_sets() -> void:
 			refresh())
 		menu_set_box.add_child(row)
 		menu_set_rows.append([card, tg])
-	menu_set_add_btn = Button.new()
-	menu_set_add_btn.text = "+"
-	menu_set_add_btn.focus_mode = Control.FOCUS_NONE
-	menu_set_add_btn.custom_minimum_size = Vector2(0, 36)
-	menu_set_add_btn.pressed.connect(func():
-		if main.menu_set_add():
-			menu_in_list = false # the new set opens to be filled
-			menu_key = ""
-			menu_sel = -1
-		refresh())
-	menu_set_box.add_child(menu_set_add_btn)
 
 
 func _draw_set_row(b: Button, i: int) -> void:
@@ -3972,14 +3957,19 @@ func _draw_set_row(b: Button, i: int) -> void:
 	var price: int = main.set_price(board)
 	if price > 0:
 		_draw_price(b, ["gold", "%d" % price, GOLD_COL], 6.0)
+	var dishes: Array = S.set_dishes(board) # one small framed cell a dish, spread evenly along the row
+	var cell := 24.0
+	var gap := minf(6.0, (b.size.x - 12.0 - cell * dishes.size()) / (dishes.size() - 1.0)) if dishes.size() > 1 else 0.0
 	var x := 6.0
-	for k in S.set_dishes(board):
+	for k in dishes:
+		var cr := Rect2(x, 18.0, cell, cell)
+		b.draw_rect(cr, RARITY_FILL)
+		b.draw_rect(cr, Color(0.55, 0.42, 0.28), false, 2.0)
 		var tex := _icon(k)
-		if tex == null or x + 20.0 > b.size.x - 6.0:
-			continue
-		var ms := _item_size(tex, Vector2.ONE * 20.0)
-		b.draw_texture_rect(tex, Rect2(Vector2(x, 20.0 + (20.0 - ms.y) / 2.0).round(), ms), false)
-		x += 22.0
+		if tex:
+			var ms := _item_size(tex, Vector2.ONE * (cell - 6.0))
+			b.draw_texture_rect(tex, Rect2((cr.get_center() - ms / 2.0).round(), ms), false)
+		x += cell + gap
 
 
 func _menu_rect(i: int) -> Rect2:
@@ -4099,18 +4089,21 @@ func _refresh_menu() -> void:
 		menu_set_rows[i][0].set_pressed_no_signal(on) # a selling set keeps the picked-card look
 		menu_set_rows[i][0].queue_redraw()
 		menu_set_rows[i][1].set_pressed_no_signal(on)
-		menu_set_rows[i][1].disabled = not on and main.menu_on_count() >= main.menu_set_cap() # the 판매 seats are full
+		var empty: bool = S.set_dishes(main.menu_sets[i]["board"]).is_empty()
+		menu_set_rows[i][1].disabled = not on and (empty or main.menu_on_count() >= main.menu_set_cap()) # empty, or the 판매 seats are full
+		menu_set_rows[i][0].modulate.a = 0.6 if empty else 1.0
 		menu_set_rows[i][1].queue_redraw()
 	menu_set_sc.visible = menu_in_list
 	menu_pane["grid"].get_parent().visible = not menu_in_list
 	menu_pane["bar"].visible = not menu_in_list
 	menu_back.visible = not menu_in_list
+	menu_sep.visible = not menu_in_list
 	menu_count.visible = menu_in_list
 	menu_count.text = "판매 %d/%d" % [main.menu_on_count(), main.menu_set_cap()]
-	menu_del.visible = not menu_in_list and main.menu_sets.size() > 1
+	menu_del.visible = not menu_in_list and not S.set_dishes(main.menu_board).is_empty()
 	var zone: String = MENU_GROUPS[menu_group][1]
 	for i in MENU_GROUPS.size():
-		menu_pane["bar"].get_child(i).set_pressed_no_signal(i == menu_group)
+		menu_pane["bar"].get_child(i + 2).set_pressed_no_signal(i == menu_group) # after 뒤로 and its divider
 	for k in menu_cards:
 		var open: bool = main.unlocked(k) if S.PRODUCTS.has(k) else main.dish_open(k)
 		menu_cards[k].visible = open and S.menu_kind(k) == zone
