@@ -3425,9 +3425,7 @@ func _gym_tab() -> Control:
 	bv.move_child(rooms, 0)
 	for ri in S.ROLES.size():
 		var r: int = ri
-		var rb := _sub_button("")
-		rb.icon = _ui(S.ROLE_ICONS[r])
-		rb.expand_icon = false
+		var rb := _sub_button(["검 훈련장", "활 훈련장", "마법 훈련장"][r])
 		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rb.pressed.connect(func():
 			gym_room = r
