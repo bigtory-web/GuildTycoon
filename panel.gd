@@ -3936,10 +3936,10 @@ func _rebuild_menu_sets() -> void:
 			menu_key = ""
 			menu_sel = -1
 			refresh())
-		card.custom_minimum_size = Vector2(0, 44)
+		card.custom_minimum_size = Vector2(0, 34)
 		var tg := _foot_button(row, "", true) # the same toggle as [자동 제작]: the turning mark left, the word in the middle
 		tg.size_flags_horizontal = Control.SIZE_SHRINK_END
-		tg.custom_minimum_size = Vector2(76, 44)
+		tg.custom_minimum_size = Vector2(76, 34)
 		_button_face(tg, "auto", "판매", true)
 		tg.toggled.connect(func(on: bool):
 			if not main.menu_set_toggle(i):
@@ -3953,18 +3953,19 @@ func _draw_set_row(b: Button, i: int) -> void:
 	if i >= main.menu_sets.size():
 		return
 	var board: Array = main.menu_sets[i]["board"]
-	b.draw_string(get_theme_default_font(), Vector2(6, 15), "세트 %d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.85, 0.8, 0.6))
+	var font := get_theme_default_font()
+	var label := "세트 %d" % (i + 1)
+	b.draw_string(font, Vector2(6, b.size.y / 2.0 + 4.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.85, 0.8, 0.6))
 	var price: int = main.set_price(board)
 	if price > 0:
 		_draw_price(b, ["gold", "%d" % price, GOLD_COL], 6.0)
-	var dishes: Array = S.set_dishes(board) # one small framed cell a dish, spread evenly along the row
+	var dishes: Array = S.set_dishes(board) # right of the name, on its line: one small framed cell a dish
 	var cell := 24.0
-	var gap := minf(6.0, (b.size.x - 12.0 - cell * dishes.size()) / (dishes.size() - 1.0)) if dishes.size() > 1 else 0.0
-	var x := 6.0
+	var gap := 4.0
+	var x := 6.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 10.0
 	for k in dishes:
-		var cr := Rect2(x, 18.0, cell, cell)
-		b.draw_rect(cr, RARITY_FILL)
-		b.draw_rect(cr, Color(0.55, 0.42, 0.28), false, 2.0)
+		var cr := Rect2(x, (b.size.y - cell) / 2.0, cell, cell)
+		b.draw_style_box(_edge_box(Color(0.75, 0.55, 0.3) if S.DISHES.has(k) else _item_edge(k)), cr) # the edit card's own frame (dishes: its tan)
 		var tex := _icon(k)
 		if tex:
 			var ms := _item_size(tex, Vector2.ONE * (cell - 6.0))
