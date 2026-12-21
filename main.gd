@@ -1033,7 +1033,9 @@ var sold_all := {}         # product -> [units, gold] since the start, for the b
 var gps_samples: Array = [] # stats.sales once a real second, last 60 (gold per second)
 var gps_t := 0.0
 var dishes := {}           # dish -> {level: 0 = not learned, slots, sold, gold}
-var menu_board := []       # 호프 메뉴판 cells, MENU_GRID.x × y keys ("" = empty): only what is on it is sold
+var menu_board := []       # the 세트 being looked at: 호프 메뉴판 cells, MENU_GRID.x × y keys ("" = empty)
+var menu_sets := []        # 세트 메뉴 (12-21 사용자): [{"board": cells, "on": 판매 중}]; menu_board is one of these boards
+var menu_cur := 0
 var order_settings := {}   # product -> {auto}: reorder one box once shelf and warehouse are both empty
 var auto_order_t := 1.0
 var today := {}            # running day's ledger: {day, wallet, stats, sold: {product: [n, gold]}, extra: {label: gold}}
@@ -2066,6 +2068,8 @@ func _ready() -> void:
 		and inn_fits(ib, "bed_wood", Vector2i(2, 0)) and not inn_fits(ib, "bed_wood", Vector2i(0, 1)) and not inn_fits([], "bed_wood", Vector2i(0, 4))) # 1인실: a bed anywhere it fits
 	assert(not inn_fits(ib, "deco_plant", Vector2i(-1, 0)) and not inn_fits(ib, "deco_plant", Vector2i(1, 5)))
 	assert(craft_station("bed_straw") == "smith")
+	var sb := ["", "", "", "", "", "", "", "", "", "", "stew", "", "", "", "", "", "", "", "mead", "", "", "", "", "", "", ""]
+	assert(set_dishes(sb) == ["stew", "mead"] and is_equal_approx(set_synergy(sb), 0.0) and is_equal_approx(set_synergy(["beer", "pudding", "jelly_snack", ""]), SET_REGION_BONUS))
 	assert(menu_anchor("side") == 0 and menu_anchor("dessert") == 3 and menu_anchor("food") == 10 and menu_anchor("drink") == 18 and menu_anchor("deco") == MENU_DECO)
 	assert(menu_kind("pudding") == "dessert" and menu_kind("stew") == "food" and menu_kind("herb_salad") == "side" and menu_kind("beer") == "drink")
 	assert(room_price_of([{"key": "bed_straw", "x": 0, "y": 0}, {"key": "deco_plant", "x": 1, "y": 1}, {"key": "deco_plant", "x": 3, "y": 0}]) == INN_BASE + 5 \
@@ -2189,6 +2193,8 @@ func _ready() -> void:
 	menu_board.clear()
 	menu_board.resize(MENU_DECO + 1)
 	menu_board.fill("")
+	menu_sets = [{"board": menu_board, "on": true}]
+	menu_cur = 0
 	posters = [empty_poster(), empty_poster(), empty_poster(), empty_poster()]
 	for k in PRODUCTS:
 		order_settings[k] = {"auto": true, "target": 10} # only unlocked goods get ordered
@@ -4697,17 +4703,17 @@ func dish_open(key: String) -> bool:
 	return rlv("r_" + key) > 0 or dishes[key]["level"] > 0 # taught by recipe research in the 연금실
 
 
-func dish_appeal(key: String) -> int:
-	var a := 0 if DISHES[key].get("drink", false) else menu_deco_appeal() # 데코 on the 메뉴판 lifts every dish and 반찬
+func dish_appeal(key: String, board: Array = menu_board) -> int:
+	var a := 0 if DISHES[key].get("drink", false) else menu_deco_appeal(board) # 데코 on the 메뉴판 lifts every dish and 반찬
 	for x in dishes[key]["slots"]:
 		a += ingredient_appeal(x)
 	return a
 
 
-func dish_price_now(key: String) -> int:
+func dish_price_now(key: String, board: Array = menu_board) -> int:
 	var drink: bool = DISHES[key].get("drink", false)
 	var food := (1.0 if drink else DISH_PRICE_RATE * fest_boost("dish")) * fest_price(key) # the festival poster's ad and 허수아비
-	return maxi(1, int(round((int(DISHES[key]["price"]) + APPEAL_GOLD * (dish_appeal(key) - dish_base_appeal(key))) * food * (1.0 + TROPHY_BONUS * trophy_n("pub" if drink else "dish")))))
+	return maxi(1, int(round((int(DISHES[key]["price"]) + APPEAL_GOLD * (dish_appeal(key, board) - dish_base_appeal(key))) * food * (1.0 + TROPHY_BONUS * trophy_n("pub" if drink else "dish")))))
 
 
 # One serving: the main ingredient and each slot.
@@ -4768,7 +4774,7 @@ static func menu_kind(key: String) -> String:
 	return "drink" if DISHES[key].get("drink", false) else "side" if DISHES[key].get("side", false) else "dessert" if DISHES[key].get("dessert", false) else "food"
 
 
-func on_menu(key: String) -> bool:
+func on_menu(key: String) -> bool: # on the 세트 being looked at
 	return key in menu_board
 
 
@@ -4819,9 +4825,9 @@ func _menu_auto(key: String) -> void: # a newly learned recipe takes the first f
 		menu_board[i] = key
 
 
-func menu_deco_appeal() -> int:
+func menu_deco_appeal(board: Array = menu_board) -> int:
 	var a := 0
-	for k in menu_board:
+	for k in board:
 		if menu_kind(k) == "deco":
 			a += deco_appeal(k)
 	return a
@@ -4878,21 +4884,123 @@ func _served(s: Dictionary) -> void:
 	_emote(c, "love")
 
 
-# A pub guest's order from the 메뉴판 (12-15 사용자): one dish for sure, then each other dish on the board by its appeal
-# (♥ — the 데코 lifts it), then one drink, one 샐러드 and one 디저트. Appealing ones are picked more often.
+# A pub guest orders one 세트 (12-21 사용자 "낱개로 팔지 않아. 다 세트로"): one of those 판매 중 whose ingredients
+# are all in, the dearer ones more often.
 func _order_pub(c: Dictionary) -> void:
-	var foods := _menu_ready("food")
-	if not foods.is_empty():
-		var first := _menu_pick(foods)
-		_cook_order(c, first)
-		for k in foods:
-			var a := float(dish_appeal(k))
-			if k != first and dish_ready(k) and randf() < clampf(a / (a + 10.0), 0.1, 0.8):
-				_cook_order(c, k)
-	for zone in ["drink", "side", "dessert"]:
-		var ks := _menu_ready(zone)
-		if not ks.is_empty():
-			_cook_order(c, _menu_pick(ks))
+	var ready := menu_sets.filter(func(s): return s["on"] and set_ready(s["board"]))
+	if ready.is_empty():
+		return
+	var w := {}
+	for i in ready.size():
+		w[str(i)] = 2.0 + set_price(ready[i]["board"])
+	_serve_set(c, ready[int(weighted_pick(w, randf()))]["board"])
+
+
+# ---------- 세트 메뉴 (12-21 사용자): a 메뉴판 is one 세트; many of them in a list, only those 판매 중 are ordered ----------
+const SET_REGION_BONUS := 0.1 # 같은 지역 요리 2개마다 (12-21 사용자: 시너지는 일단 이것만; 맛 is for later, here only)
+const MENU_SETS_MAX := 30
+
+
+func menu_set_cap() -> int: # 판매 중 at once: E 2 · D 3 · C 4 · B 5
+	return rep_level() + 1
+
+
+func menu_on_count() -> int:
+	return menu_sets.filter(func(s): return s["on"]).size()
+
+
+static func set_dishes(board: Array) -> Array:
+	return board.filter(func(k): return k != "" and DISHES.has(k))
+
+
+static func set_synergy(board: Array) -> float:
+	var n := {}
+	for k in set_dishes(board):
+		var r: String = DISHES[k]["region"]
+		n[r] = int(n.get(r, 0)) + 1
+	var s := 0.0
+	for r in n:
+		s += int(n[r]) / 2 * SET_REGION_BONUS
+	return s
+
+
+func set_needs(board: Array) -> Dictionary:
+	var out := {}
+	for k in set_dishes(board):
+		var nd := dish_needs(k)
+		for x in nd:
+			out[x] = int(out.get(x, 0)) + int(nd[x])
+	return out
+
+
+func set_ready(board: Array) -> bool:
+	var ds := set_dishes(board)
+	return not ds.is_empty() and ds.all(func(k): return dish_open(k) and in_season(k)) and _have_all(set_needs(board))
+
+
+func set_price(board: Array) -> int:
+	var g := 0
+	for k in set_dishes(board):
+		g += dish_price_now(k, board)
+	return int(round(g * (1.0 + set_synergy(board))))
+
+
+func _serve_set(c: Dictionary, board: Array) -> void:
+	var g := set_price(board)
+	var ds := set_dishes(board)
+	for k in ds:
+		_plate(k)
+		dishes[k]["sold"] += 1
+		records["dish"] += 1
+		audit["pub"] += 1 # 호프 판매 수: each dish or drink served (승급 조건, 12-17)
+	dishes[ds[0]]["gold"] += g
+	staff_act["staff_bartender"] = STAFF_ACT
+	wallet += g
+	stats["sales"] += g
+	_add_extra("요리 매출", g)
+	_merc_use(c, g)
+	var face: String = ds.filter(func(k): return menu_kind(k) == "food").front() if ds.any(func(k): return menu_kind(k) == "food") else ds[0]
+	_served({"guest": c, "icon": "dish_" + face, "text": "+%dG" % g})
+	c["served"] = true
+	_hop(c)
+	if randf() < 0.3:
+		_emote(c, ["happy", "drunk", "music"].pick_random())
+
+
+func menu_set_pick(i: int) -> void:
+	if i >= 0 and i < menu_sets.size():
+		menu_cur = i
+		menu_board = menu_sets[i]["board"]
+
+
+func menu_set_add() -> bool:
+	if menu_sets.size() >= MENU_SETS_MAX:
+		return false
+	var b := []
+	b.resize(MENU_DECO + 1)
+	b.fill("")
+	menu_sets.append({"board": b, "on": false})
+	menu_set_pick(menu_sets.size() - 1)
+	save_game()
+	return true
+
+
+func menu_set_toggle(i: int) -> bool:
+	if i < 0 or i >= menu_sets.size() or not menu_sets[i]["on"] and menu_on_count() >= menu_set_cap():
+		return false
+	menu_sets[i]["on"] = not menu_sets[i]["on"]
+	save_game()
+	return true
+
+
+func menu_set_remove(i: int) -> void: # its 데코 goes back to the warehouse; one 세트 always stays
+	if i < 0 or i >= menu_sets.size() or menu_sets.size() <= 1:
+		return
+	for k in menu_sets[i]["board"]:
+		_menu_drop(k)
+	menu_sets.remove_at(i)
+	menu_set_pick(clampi(menu_cur if menu_cur < i else menu_cur - 1, 0, menu_sets.size() - 1))
+	save_game()
 
 
 func _menu_pick(keys: Array) -> String:
@@ -6737,7 +6845,7 @@ func save_game() -> void:
 			"orders": orders, "stats": stats, "game_time": game_time, "red_days": red_days, "next_due_day": next_due_day,
 			"research": research_lv, "researching": researching, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "region_day": region_day, "learned_recipes": learned_recipes, 
 			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "cut5_v": 1, "cut6_v": 1, "trade_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 4, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
-			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
+			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "menu_sets": menu_sets, "menu_cur": menu_cur, "order_settings": order_settings, "displays": displays, "furniture": furniture, "inn_rooms": inn_rooms,
 			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread, "reports": reports, "reports_unread": reports_unread, "fall_v": 1, "gear_bag": gear_bag, "gear_shop": gear_shop, "drop_v": 1, "gear_v": 5, "applicants": applicants, "applied": applied, "boxes": boxes}))
 		f.close()
 		if not ok: # disk full: the good save stays
@@ -7222,6 +7330,24 @@ func load_game() -> void:
 			var d = saved_dishes.get(k)
 			if dish_open(k) and (not d is Dictionary or bool(d.get("on", true))):
 				_menu_auto(k)
+	var saved_sets = data.get("menu_sets")
+	if saved_sets is Array and not saved_sets.is_empty(): # 세트 메뉴 (12-21); an older save keeps its one board as 세트 1, 판매 중
+		menu_sets = []
+		for s in saved_sets:
+			var b := []
+			b.resize(MENU_DECO + 1)
+			b.fill("")
+			var sb = s.get("board") if s is Dictionary else null
+			if sb is Array and sb.size() == b.size():
+				for i in b.size():
+					var mk := str(sb[i])
+					if mk != "" and menu_kind(mk) == menu_zone(i) and b[menu_anchor(menu_zone(i))] == "":
+						b[menu_anchor(menu_zone(i))] = mk
+			menu_sets.append({"board": b, "on": bool(s.get("on", false)) if s is Dictionary else false})
+		for i in range(menu_sets.size() - 1, -1, -1): # more 판매 중 than the rank allows: the last ones rest
+			if menu_on_count() > menu_set_cap():
+				menu_sets[i]["on"] = false
+		menu_set_pick(clampi(int(data.get("menu_cur", 0)), 0, menu_sets.size() - 1))
 	if not data.has("records"): # older save: what it has counted so far
 		records["sold"] = sold_total.values().reduce(func(acc, v): return acc + int(v), 0)
 		records["dish"] = dishes.keys().filter(func(k): return not DISHES[k].get("drink", false)).reduce(func(acc, k): return acc + int(dishes[k]["sold"]), 0)
