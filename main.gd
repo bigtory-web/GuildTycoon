@@ -966,7 +966,7 @@ var upgrades := {
 
 	"inn": {"label": "다락방", "desc": "2층 왼쪽에 여관: 하루 마감 때 침대마다 (8G + 방 매력도)를 받음", "base": 400.0, "mult": 1.0, "max": 1, "level": 0},
 	"set_slots": {"label": "세트 칸", "desc": "호프 세트 칸 +1", "base": 500.0, "mult": 2.0, "max": 3, "level": 0},
-	"inn_rooms": {"label": "여관 확장", "desc": "여관 방 +1", "base": 800.0, "mult": 2.5, "max":  3, "level": 0},
+	"inn_rooms": {"label": "여관 확장", "desc": "여관 방 +1", "base": 800.0, "mult": 2.5, "max":  2, "level": 0},
 }
 var wallet := START_WALLET:
 	set(v): # the day's receipt counts every gold in and out (today has the keys once a day has started)
@@ -997,7 +997,7 @@ var trophies := []        # trophies won, in order: "shop_1" … "inn_3", "rank_
 var name_rect := Rect2()  # the guild name in the top band: tap for the 승급 card
 var gold_icon_pos := Vector2.ZERO # centre of the header's gold icon, in main's canvas coords
 var furniture := {}        # furniture key -> pieces made and not placed in a room
-var inn_rooms := [{"blocks": []}, {"blocks": []}, {"blocks": []}, {"blocks": []}] # 방1..방4: {"blocks": [{"key", "x", "y"}]} (only inn_room_count() are open)
+var inn_rooms := [{"blocks": []}, {"blocks": []}, {"blocks": []}] # 방1..방3: {"blocks": [{"key", "x", "y"}]} (only inn_room_count() are open)
 var researching := {}      # {"key", "t"}: what the lab is working on and the seconds left
 var audit := {"sold": 0, "jobs": 0, "pub": 0, "gold": 0, "days": 0} # counted since the last promotion, for the inspector
 var next_audit_day := 1 + AUDIT_EVERY
@@ -1155,7 +1155,7 @@ func rank_name() -> String:
 # Can this upgrade be bought at the current guild rank? (owned levels always stay)
 const GOODS_REGION := {"cold": "snow", "hot": "dragon"} # 얼음·화염 goods come once this region is open
 # Room that grows by itself, not bought (2026-12-13 사용자): one level at each guild rank listed (E 1 · D 2 · C 3 · B 4 · A 5);
-const RANK_GIFTS := {"forge_size": [2, 3, 4], "inn_rooms": [2, 3, 4]}
+const RANK_GIFTS := {"forge_size": [2, 3, 4], "inn_rooms": [2, 3]} # 방 3개까지 (12-21 사용자: 3층 왼쪽은 훈련장)
 
 
 func gift_level(k: String) -> int:
@@ -2755,6 +2755,8 @@ func cheat(id: int) -> void:
 			for u in upgrades: # 길드 관리 too
 				upgrades[u]["level"] = upgrades[u]["max"]
 			_pad_sets()
+			for k in GYM_GEAR: # 훈련장 기구 to try (12-21 사용자)
+				gym_owned[k] = int(gym_owned.get(k, 0)) + 3
 			for r in REGIONS: # every region open, at S with its deep area (2026-12-12 사용자: "최고로 보고 싶어")
 				if not r in unlocked_regions:
 					unlocked_regions.append(r)
@@ -7449,7 +7451,7 @@ func load_game() -> void:
 		if GYM_GEAR.has(str(gk)):
 			gym_owned[str(gk)] = int(saved_owned[gk])
 	var saved_rooms = data.get("inn_rooms", [])
-	for r in mini(saved_rooms.size() if saved_rooms is Array else 0, inn_rooms.size()):
+	for r in (saved_rooms.size() if saved_rooms is Array else 0): # an old 방4 empties into the pile below
 		for b in (saved_rooms[r].get("blocks", []) if saved_rooms[r] is Dictionary else []):
 			var fk := str(b.get("key", "")) if b is Dictionary else ""
 			if not FURNITURE.has(fk):
@@ -7463,7 +7465,7 @@ func load_game() -> void:
 				else:
 					bx = clampi(bx, 0, INN_GRID.x - 1)
 					by = clampi(by, 0, INN_GRID.y - 1)
-			if inn_fits(inn_rooms[r]["blocks"], fk, Vector2i(bx, by)) and not (FURNITURE[fk]["bed"] and room_beds(r) >= INN_BEDS):
+			if r < inn_rooms.size() and inn_fits(inn_rooms[r]["blocks"], fk, Vector2i(bx, by)) and not (FURNITURE[fk]["bed"] and room_beds(r) >= INN_BEDS):
 				inn_rooms[r]["blocks"].append({"key": fk, "x": bx, "y": by})
 			else: # no longer fits: back to the pile, never lost
 				furniture[fk] = int(furniture.get(fk, 0)) + 1
