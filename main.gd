@@ -51,7 +51,7 @@ const SLOT_W := 34.0       # one display (shelf / cabinet / chest / rack) per sl
 const DESK := Rect2(98, 518, 48, 30) # where the desk stood (gone 2026-12-12 사용자): loot sellers still stop here, effects still land here
 # upgrade tree (drawn by panel.gd): a child can only be bought once its parent has a level
 const UPGRADE_PARENT := {
-		"inn": "pub", "inn_rooms": "inn", "fridge": "workshop", "stamina_lab": "fridge", "elixir_lab": "fridge"}
+		"inn": "pub", "inn_rooms": "inn", "set_slots": "pub", "fridge": "workshop", "stamina_lab": "fridge", "elixir_lab": "fridge"}
 const SLOT_PROPS := {"shelf": "shelf", "fridge": "cabinet_mana", "freezer": "chest_ice", "forge": "rack_weapon", "cold": "shelf_cold", "hot": "shelf_hot"}
 const SHOP_ORDER := ["shelf"] # the 1층 displays drawn side by side (얼음·화염 매대 gone 12-20: every good goes on the one 매대)
 const MAX_QUEUE := 10 # shoppers inside at once: the rest of an hour's group waits outside until one leaves
@@ -496,7 +496,7 @@ const UPGRADE_REP := {"pub": 1, "workshop": 1, "inn": 2, "trade": 2}
 # key -> [시설, [단계마다 필요한 길드 등급 0 F · 1 E · 2 D · 3 C · 4 B]] (12-15: 시설 등급 없앰, 연구는 [길드] 한 묶음)
 const UPGRADE_FAC := {
 	"supplier": ["shop", [0, 1, 1, 2]], "auto_shelf": ["shop", [4]],
-	"pub": ["pub", [0]],
+	"pub": ["pub", [0]], "set_slots": ["pub", [2, 3, 4]],
 	"inn": ["inn", [0]],
 }
 # 공간 보상(RANK_GIFTS)도 그 시설 등급으로 (2026-12-14 사용자; 2026-12-15: 게시판 확장 제거)
@@ -965,6 +965,7 @@ var upgrades := {
 	"forge_size": {"label": "대장간 확장", "desc": "마네킹 +1 (장비 세트 하나 더)", "base": 400.0, "mult": 3.0, "max": 3, "level": 0},
 
 	"inn": {"label": "다락방", "desc": "2층 왼쪽에 여관: 하루 마감 때 침대마다 (8G + 방 매력도)를 받음", "base": 400.0, "mult": 1.0, "max": 1, "level": 0},
+	"set_slots": {"label": "세트 칸", "desc": "호프 세트 칸 +1", "base": 500.0, "mult": 2.0, "max": 3, "level": 0},
 	"inn_rooms": {"label": "여관 확장", "desc": "여관 방 +1", "base": 800.0, "mult": 2.5, "max":  3, "level": 0},
 }
 var wallet := START_WALLET:
@@ -2341,6 +2342,7 @@ func _ready() -> void:
 	menu_board.fill("")
 	menu_sets = [{"board": menu_board, "on": true}]
 	menu_cur = 0
+	_pad_sets()
 	posters = [empty_poster(), empty_poster(), empty_poster(), empty_poster()]
 	for k in PRODUCTS:
 		order_settings[k] = {"auto": true, "target": 10} # only unlocked goods get ordered
@@ -2752,6 +2754,7 @@ func cheat(id: int) -> void:
 				fest_known[k] = true
 			for u in upgrades: # 길드 관리 too
 				upgrades[u]["level"] = upgrades[u]["max"]
+			_pad_sets()
 			for r in REGIONS: # every region open, at S with its deep area (2026-12-12 사용자: "최고로 보고 싶어")
 				if not r in unlocked_regions:
 					unlocked_regions.append(r)
@@ -2867,6 +2870,7 @@ func buy(key: String) -> void:
 	wallet -= c
 	u["level"] += 1
 	_bump("upg:" + key)
+	_pad_sets()
 	_sync_displays() # storage upgrades add display slots
 	save_game()
 
@@ -5047,7 +5051,7 @@ func _order_pub(c: Dictionary) -> void:
 
 # ---------- 세트 메뉴 (12-21 사용자): a 메뉴판 is one 세트; many of them in a list, only those 판매 중 are ordered ----------
 const SET_REGION_BONUS := 0.1 # 같은 지역 요리 2개마다 (12-21 사용자: 시너지는 일단 이것만; 맛 is for later, here only)
-const MENU_SETS_MAX := 30
+const SET_SLOTS := 3 # 세트 칸 at the start; 연구 [세트 칸] adds one a level (12-21 사용자: [+] 없이 빈 칸만, 연구로)
 
 
 func menu_set_cap() -> int: # 판매 중 at once: E 2 · D 3 · C 4 · B 5
@@ -5122,33 +5126,33 @@ func menu_set_pick(i: int) -> void:
 		menu_board = menu_sets[i]["board"]
 
 
-func menu_set_add() -> bool:
-	if menu_sets.size() >= MENU_SETS_MAX:
-		return false
-	var b := []
-	b.resize(MENU_DECO + 1)
-	b.fill("")
-	menu_sets.append({"board": b, "on": false})
-	menu_set_pick(menu_sets.size() - 1)
-	save_game()
-	return true
+func menu_slot_count() -> int:
+	return SET_SLOTS + lv("set_slots")
+
+
+func _pad_sets() -> void: # empty 세트 칸 up to what the research allows
+	while menu_sets.size() < menu_slot_count():
+		var b := []
+		b.resize(MENU_DECO + 1)
+		b.fill("")
+		menu_sets.append({"board": b, "on": false})
 
 
 func menu_set_toggle(i: int) -> bool:
-	if i < 0 or i >= menu_sets.size() or not menu_sets[i]["on"] and menu_on_count() >= menu_set_cap():
+	if i < 0 or i >= menu_sets.size() or not menu_sets[i]["on"] and (menu_on_count() >= menu_set_cap() or set_dishes(menu_sets[i]["board"]).is_empty()):
 		return false
 	menu_sets[i]["on"] = not menu_sets[i]["on"]
 	save_game()
 	return true
 
 
-func menu_set_remove(i: int) -> void: # its 데코 goes back to the warehouse; one 세트 always stays
-	if i < 0 or i >= menu_sets.size() or menu_sets.size() <= 1:
+func menu_set_clear(i: int) -> void: # empties the 칸 (it stays); its 데코 goes back to the warehouse
+	if i < 0 or i >= menu_sets.size():
 		return
 	for k in menu_sets[i]["board"]:
 		_menu_drop(k)
-	menu_sets.remove_at(i)
-	menu_set_pick(clampi(menu_cur if menu_cur < i else menu_cur - 1, 0, menu_sets.size() - 1))
+	menu_sets[i]["board"].fill("")
+	menu_sets[i]["on"] = false
 	save_game()
 
 
@@ -7515,6 +7519,7 @@ func load_game() -> void:
 		for i in range(menu_sets.size() - 1, -1, -1): # more 판매 중 than the rank allows: the last ones rest
 			if menu_on_count() > menu_set_cap():
 				menu_sets[i]["on"] = false
+		_pad_sets()
 		menu_set_pick(clampi(int(data.get("menu_cur", 0)), 0, menu_sets.size() - 1))
 	if not data.has("records"): # older save: what it has counted so far
 		records["sold"] = sold_total.values().reduce(func(acc, v): return acc + int(v), 0)
