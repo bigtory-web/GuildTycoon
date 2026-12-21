@@ -2581,7 +2581,7 @@ func _update_chips() -> void:
 	if receipts_unread > 0:
 		list.append(["tab_receipt", "영수증 %d" % receipts_unread, Color(0.95, 0.8, 0.35), "영수증"])
 	if reports_unread > 0: # 의뢰 보고서 (2026-12-18 사용자)
-		list.append(["tab_post", "보고서 %d" % reports_unread, Color(0.95, 0.8, 0.35), "보고서"])
+		list.append(["tab_post", "보고서 %d" % reports_unread, Color(0.95, 0.8, 0.35), "의뢰"] # 보고서 탭은 없어지고 의뢰 [보고서] 버튼으로 (12-21))
 	if box_count() > 0: # 장비 상자 waiting to be opened (12-19 사용자 "하단 허드에도")
 		list.append(["gbox_%d" % boxes.keys().map(func(k): return int(k.get_slice("@", 1))).max(), "상자 %d" % box_count(), Color(0.95, 0.8, 0.35), "상자"])
 	var sig := str(list)
