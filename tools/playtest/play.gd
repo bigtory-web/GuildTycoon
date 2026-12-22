@@ -130,8 +130,7 @@ func _b_play() -> void:
 	# 상점: 상자, 훈련장
 	if shop_open():
 		if B_STYLE in ["all", "nogym", "lazy"]:
-			if TBM in ["shop", "combo", "gate"]: _b_stock(reserve - 2.0 * b_fee)
-			else: _b_boxes(reserve - 2.0 * b_fee)
+			_b_stock(reserve - 2.0 * b_fee)
 		if B_STYLE in ["all", "nobox", "lazy"]: _b_gym(reserve)
 	while not boxes.is_empty():
 		var got := open_box(boxes.keys()[0])
@@ -165,21 +164,6 @@ func _b_wear() -> void:
 					best = up
 					at = [m["id"], part, k]
 		if not at.is_empty(): moved = equip(at[0], at[1], at[2])
-
-func _b_boxes(reserve: float) -> void:
-	# 빈 칸이나 낮은 지역 장비가 남아 있으면 가장 먼 지역 상자를 삼
-	var reg: String = FORGE_REGION_ORDER.filter(func(k): return region_open(k))[-1]
-	var tier := FORGE_REGION_ORDER.find(reg) + 1
-	var need := mercs.any(func(m): return GEAR_PARTS.any(func(p): return part_tier(m, p) < tier or gear_stage(worn(m, p)) == 0))
-	if not need: return
-	for t in [2, 1, 0]:
-		var it := "b:%s@%d" % [reg, t]
-		if wallet >= shop_price(it) + reserve + 100.0 and (t < 2 or wallet > shop_price(it) * 2.0):
-			var g := shop_price(it)
-			if shop_buy(it):
-				b_d["boxbuy"] += 1
-				b_d["boxG"] += g
-			return
 
 func _b_gym(reserve: float) -> void:
 	if not gym_open(): return
@@ -223,7 +207,7 @@ func _b_jobs() -> void:
 			var i := FORGE_REGION_ORDER.find(md["region"])
 			var v := 0.0
 			for mat in hunt_haul(h["monster"]): v += mat_haul(mat) * int(MATERIALS[mat]["price"])
-			if md.get("deep", false): v += BOX_CHANCE * 830.0 * (i + 1)
+			if md.get("deep", false): v += BOX_CHANCE * 370.0 * (i + 1)
 			if region_grade(md["region"]) < GRADES.size() - 1: v += 120.0 * (i + 1)
 			var sc := (ps * v - member_fee(h["monster"]) * team.size()) / (job_time(h) + REST_TIME)
 			if tb_gate_need(h["monster"]): sc += (900.0 * (i + 1) * maxf(ps, 0.15)) / (job_time(h) + REST_TIME)
@@ -330,7 +314,6 @@ var b_fee := 0.0
 var b_plan_t := 0.0
 var b_party := {}
 var b_buys := {"n": 0, "G": 0, "roll": 0}
-var b_stock := []
 
 # t번째 조: 같은 자리의 사람과 바로 다음 사람을 바꿔 보며 성공률이 가장 높은 조합 (by를 바꿔 다음 조가 남은 사람을 씀)
 func _b_pick(by: Array, t: int, job: Dictionary, team: Array) -> Array:
@@ -352,22 +335,12 @@ func _b_pick(by: Array, t: int, job: Dictionary, team: Array) -> Array:
 			by[i].insert(t, best[i])
 	return best
 
-# 장비를 파는 상점: 여섯 점 진열, [새로 뽑기] 50G (지원자와 같은 방식). 값 = 하 150 · 중 300 · 상 700 × 지역 순번
-func _b_new_stock() -> void:
-	b_stock = []
-	var open := FORGE_REGION_ORDER.filter(func(k): return region_open(k))
-	for i in 6:
-		var part: String = GEAR_PARTS.pick_random()
-		var ri: int = open.size() if randf() < 0.7 else 1 + randi() % open.size()
-		var k := gear_key(part_key(part, ri, randi() % 3), [0, 2].pick_random() if part == "weapon" else randi() % 3, _roll([45, 40, 15]))
-		b_stock.append(k)
-
+# 상점 장비: 골드당 전투력이 가장 많이 오르는 것, 살 만한 것이 없고 돈이 넉넉하면 [새로 뽑기]
 func _b_stock(reserve: float) -> void:
-	if b_stock.is_empty(): _b_new_stock()
 	var best := 0.0
 	var at := ""
-	for k in b_stock:
-		var g: int = [150, 300, 700][gear_stage(k)] * (gear_grade(k) + 1)
+	for k in shop_gear:
+		var g: int = shop_price("e:" + k)
 		if wallet < g + reserve + 100.0: continue
 		var part: String = PRODUCTS[gear_base(k)]["gear"]
 		for m in mercs:
@@ -379,21 +352,17 @@ func _b_stock(reserve: float) -> void:
 				best = up
 				at = k
 	if at != "":
-		var g: int = [150, 300, 700][gear_stage(at)] * (gear_grade(at) + 1)
-		wallet -= g
-		_add_extra("상점", -g)
-		b_stock.erase(at)
-		gear_bag[at] = int(gear_bag.get(at, 0)) + 1
+		var g: int = shop_price("e:" + at)
+		shop_buy("e:" + at)
+		_b_wear()
 		b_buys["n"] += 1
 		b_buys["G"] += g
 		b_d["boxbuy"] += 1
 		b_d["boxG"] += g
 		b_d["use"] += 1
 	elif wallet > reserve + 1000.0 * unlocked_regions.size():
-		wallet -= 50.0
-		_add_extra("상점", -50)
+		reroll_shop_gear()
 		b_buys["roll"] += 1
-		_b_new_stock()
 
 # 전투력에서 레벨·장비·훈련이 맡는 몫(%)
 func _b_share() -> Dictionary:
