@@ -2164,7 +2164,8 @@ func _rebuild_reports() -> void:
 			hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			hb.add_child(hl)
 			h.add_child(hb)
-		var loot := HBoxContainer.new() # the loot, icon then ×n
+		var loot := HFlowContainer.new() # the loot, icon then ×n (wraps; under the first line when it is more than two)
+		loot.add_theme_constant_override("v_separation", 2)
 		loot.add_theme_constant_override("separation", 8)
 		loot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		loot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2210,7 +2211,16 @@ func _rebuild_reports() -> void:
 		var rbox: String = str(r.get("box", "")) # a 상자 the hunt brought (old reports have none)
 		if rbox != "":
 			_frame_cell(loot, _box_tex(rbox), _box_edge(rbox), "장비 상자", 22.0)
-		h.add_child(loot)
+		if loot.get_child_count() > (2 if hps.size() < 2 else 0): # a fight row has no room left on its first line (the four cells take ~250 px): its loot goes under it; a trade row keeps up to two
+			var row: Control = h.get_parent()
+			var two := VBoxContainer.new()
+			two.add_theme_constant_override("separation", 2)
+			row.remove_child(h)
+			row.add_child(two)
+			two.add_child(h)
+			two.add_child(loot)
+		else:
+			h.add_child(loot)
 
 
 # Left: one short row a day (today so far on top, then the closed days, newest first). Right: the picked day in full.
@@ -3095,7 +3105,7 @@ func _inn_tab() -> Control:
 
 var shop_pane := {}
 var shop_rows := {}   # item -> its card
-var shop_cat := "f"   # f 가구 · b 상자 · m 재료
+var shop_cat := "f"   # f 가구 · e 장비 · m 재료 · g 기구
 var shop_sel := ""
 
 
@@ -3104,7 +3114,7 @@ func _shop_tab() -> Control:
 	box.name = "상점"
 	var inv := _std_tab(box)
 	shop_pane = inv
-	for c in [["f", "가구"], ["b", "상자"], ["m", "재료"], ["g", "기구"]]:
+	for c in [["f", "가구"], ["e", "장비"], ["m", "재료"], ["g", "기구"]]:
 		var cat: String = c[0]
 		var cb := _sub_button(c[1])
 		cb.set_meta("cat", cat)
@@ -3112,11 +3122,26 @@ func _shop_tab() -> Control:
 		inv["bar"].add_child(cb)
 	inv["price"].get_parent().get_child(0).texture = _ui("cost") # what I pay
 	inv["fx"] = _chip(inv["body"], "gold", "숙박비")
+	inv["fx2"] = _chip(inv["body"], "atk") # a piece of 장비 shows its 체력 and 공격 in these two, as in the 길드원 > 장비 card
 	inv["own"] = _chip(inv["body"], "box", "가진 수")
+	var stars := Control.new()
+	stars.custom_minimum_size = Vector2(0, 14)
+	stars.draw.connect(func():
+		if shop_sel.begins_with("e:"):
+			_draw_stars(stars, Vector2(2, 2), shop_sel.substr(2), 10.0, 150.0))
+	inv["body"].add_child(stars)
+	inv["body"].move_child(stars, inv["fx"].get_parent().get_index())
+	inv["stars"] = stars
 	inv["buy"] = _foot_button(inv["foot"], "사기")
 	inv["buy"].pressed.connect(func():
 		if main.shop_buy(shop_sel):
 			refresh())
+	inv["reroll"] = _foot_button(inv["foot"], "") # six new pieces for a fee, as the 고용 page's
+	_button_face(inv["reroll"], "gold", "새로 뽑기 %d" % S.REROLL_FEE)
+	inv["reroll"].pressed.connect(func():
+		shop_sel = ""
+		main.reroll_shop_gear()
+		refresh())
 	return box
 
 
@@ -3125,8 +3150,8 @@ func _shop_parts(item: String) -> Dictionary: # picture, name, edge, own count f
 	match item.left(2):
 		"f:":
 			return {"tex": _top_tex(k, _furn_tex(k)), "name": S.FURNITURE[k]["name"], "edge": S.RARITY_COLORS[S.FURNITURE[k]["grade"]], "own": int(main.furniture.get(k, 0))}
-		"b:":
-			return {"tex": _box_tex(k), "name": S.REGIONS[k.get_slice("@", 0)]["name"], "edge": _box_edge(k), "own": int(main.boxes.get(k, 0))}
+		"e:":
+			return {"tex": _icon(S.gear_base(k)), "name": S.gear_stats(k)["name"], "edge": _gear_edge(k), "own": int(main.gear_bag.get(k, 0))}
 		"g:":
 			return {"tex": _icon(k), "name": S.GYM_GEAR[k]["name"], "edge": Color(0.55, 0.42, 0.28), "own": int(main.gym_owned.get(k, 0))}
 	return {"tex": _icon(k), "name": S.MATERIALS[k]["name"], "edge": _item_edge(k), "own": int(main.materials.get(k, 0))}
@@ -3134,10 +3159,17 @@ func _shop_parts(item: String) -> Dictionary: # picture, name, edge, own count f
 
 func _draw_shop_card(b: Button, item: String) -> void:
 	var pt := _shop_parts(item)
-	_card_icon(b, pt["tex"], pt["edge"])
+	if item.begins_with("e:"):
+		_gear_card_icon(b, item.substr(2)) # the 장비 card's picture, edge and gold stars
+	else:
+		_card_icon(b, pt["tex"], pt["edge"])
 	var room := _draw_price(b, ["cost", "%d" % S.shop_price(item), GOLD_COL], 6.0)
-	_draw_name(b, pt["name"], b.size.x - 44 - room)
-	if item.begins_with("f:"):
+	_draw_name(b, pt["name"], b.size.x - 44 - room - (14 if item.begins_with("e:") else 0))
+	if item.begins_with("e:"):
+		var gk := item.substr(2)
+		_draw_role(b, Vector2(b.size.x - 30 - room, 4), S.gear_role(gk))
+		_draw_segs(b, Vector2(40, 33), _gear_segs(S.gear_stats(gk)), b.size.x - 4)
+	elif item.begins_with("f:"):
 		_draw_segs(b, Vector2(40, 33), [["gold", "+%d" % S.FURNITURE[item.substr(2)]["appeal"], GOLD_COL]], b.size.x - 4)
 	elif item.begins_with("m:"):
 		_draw_segs(b, Vector2(40, 33), [["box", "×%d" % S.SHOP_MAT_PACK, Color.WHITE]], b.size.x - 4)
@@ -3166,17 +3198,42 @@ func _refresh_shop() -> void:
 	for cb in p["bar"].get_children():
 		cb.set_pressed_no_signal(cb.get_meta("cat", "") == shop_cat)
 		cb.visible = cb.get_meta("cat", "") != "g" or main.gym_open() # [기구] opens with the 훈련장
+	for k in shop_rows.keys(): # sold or re-rolled pieces leave the list
+		if not k in items:
+			shop_rows[k].queue_free()
+			shop_rows.erase(k)
 	if not shop_sel in items or shop_sel.left(1) != shop_cat:
 		shop_sel = first
 	var has: bool = shop_sel != ""
-	p["info"].visible = has
+	var is_e: bool = shop_cat == "e"
+	p["info"].visible = has or is_e
+	p["reroll"].visible = is_e # still there with no piece left (12-23)
+	p["reroll"].disabled = main.wallet < S.REROLL_FEE
+	p["reroll"].set_meta("label", "새로 뽑기 %d" % S.REROLL_FEE)
+	var info_v: Control = p["info"].get_child(0)
+	for ch in info_v.get_children(): # an empty list leaves the card blank, but its foot ([새로 뽑기]) stays
+		ch.visible = has or ch == p["foot"] or ch.is_ancestor_of(p["foot"]) or (ch.size_flags_vertical & Control.SIZE_EXPAND) != 0
+	p["buy"].visible = has
+	for ch in p["body"].get_children(): # the chips and stars under the head (the body itself stays: it holds the foot down)
+		ch.visible = has
 	if not has:
 		return
 	var pt := _shop_parts(shop_sel)
 	_pane_head(p, pt["tex"], pt["name"], "", false, pt["edge"])
 	p["price"].text = "%dG" % S.shop_price(shop_sel)
-	p["fx"].get_parent().visible = shop_sel.begins_with("f:") or shop_sel.begins_with("g:")
-	if shop_sel.begins_with("f:"):
+	p["stars"].visible = shop_sel.begins_with("e:")
+	p["stars"].queue_redraw()
+	p["fx"].get_parent().visible = shop_sel.begins_with("f:") or shop_sel.begins_with("g:") or shop_sel.begins_with("e:")
+	p["fx2"].get_parent().visible = false
+	if shop_sel.begins_with("e:"):
+		var gs: Array = _gear_segs(S.gear_stats(shop_sel.substr(2))) # 체력 first, then 공격
+		for fi in 2:
+			var fl: Label = p["fx"] if fi == 0 else p["fx2"]
+			fl.get_parent().visible = fi < gs.size()
+			if fi < gs.size():
+				fl.get_parent().get_child(0).texture = _ui(gs[fi][0])
+				fl.text = gs[fi][1]
+	elif shop_sel.begins_with("f:"):
 		p["fx"].get_parent().get_child(0).texture = _ui("gold")
 		p["fx"].text = "+%dG" % S.FURNITURE[shop_sel.substr(2)]["appeal"]
 	elif shop_sel.begins_with("g:"): # a training piece: 체력 or 공격 a day
