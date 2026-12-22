@@ -769,15 +769,15 @@ const MONSTERS := {
 	"kobold": {"name": "코볼트", "region": "mine", "power": 4, "count": [10, 40], "loot": {"ore": 1, "mushroom": 1}},
 	"skeleton": {"name": "해골 광부", "region": "mine", "power": 5, "count": [10, 30], "loot": {"ore": 1, "bone": 1}},
 	"cave_spider": {"name": "동굴 거미", "region": "mine", "power": 15, "count": [2, 8], "mid": true, "loot": {"ore": 1, "mushroom": 1, "bone": 1}},
-	"mine_wyrm": {"name": "광산 웜", "region": "mine", "power": 40, "count": [1, 2], "deep": true, "loot": {"bone": 1, "gem": 1}},
+	"mine_wyrm": {"name": "광산 웜", "region": "mine", "power": 40, "count": [1, 2], "deep": true, "loot": {"ore": 1, "bone": 1, "gem": 1}},
 	"icewolf": {"name": "얼음 늑대", "region": "snow", "power": 6, "count": [10, 30], "loot": {"ice": 1, "pelt": 1}},
 	"ice_spirit": {"name": "얼음 정령", "region": "snow", "power": 7, "count": [10, 30], "loot": {"ice": 1, "frost_crystal": 1}},
 	"mammoth": {"name": "매머드", "region": "snow", "power": 30, "count": [1, 4], "mid": true, "loot": {"ice": 1, "pelt": 1, "frost_crystal": 1}},
-	"frost_giant": {"name": "서리 거인", "region": "snow", "power": 80, "count": [1, 2], "deep": true, "loot": {"frost_crystal": 1, "gem": 1}},
+	"frost_giant": {"name": "서리 거인", "region": "snow", "power": 80, "count": [1, 2], "deep": true, "loot": {"ice": 1, "frost_crystal": 1, "gem": 1}},
 	"imp": {"name": "화염 임프", "region": "dragon", "power": 35, "count": [5, 15], "loot": {"sulfur": 1, "tail": 1}},
 	"lava_slime": {"name": "용암 슬라임", "region": "dragon", "power": 25, "count": [5, 20], "loot": {"sulfur": 1, "scale": 1}},
 	"drake": {"name": "드레이크", "region": "dragon", "power": 100, "count": [1, 4], "mid": true, "loot": {"sulfur": 1, "tail": 1, "scale": 1}},
-	"dragon": {"name": "레드 드래곤", "region": "dragon", "power": 400, "count": [1, 1], "deep": true, "loot": {"scale": 1, "gem": 1}},
+	"dragon": {"name": "레드 드래곤", "region": "dragon", "power": 400, "count": [1, 1], "deep": true, "loot": {"sulfur": 1, "tail": 1, "scale": 1, "gem": 1}},
 	# seasonal: posted any time, but members go out only in their season; each brings back its own material ("loot")
 	"flower_sprite": {"name": "꽃 정령", "region": "meadow", "power": 2, "count": [10, 30], "season": 0, "loot": {"petal": 1}},
 	"firefly": {"name": "반딧불 정령", "region": "forest", "power": 3, "count": [10, 30], "season": 1, "loot": {"firefly_dust": 1}},
@@ -897,10 +897,10 @@ const MERC_REST := 120.0      # seconds a mercenary rests after failing a job
 const MERC_NAMES := ["레온", "미라", "카일", "세라", "도윤", "에린", "바크", "루나", "가렌", "티아", "오웬", "하나",
 	"브람", "시엘", "케인", "노아", "릴리", "단테", "소라", "볼크"]
 # emergency quests: a sudden horde in a region, pinned "!!" on the map
-const BASE_MATS := ["wildherb", "meat", "ore", "ice", "sulfur"] # each region's base: every hunt there but the 보스 brings it
-const HAUL := [8, 6, 1] # how many a hunt brings of a 흔함 (BASE_MATS) · 보통 · 귀함 (원석) material, wherever it drops (12-20 사용자)
+const BASE_MATS := ["wildherb", "meat", "ore", "ice", "sulfur"] # each region's base: every hunt there but the first two 보스 brings it
+const HAUL := [8, 6, 3] # how many a hunt brings of a 흔함 (BASE_MATS) · 보통 · 귀함 (원석, 보스만) material, wherever it drops (12-20 사용자; 원석 1 → 3, 12-23 "보스 손해야? 수치조절해")
 const REST_TIME := 30.0 # 돌아오면 성공·실패 모두 쉼 (12-19 사용자 "복귀하면 바로 안보내고 휴식시간 있게", 12-21 절반으로)
-const HUNT_FEE := [15, 25, 40, 60, 90] # of a hunt: 일반 as is, 중간 ×2, 보스 ×10/3 (halved 12-20 사용자 "의뢰비 전체적으로 낮추고", 임시)
+const HUNT_FEE := [3, 5, 8, 10, 20] # a member, of a hunt: 일반 · 중간 as is, 보스 ×2 (12-23 사용자 "비용이 너무 높은것도 문제": a won hunt always pays, 보스 most; 임시)
 const SLIME_FEE := 0 # free, so a guild in the red can always send someone (12-20 사용자 "슬라임 토벌은 0원으로")
 const JOB_LEN := 3 # 의뢰 1~1.5분 (2026-12-21 사용자: 2~3분에서 절반): about 3× the old trip, so one job counts as 3 (reward, loot, region, exp, audit)
 const REWARD_PER_POWER := 1.0 # the job's worth
@@ -1725,8 +1725,15 @@ func _left_page_at(p: Vector2) -> String:
 	return ""
 
 
-# 상점 (12-21 사용자): 가구, 장비 상자, 토벌 재료 for gold, one big buy each ("한번에 확 나가는게 더 재밌다"). Prices 임시.
-const SHOP_BOX_G := [200, 600, 1500] # 동·은·금, × the region's place (초원 1 … 용 5)
+# 상점 (12-21 사용자): 가구, 장비, 토벌 재료 for gold, one big buy each ("한번에 확 나가는게 더 재밌다"). Prices 임시.
+# 장비 (12-23 사용자 "상점상자는빼고. 골라사게해"): SHOP_GEAR_N pieces out at a time, picked by eye; a bought one's place stays
+# empty until [새로 뽑기] (REROLL_FEE), as with the 지원자. 상자 come from 보스 only.
+const SHOP_GEAR_N := 6
+const SHOP_GEAR_G := [150, 300, 700]      # 하·중·상, × the region's place (초원 1 … 용 5)
+const SHOP_GEAR_STAGE_P := [45, 40, 15]   # 하·중·상 %
+const SHOP_GEAR_NEW := 0.7                # this many are of the farthest open region, the rest of any open one
+var shop_gear := []        # the "key@q" pieces out now, no two alike
+var shop_rolled := false   # the first ones have come (free)
 const SHOP_MAT_PACK := 10            # 재료 come ten at a time
 const SHOP_MAT_RATE := 3             # at this many times their worth, so hunting stays the cheap way
 
@@ -1735,13 +1742,10 @@ func shop_open() -> bool:
 	return inn_room_count() > 0
 
 
-# What the 상점 sells now: "f:<furniture>", "b:<region>@<tier>", "m:<material>".
+# What the 상점 sells now: "f:<furniture>", "e:<장비 key@q>", "m:<material>", "g:<기구>".
 func shop_items() -> Array:
 	var out := FURNITURE.keys().filter(func(k): return furniture_open(k)).map(func(k): return "f:" + k)
-	for r in REGIONS:
-		if region_open(r):
-			for t in 3:
-				out.append("b:%s@%d" % [r, t])
+	out += shop_gear.map(func(k): return "e:" + k)
 	var mats := {}
 	for mk in MONSTERS:
 		if region_open(MONSTERS[mk]["region"]) and not MONSTERS[mk].has("season"):
@@ -1758,8 +1762,8 @@ static func shop_price(item: String) -> int:
 	match item.left(2):
 		"f:":
 			return gold_cost(k)
-		"b:":
-			return SHOP_BOX_G[int(k.get_slice("@", 1))] * (REGIONS.keys().find(k.get_slice("@", 0)) + 1)
+		"e:":
+			return SHOP_GEAR_G[gear_stage(k)] * (gear_grade(k) + 1)
 		"m:":
 			return int(MATERIALS[k]["price"]) * SHOP_MAT_RATE * SHOP_MAT_PACK
 		"g:":
@@ -1775,8 +1779,9 @@ func shop_buy(item: String) -> bool:
 	match item.left(2):
 		"f:":
 			furniture[k] = int(furniture.get(k, 0)) + 1
-		"b:":
-			boxes[k] = int(boxes.get(k, 0)) + 1
+		"e:":
+			gear_bag[k] = int(gear_bag.get(k, 0)) + 1
+			shop_gear.erase(k)
 		"m:":
 			materials[k] += SHOP_MAT_PACK
 		"g:":
@@ -1785,6 +1790,28 @@ func shop_buy(item: String) -> bool:
 	_add_extra("상점", -g)
 	staff_act["staff_shop"] = STAFF_ACT # hands it over, then bows
 	jobs_version += 1
+	save_game()
+	return true
+
+
+func _roll_shop_gear() -> void:
+	var open := FORGE_REGION_ORDER.filter(func(k): return region_open(k))
+	shop_gear = []
+	while shop_gear.size() < SHOP_GEAR_N:
+		var tier: int = open.size() if randf() < SHOP_GEAR_NEW else randi_range(1, open.size())
+		var k := roll_gear(tier, SHOP_GEAR_STAGE_P)
+		if not k in shop_gear:
+			shop_gear.append(k)
+	shop_rolled = true
+	jobs_version += 1
+
+
+func reroll_shop_gear() -> bool: # [새로 뽑기]
+	if game_over or not shop_open() or wallet < REROLL_FEE:
+		return false
+	wallet -= REROLL_FEE
+	_add_extra("상점", -REROLL_FEE)
+	_roll_shop_gear()
 	save_game()
 	return true
 
@@ -2286,12 +2313,18 @@ func _ready() -> void:
 	assert(gym_fits([{"key": "gym_treadmill", "x": 0, "y": 0}], "gym_bag", Vector2i(2, 0)) and not gym_fits([{"key": "gym_treadmill", "x": 0, "y": 0}], "gym_bag", Vector2i(1, 0)) \
 		and gym_gain_of([{"key": "gym_bag"}, {"key": "gym_target"}]) == Vector2i(10, 3) and train_fee(Vector2i(10, 3)) == 50)
 	assert(merc_eff({"hp": 100, "atk": 10, "trained": {"hp": 30, "atk": 2}}).x == 130 + gear_bonus({"hp": 100, "atk": 10})["hp"])
-	assert(shop_price("f:bed_straw") == (INN_BASE + 1) * FURN_DAYS and shop_price("b:forest@2") == SHOP_BOX_G[2] * 2 and shop_price("m:jelly") == MATERIALS["jelly"]["price"] * SHOP_MAT_RATE * SHOP_MAT_PACK)
+	assert(shop_price("f:bed_straw") == (INN_BASE + 1) * FURN_DAYS and shop_price("e:head_forest@12") == SHOP_GEAR_G[2] * 2 and shop_price("m:jelly") == MATERIALS["jelly"]["price"] * SHOP_MAT_RATE * SHOP_MAT_PACK)
 	assert(craft_cost("bed_straw") == (INN_BASE + 1) * FURN_DAYS and gold_cost("deco_statue") == 10 * FURN_DAYS)
 	assert(mat_rarity("wildherb") == 0 and mat_rarity("jelly") == 1 and mat_rarity("gem") == 2 and job_rarity("slime_king") == 2 and job_rarity("tr_mine_s") == 2)
 	assert(TRADES.values().all(func(t): return t["give"].keys().all(func(k): return made_on_sale(k) and not UPGRADED.has(k) and not UPGRADED.has(STEP.get(k, "")) and not UPGRADED.has(STEP.get(STEP.get(k, ""), "")))), "a 교역 must not need a bought recipe")
 	assert(game_hours(DAY_LENGTH) == 24 and game_hours(DAY_LENGTH / 2.0) == 12)
-	assert(hunt_haul("slime") == {"wildherb": 8, "jelly": 6} and hunt_haul("slime_king") == {"jelly": 6, "gem": 1})
+	assert(hunt_haul("slime") == {"wildherb": 8, "jelly": 6} and hunt_haul("slime_king") == {"jelly": 6, "gem": 3})
+	var net := {} # 이긴 토벌에서 남는 것(셋이 갔을 때): 늘 남고, 그 지역에서는 보스가 가장 많이 (12-23)
+	for mk in MONSTERS:
+		if not MONSTERS[mk].has("season"):
+			net[mk] = hunt_haul(mk).keys().reduce(func(t, m): return t + hunt_haul(mk)[m] * int(MATERIALS[m]["price"]), 0) - PARTY_MAX * member_fee(mk)
+	for mk in net:
+		assert(net[mk] > 0 and (not MONSTERS[mk].get("deep", false) or net.keys().all(func(o): return MONSTERS[o]["region"] != MONSTERS[mk]["region"] or net[o] <= net[mk])), mk)
 	for sk in STEP: # every chain ends at a 1차 within three steps, and no material comes twice in it (makeable counts each step alone)
 		assert(RECIPES.has(sk) and craft_tier(sk) in [2, 3] and PRODUCTS[sk]["price"] > PRODUCTS[STEP[sk]]["price"], sk)
 		var seen := sale_mats(sk).keys()
@@ -3459,7 +3492,7 @@ static func member_fee(key: String) -> int:
 	if key == "slime":
 		return SLIME_FEE
 	var md: Dictionary = MONSTERS[key]
-	return roundi(HUNT_FEE[i] / 3.0) * 10 if md.get("deep", false) else HUNT_FEE[i] * (2 if md.get("mid", false) else 1)
+	return HUNT_FEE[i] * (2 if md.get("deep", false) else 1)
 
 
 func _rest(m: Dictionary) -> void:
@@ -4504,6 +4537,11 @@ func box_count() -> int:
 	return boxes.values().reduce(func(t, n): return t + int(n), 0)
 
 
+static func roll_gear(tier: int, stage_p: Array) -> String: # a piece of that region (1 … 5): 부위·직업·종류 by luck, 단계 by stage_p
+	var part: String = GEAR_PARTS.pick_random()
+	return gear_key(part_key(part, tier, randi() % ROLES.size()), [0, 2].pick_random() if part == "weapon" else randi() % 3, _roll(stage_p))
+
+
 # Opens one into the chest; returns the piece's "key@q" ("" = none of that box).
 func open_box(key: String) -> String:
 	if game_over or int(boxes.get(key, 0)) <= 0:
@@ -4511,9 +4549,7 @@ func open_box(key: String) -> String:
 	boxes[key] = int(boxes[key]) - 1
 	if boxes[key] <= 0:
 		boxes.erase(key)
-	var part: String = GEAR_PARTS.pick_random()
-	var base := part_key(part, FORGE_REGION_ORDER.find(key.get_slice("@", 0)) + 1, randi() % ROLES.size())
-	var got := gear_key(base, [0, 2].pick_random() if part == "weapon" else randi() % 3, _roll(BOX_STAGE_P[int(key.get_slice("@", 1))]))
+	var got := roll_gear(FORGE_REGION_ORDER.find(key.get_slice("@", 0)) + 1, BOX_STAGE_P[int(key.get_slice("@", 1))])
 	gear_bag[got] = int(gear_bag.get(got, 0)) + 1
 	jobs_version += 1
 	save_game()
@@ -6005,6 +6041,8 @@ func _check_quest() -> void:
 
 func _check_audit() -> void:
 	_auto_open()
+	if shop_open() and not shop_rolled:
+		_roll_shop_gear()
 	if rep_level() == REP_NEED.size() - 1 and not game_cleared and region_grade("dragon") < GRADES.size() - 1:
 		reputation = REP_NEED[-2] # an old save's star points reach past B: A is only ever earned here
 	if game_over or rep_level() >= REP_NEED.size() - 1:
@@ -7063,7 +7101,7 @@ func save_game() -> void:
 			"research": research_lv, "researching": researching, "hunts": hunts, "relics": relics, "records": records, "trophies": trophies, "sold_total": sold_total, "audit": audit, "next_audit_day": next_audit_day, "last_audit": last_audit, "guild_name": guild_name, "regions": unlocked_regions, "job_offers": job_offers, "jobs": jobs, "next_job_id": next_job_id, "region_progress": region_progress, "deep_regions": deep_regions, "region_day": region_day, "learned_recipes": learned_recipes, 
 			"weather": weather, "weather_day": weather_day, "posters": posters, "sets_v": 1, "gift_v": 1, "fee_v": 1, "cut_v": 1, "cut2_v": 1, "cut3_v": 1, "cut4_v": 1, "cut5_v": 1, "cut6_v": 1, "trade_v": 1, "fac_v": 1, "party_v": 1, "go_v": 1, "forge_v": 4, "gems": gems, "forge_blueprints": forge_blueprints, "fest_known": fest_known, "quest": quest, "game_cleared": game_cleared, "mercs": mercs, "stat_v": 2, "shelf_v": 1, "shelf56_v": 1, "inn6_v": 1, "inn5_v": 1, "day_gold_v": 1, "next_merc_id": next_merc_id, "fallen": fallen, "materials": materials,
 			"craft_settings": craft_settings, "crafting": crafting, "brewing": brewing, "dishes": dishes, "menu": menu_board, "menu_sets": menu_sets, "menu_cur": menu_cur, "order_settings": order_settings, "displays": displays, "gym_rooms": gym_rooms, "gym_owned": gym_owned, "furniture": furniture, "inn_rooms": inn_rooms,
-			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread, "reports": reports, "reports_unread": reports_unread, "fall_v": 1, "gear_bag": gear_bag, "gear_shop": gear_shop, "drop_v": 1, "gear_v": 5, "applicants": applicants, "applied": applied, "boxes": boxes}))
+			"today": today, "reputation": reputation, "sold_all": sold_all, "receipts": receipts, "receipts_unread": receipts_unread, "reports": reports, "reports_unread": reports_unread, "fall_v": 1, "gear_bag": gear_bag, "gear_shop": gear_shop, "drop_v": 1, "gear_v": 5, "applicants": applicants, "applied": applied, "boxes": boxes, "shop_gear": shop_gear, "shop_rolled": shop_rolled}))
 		f.close()
 		if not ok: # disk full: the good save stays
 			return
@@ -7649,6 +7687,9 @@ func load_game() -> void:
 	for k in (sbx if sbx is Dictionary else {}):
 		if REGIONS.has(str(k).get_slice("@", 0)) and int(sbx[k]) > 0:
 			boxes[str(k).get_slice("@", 0) + "@%d" % clampi(int(str(k).get_slice("@", 1)), 0, 2)] = int(sbx[k])
+	var sg = data.get("shop_gear", [])
+	shop_gear = (sg if sg is Array else []).map(func(k): return str(k)).filter(func(k): return PRODUCTS.get(gear_base(k), {}).has("gear"))
+	shop_rolled = bool(data.get("shop_rolled", false))
 	var ap = data.get("applicants", [])
 	if ap is Array:
 		for a in ap:
