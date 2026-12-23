@@ -1372,6 +1372,7 @@ func _refresh_map_list() -> void:
 			r["badge"].get_theme_stylebox("normal").bg_color = GRADE_COLORS[g]
 		r["bar"].value = main.region_progress[k]["pct"]
 		_bar_wins(r["bar"], k)
+		_bar_gate(r["bar"], k)
 
 
 func _open_pick(what: String) -> void: # a tap on the card's cell; the same cell again goes back to the hunts
@@ -1591,6 +1592,42 @@ func _bar_wins(bar: ProgressBar, k: String) -> void:
 		bar.add_child(l)
 	var p: Dictionary = main.region_progress[k]
 	l.text = "" if p["grade"] >= S.GRADES.size() - 1 else "%d/%d" % [int(p.get("n", 0)), S.GRADE_WINS[p["grade"]]]
+
+
+# Successes full but the 문지기 still stands: its face and "beaten/needed" in the gauge's place.
+func _bar_gate(bar: ProgressBar, k: String) -> void:
+	var p: Dictionary = main.region_progress[k]
+	var on: bool = p["pct"] >= 100.0 and main.gate_need(k) > 0
+	var box: HBoxContainer = bar.get_node_or_null("gate")
+	bar.self_modulate.a = 0.0 if on else 1.0 # hides the gauge itself, keeps its room
+	if box:
+		box.visible = on
+	if not on:
+		return
+	if box == null:
+		box = HBoxContainer.new()
+		box.name = "gate"
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.add_theme_constant_override("separation", 2)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		box.offset_top = -3 # 16 px of face on a 10 px gauge
+		box.offset_bottom = 3
+		var pic := _pic(null)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.custom_minimum_size = Vector2(16, 16)
+		box.add_child(_ignore(pic))
+		var l := Label.new()
+		l.add_theme_font_size_override("font_size", 11)
+		box.add_child(l)
+		bar.add_child(box)
+	bar.get_node("wins").text = ""
+	for m in S.MONSTERS:
+		if S.MONSTERS[m]["region"] == k and main.is_gate(m):
+			(box.get_child(0) as TextureRect).texture = _mon_tex(m)
+			break
+	(box.get_child(1) as Label).text = "%d/%d" % [int(p.get("gate", 0)), S.GATES[p["grade"]][1]]
 
 
 const REST_COL := Color(0.35, 0.65, 1.0) # the rest gauges (the trip gauges are yellow)
@@ -5170,7 +5207,10 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var pwr: Label = null
 	if not trade: # a trade sends nobody: no 인원 chip
 		var mst: Vector2i = S.monster_stats(o["monster"])
-		_chip(stats, "hp", "체력", 40).text = str(mst.x)
+		var hp := str(mst.x)
+		if main.is_gate(o["monster"]): # a 문지기 keeps its wounds: left/whole
+			hp = "%d/%d" % [maxi(1, roundi(mst.x * main.gate_left(o["monster"]))), mst.x]
+		_chip(stats, "hp", "체력", 40).text = hp
 		_chip(stats, "atk", "공격력", 30).text = str(mst.y)
 	head.add_child(named)
 	box.add_child(head)
