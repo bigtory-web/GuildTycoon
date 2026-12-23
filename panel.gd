@@ -338,7 +338,7 @@ func _refresh_order() -> void:
 	for k in trophy_rows:
 		trophy_rows[k].set_pressed_no_signal(k == order_sel)
 		trophy_rows[k].queue_redraw()
-	p["info"].get_child(0).visible = order_sel != ""
+	p["body"].get_parent().visible = order_sel != ""
 	p["tbody"].visible = trophy_rows.has(order_sel)
 	if trophy_rows.has(order_sel):
 		p["mbody"].visible = false
@@ -1069,7 +1069,7 @@ func _map_tab() -> Control:
 	region_icons = _region_row("전리품", folk)
 	region_people = _region_row("몬스터", folk)
 	map_offer_box = VBoxContainer.new()
-	map_offer_box.size_flags_vertical = Control.SIZE_EXPAND_FILL # the request card takes the whole height
+	map_offer_box.size_flags_vertical = Control.SIZE_FILL # its buttons right under its content
 	side.add_child(map_offer_box)
 
 	var sc := ScrollContainer.new()
@@ -1077,10 +1077,8 @@ func _map_tab() -> Control:
 	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.add_child(side)
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.custom_minimum_size.y = CARD_H["quest"] # fixed: the list never jumps
 	var right := _map_frame(box)
-	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.size_flags_stretch_ratio = 1.2 # the card a little taller than the list
 	right.add_child(sc)
 	var lframe := _map_frame(box)
 	lframe.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1461,6 +1459,7 @@ const MAP_BAR_W := 44.0   # 지도 list: the gauge column
 const MAP_BAR_H := 14.0   # ... tall enough for its 11 px "7/10"
 const TOUCH := 40.0       # the smallest thing a finger presses (기획안_모바일)
 const LIST_MIN := 170.0   # the list under a card or board keeps at least this
+const BOARD_K := TOUCH / 30.0 # a board's scale: its smallest cell (the 매대's, 30 px) is a finger's size
 const MAP_GRADE_W := 40.0 # 지도 list: the grade column (a locked region's lock button is this wide) ...
 const GRADE_PX := 18.0    # ... and the grade mark's size in it and on the name line
 
@@ -2303,7 +2302,16 @@ func _receipt_tab() -> Control:
 	guild_cards = [rank, _record_card(col)]
 	box.add_child(rsc)
 	box.move_child(rsc, 0)
+	_fit_top(rsc, col, box)
 	return box
+
+
+# A list page's top part is as tall as what it says (never squeezing the list under LIST_MIN); the list takes the rest.
+func _fit_top(sc: ScrollContainer, content: Control, page: Control) -> void:
+	sc.size_flags_vertical = Control.SIZE_FILL
+	var fit := func(): sc.custom_minimum_size.y = clampf(content.get_combined_minimum_size().y, 0.0, maxf(page.size.y - LIST_MIN, 0.0))
+	content.minimum_size_changed.connect(fit)
+	page.resized.connect(fit)
 
 
 # 남은 작업: the dev notes in S.TODO ([group, text] ...), laid out like 영수증: the groups on the left, the picked one's lines on the right.
@@ -2323,7 +2331,6 @@ func _todo_tab() -> Control:
 		sc.scroll_deadzone = 8
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		sc.size_flags_stretch_ratio = 1.0 if i == 0 else 1.2
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_theme_constant_override("separation", 2 if i == 0 else 6)
@@ -2331,6 +2338,7 @@ func _todo_tab() -> Control:
 		box.add_child(sc)
 		todo_boxes.append(v)
 	box.move_child(box.get_child(1), 0) # the picked group's lines on top, the groups under them
+	_fit_top(box.get_child(0), todo_boxes[1], box)
 	_rebuild_todo()
 	page.add_child(_pane_line())
 	page.add_child(_settings_row())
@@ -2583,6 +2591,19 @@ func _disarm(b: Button) -> void:
 	b.text = "게임 초기화"
 
 
+# Each card sub-tab keeps one height (its longest content, measured), so the list under it never moves on a pick.
+const CARD_H := {"quest": 244.0, "craft:potion": 204.0, "craft:goods": 204.0, "craft:fest": 194.0, "store:pub": 116.0,
+	"merc:merc": 244.0, "merc:hire": 220.0, "merc:box": 216.0, "merc:bag": 142.0, "merc:shop": 142.0,
+	"upg:0": 144.0, "upg:1": 144.0, "shop:f": 142.0, "shop:e": 220.0, "shop:m": 126.0, "shop:g": 142.0}
+
+
+func _fit_cards() -> void:
+	var keys := {craft_pane: "craft:" + craft_cat, order_pane: "store:" + store_cat, upgrade_pane: "upg:%d" % upg_group,
+		merc_pane: "merc:" + merc_page, gear_pane: "merc:" + gear_view, shop_pane: "shop:" + shop_cat}
+	for pane in keys:
+		pane["info"].custom_minimum_size.y = CARD_H.get(keys[pane], 220.0)
+
+
 func refresh() -> void:
 	_refresh_tab_shown()
 	_place_store()
@@ -2601,6 +2622,9 @@ func refresh() -> void:
 	_refresh_forge()
 	_refresh_mercs()
 	_refresh_gear()
+	_fit_cards()
+	for f in head_syncs:
+		f.call()
 
 
 	_refresh_upgrades()
@@ -3090,15 +3114,34 @@ func _left_switch(pic: Control, here: String) -> void:
 	tab.move_child(page, spot)
 	page.add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var fit := func(): # as wide as the page, but leaving the list its LIST_MIN (never so small a board button is under TOUCH)
+	var fit := func(): # no bigger than BOARD_K, and leaving the list its LIST_MIN
 		var others := col.get_combined_minimum_size().y - hold.get_combined_minimum_size().y # header, the 훈련장 card
-		var k := clampf((page.size.y - LIST_MIN - others - 6.0) / FRAME_SIZE.y, TOUCH / BOARD_BTN, maxf(page.size.x / FRAME_SIZE.x, TOUCH / BOARD_BTN))
+		var k := clampf((page.size.y - LIST_MIN - others - 6.0) / FRAME_SIZE.y, TOUCH / BOARD_BTN, BOARD_K)
 		pic.scale = Vector2(k, k)
 		pic.position = Vector2(floorf((page.size.x - FRAME_SIZE.x * k) / 2.0), 0.0)
 		hold.custom_minimum_size.y = ceilf(FRAME_SIZE.y * k)
 	page.resized.connect(fit)
 	col.minimum_size_changed.connect(fit)
 	pic.visibility_changed.connect(func(): hold.visible = pic.visible)
+
+
+var head_syncs := [] # one a board page with its picker chips up in the title row
+
+
+# The picker chips (매대 1·2·3, rooms, seasons) take the name's place in the board's title row; a lone one leaves the name.
+func _head_chips(pic: Control, chips: Container) -> void:
+	var row: Control = pic.get_parent().get_parent().get_child(0).get_child(0)
+	var title: Control = row.get_child(1) # < name >
+	chips.get_parent().remove_child(chips)
+	row.add_child(chips)
+	row.move_child(chips, 2)
+	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if chips is HFlowContainer:
+		chips.alignment = FlowContainer.ALIGNMENT_CENTER
+	head_syncs.append(func():
+		var many := chips.get_children().filter(func(b): return b.visible and not b.is_queued_for_deletion()).size() > 1
+		chips.visible = many
+		title.visible = not many)
 
 
 func _display_tab() -> Control:
@@ -3116,6 +3159,7 @@ func _display_tab() -> Control:
 	style_label = _dim("")
 	slot_bar.get_parent().add_child(style_label)
 	slot_bar.get_parent().move_child(style_label, 1)
+	_head_chips(grid_area, slot_bar)
 	_block_card(inv)
 	return box
 
@@ -3146,6 +3190,7 @@ func _inn_tab() -> Control:
 		rb.pressed.connect(func(): inn_room = i; inn_sel = -1; refresh())
 		inv["bar"].add_child(rb)
 		inn_room_btns.append(rb)
+	_head_chips(inn_area, inv["bar"])
 	for key in S.FURNITURE:
 		var k: String = key
 		inn_cards[k] = _card_button(inv["grid"], func(b): _draw_furn_card(b, k),
@@ -3267,7 +3312,7 @@ func _refresh_shop() -> void:
 	p["reroll"].visible = is_e # still there with no piece left (12-23)
 	p["reroll"].disabled = main.wallet < S.REROLL_FEE
 	p["reroll"].set_meta("label", "새로 뽑기 %d" % S.REROLL_FEE)
-	var info_v: Control = p["info"].get_child(0)
+	var info_v: Control = p["body"].get_parent()
 	for ch in info_v.get_children(): # an empty list leaves the card blank, but its foot ([새로 뽑기]) stays
 		ch.visible = has or ch == p["foot"] or ch.is_ancestor_of(p["foot"]) or (ch.size_flags_vertical & Control.SIZE_EXPAND) != 0
 	p["buy"].visible = has
@@ -3556,6 +3601,8 @@ func _gym_tab() -> Control:
 			refresh())
 		rooms.add_child(rb)
 		gym_room_btns.append(rb)
+	rooms.alignment = BoxContainer.ALIGNMENT_CENTER
+	_head_chips(gym_area, rooms)
 	for c in [["gear", "기구"], ["merc", "길드원"]]:
 		var cat: String = c[0]
 		var cb := _sub_button(c[1])
@@ -3815,6 +3862,7 @@ func _fest_board_tab() -> Control:
 			fest_sel = ""
 			refresh())
 		inv["bar"].add_child(sb)
+	_head_chips(fest_area, inv["bar"])
 	for key in S.FEST_PARTS:
 		var k: String = key
 		fest_cards[k] = _card_button(inv["grid"], func(b): _draw_part_card(b, k),
@@ -5644,7 +5692,7 @@ func _refresh_gear() -> void:
 		gear_pick = keys[0] if not keys.is_empty() else ""
 	for k in gear_rows:
 		gear_rows[k].set_pressed_no_signal(k == gear_pick)
-	var info_v: Control = p["info"].get_child(0)
+	var info_v: Control = p["body"].get_parent()
 	var boxes_on: bool = gear_view == "box"
 	info_v.visible = gear_pick != "" or (boxes_on and box_got != "")
 	p["boxview"].visible = boxes_on
@@ -5969,7 +6017,7 @@ func _refresh_mercs() -> void:
 	for id in merc_rows:
 		merc_rows[id].set_pressed_no_signal(id == sel)
 		merc_rows[id].queue_redraw()
-	var info_v: Control = p["info"].get_child(0)
+	var info_v: Control = p["body"].get_parent()
 	for ch in info_v.get_children(): # an empty list leaves the card blank, but its foot ([새로 뽑기]) stays
 		ch.visible = sel != "" or ch == p["foot"] or ch.is_ancestor_of(p["foot"]) or (ch.size_flags_vertical & Control.SIZE_EXPAND) != 0
 	var is_app: bool = sel.begins_with("a:")
@@ -6310,9 +6358,18 @@ func _std_tab(parent: Control, left: Control = null) -> Dictionary:
 	var col: Control = left if left else d["info"]
 	col.custom_minimum_size.x = 0
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.size_flags_stretch_ratio = 1.2 # the card a little taller than the list, as on 의뢰
+	col.size_flags_vertical = Control.SIZE_FILL # as tall as it needs; the list takes the rest
 	root.add_child(col)
+	if not left: # the card's height is fixed per sub-tab (CARD_H); what runs longer drags inside it
+		var inner: Control = col.get_child(0)
+		var isc := ScrollContainer.new()
+		isc.scroll_deadzone = 8
+		isc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		col.remove_child(inner)
+		col.add_child(isc)
+		isc.add_child(inner)
+		inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		d["body"].size_flags_vertical = Control.SIZE_FILL # the buttons sit right under the content
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
