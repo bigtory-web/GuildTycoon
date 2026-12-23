@@ -2831,6 +2831,8 @@ func cheat(id: int) -> void:
 			if not researching.is_empty():
 				researching["t"] = 0.0
 		2: # every research at its top level
+			quest = -1 # the first quests hide the 의뢰 tab, and the storeys stand by rank: without these the rooms float
+			reputation = maxi(int(reputation), REP_NEED[GYM_RANK])
 			for k in RESEARCH:
 				research_lv[k] = research_max(k)
 			researching = {}
