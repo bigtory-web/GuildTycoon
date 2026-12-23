@@ -995,13 +995,13 @@ func _open_reports(id: int) -> void:
 
 
 func _map_tab() -> Control:
-	var box := HBoxContainer.new()
+	var box := VBoxContainer.new() # a phone is upright: the card on top, the list under it
 	box.name = "의뢰"
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 6)
 	map_list = VBoxContainer.new()
 	map_list.add_theme_constant_override("separation", 2)
 	var lsc := ScrollContainer.new()
-	lsc.custom_minimum_size = Vector2(216, 0)
+	lsc.scroll_deadzone = 8 # a tap that wobbles stays a tap, a drag scrolls
 	lsc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	map_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1045,7 +1045,7 @@ func _map_tab() -> Control:
 	grow.add_child(region_grade)
 	region_bar = ProgressBar.new()
 	region_bar.show_percentage = false
-	region_bar.custom_minimum_size = Vector2(MAP_BAR_W, 10) # as short as the list's gauges
+	region_bar.custom_minimum_size = Vector2(MAP_BAR_W, MAP_BAR_H) # as short as the list's gauges
 	region_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_gauge_skin(region_bar)
 	grow.add_child(region_bar)
@@ -1058,7 +1058,7 @@ func _map_tab() -> Control:
 	region_far = _chip(grow2, "clock")
 	region_action = _foot_button(grow, "") # unlock, at the right end of the name line: the same button as 연구's buy
 	region_action.size_flags_horizontal = Control.SIZE_SHRINK_END
-	region_action.custom_minimum_size = Vector2(72, 26)
+	region_action.custom_minimum_size = Vector2(72, TOUCH)
 	region_action.clip_text = false
 	region_action.pressed.connect(func(): main.unlock_region(selected_region))
 	var folk := VBoxContainer.new() # the region in two lines, what comes back from it, what lives there
@@ -1076,13 +1076,15 @@ func _map_tab() -> Control:
 	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.add_child(side)
+	sc.scroll_deadzone = 8
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var right := _map_frame(box)
-	right.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN # the narrow detail column: just the map, the supply row and the numbers
-	right.custom_minimum_size.x = MINI_SIZE.x * MINI_SCALE + 32
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.2 # the card a little taller than the list
 	right.add_child(sc)
 	var lframe := _map_frame(box)
-	lframe.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lframe.add_child(lsc) # details on the left, the region list on the right, as in the other tabs
+	lframe.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lframe.add_child(lsc) # details on top, the region list under it
 	map_list_sc = lsc
 	battle_view = preload("res://battle.gd").new() # 전투 화면: covers the list while a party that is out is watched
 	battle_view.main = main
@@ -1090,6 +1092,7 @@ func _map_tab() -> Control:
 	battle_view.closed.connect(_close_battle)
 	lframe.add_child(battle_view)
 	report_view = _report_tab() # [보고서] of a request: its runs, over the list like the 전투 화면 (the tab is gone)
+	report_view.scroll_deadzone = 8
 	report_view.visible = false
 	lframe.add_child(report_view)
 	return box
@@ -1115,7 +1118,9 @@ const TREE_STEP := 8.0 # the 지도 list indents this much per level, with an �
 func _list_row(level: int, kind: String, picked: bool, on_pick := Callable(), off := false, into: Control = null) -> HBoxContainer:
 	var live := on_pick.is_valid()
 	var pc := PanelContainer.new()
-	pc.custom_minimum_size = Vector2(0, 26)
+	pc.custom_minimum_size = Vector2(0, 26 if into else TOUCH)
+	if into == null or into == report_box: # 의뢰: a finger drag on a row scrolls the list
+		pc.mouse_filter = Control.MOUSE_FILTER_PASS
 	var tint: Color = ROW_TINT[kind]
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.22, 0.155, 0.05) if picked else Color(0.07, 0.062, 0.055) if off else tint if live else Color(tint.darkened(0.3), 0.6)
@@ -1139,9 +1144,16 @@ func _list_row(level: int, kind: String, picked: bool, on_pick := Callable(), of
 			h.modulate = Color(1, 1, 1, 0.7)
 		pc.mouse_entered.connect(func(): pc.add_theme_stylebox_override("panel", hot))
 		pc.mouse_exited.connect(func(): pc.add_theme_stylebox_override("panel", sb))
+		var down := [Vector2.INF]
 		pc.gui_input.connect(func(e):
-			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-				on_pick.call())
+			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+				if into:
+					if e.pressed:
+						on_pick.call()
+				elif e.pressed: # 의뢰: picked on release, so a drag that scrolls picks nothing
+					down[0] = e.global_position
+				elif e.global_position.distance_to(down[0]) < 8.0:
+					on_pick.call())
 	else:
 		h.modulate = Color(1, 1, 1, 0.5)
 	if level > 0:
@@ -1244,7 +1256,8 @@ func _lock_button(k: String) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.icon = _lock_tex()
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	b.custom_minimum_size = Vector2(MAP_GRADE_W, 22) # no wider than the flag's cell: the same column
+	b.custom_minimum_size = Vector2(MAP_GRADE_W, TOUCH) # no wider than the flag's cell: the same column
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for st in ["normal", "hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(st, _flat(Color(0, 0, 0, 0.25) if st != "hover" else Color(1.0, 0.85, 0.4, 0.25), Color(1.0, 0.85, 0.5, 0.5), 1, 1))
@@ -1316,7 +1329,6 @@ func _refresh_map_list() -> void:
 				selected_region = rk
 				map_offer_mode = false
 				map_pick = "", not open and not main.region_ready(k))
-			h.get_parent().custom_minimum_size.y = 40 # a region is a two-line row: told apart from its hunts
 			h.add_child(_ignore(_pic(_region_tex(k)))) # region | name, count | grade flag or lock | gauge (fixed columns on the right)
 			var nm := Label.new()
 			nm.text = S.REGIONS[k]["name"]
@@ -1330,7 +1342,7 @@ func _refresh_map_list() -> void:
 			h.add_child(_ignore(gap))
 			var bar := ProgressBar.new()
 			bar.show_percentage = false
-			bar.custom_minimum_size = Vector2(MAP_BAR_W, 10)
+			bar.custom_minimum_size = Vector2(MAP_BAR_W, MAP_BAR_H)
 			_gauge_skin(bar)
 			bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			bar.modulate.a = 1.0 if open else 0.0 # keeps its room so the columns stay put
@@ -1395,6 +1407,8 @@ func _pick_top(text: String) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
 	var back := _back_button(func(): _open_pick(""))
+	back.custom_minimum_size = Vector2(TOUCH, TOUCH)
+	back.mouse_filter = Control.MOUSE_FILTER_PASS
 	top.add_child(back)
 	var info := _dim(text)
 	info.add_theme_font_size_override("font_size", 11)
@@ -1437,19 +1451,22 @@ func _build_party_picker() -> void:
 			var st := _merc_state(mm)
 			mark = [st[2] if st[2] != "" else st[0], st[1]]
 		var b := _card_button(grid, func(c):
-			_draw_person_card(c, _portrait(mm["sprite"]), mm["lv"], mm.get("revealed", true), main.merc_label(mm), segs, false, mark),
+			_draw_person_card(c, _portrait(mm["sprite"]), mm["lv"], mm.get("revealed", true), main.merc_label(mm), segs, false, mark, false, 11),
 			func():
 				if main.assign_party(offer_sel, mid) and main.job_party(main.find_request(offer_sel)).size() >= S.party_cap(main.find_request(offer_sel)):
 					map_pick = ""
 				refresh())
 		b.set_pressed_no_signal(in_this)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		b.tooltip_text = _merc_tip(mm)
 
 
 const JOB_STATES := {"posted": "게시 중", "taken": "출동 중", "returning": "복귀"}
 const JOB_ICONS := {"posted": "wanted_mini", "taken": "atk", "returning": "box"}
 const MAP_BAR_W := 44.0   # 지도 list: the gauge column
-const MAP_GRADE_W := 20.0 # 지도 list: the grade column ...
+const MAP_BAR_H := 14.0   # ... tall enough for its 11 px "7/10"
+const TOUCH := 40.0       # the smallest thing a finger presses (기획안_모바일)
+const MAP_GRADE_W := 40.0 # 지도 list: the grade column (a locked region's lock button is this wide) ...
 const GRADE_PX := 18.0    # ... and the grade mark's size in it and on the name line
 
 
@@ -1459,7 +1476,7 @@ func _count_badge(h: HBoxContainer, n: int) -> void:
 		return
 	var l := Label.new()
 	l.text = str(n)
-	l.add_theme_font_size_override("font_size", 10)
+	l.add_theme_font_size_override("font_size", 11)
 	l.add_theme_color_override("font_color", Color(0.12, 0.08, 0.04))
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(1.0, 0.8, 0.3)
@@ -1521,7 +1538,7 @@ func _trip(parent: Control, id: int) -> void:
 	bar.show_percentage = false
 	bar.max_value = 1.0
 	bar.step = 0.0
-	bar.custom_minimum_size = Vector2(MAP_BAR_W, 10)
+	bar.custom_minimum_size = Vector2(MAP_BAR_W, MAP_BAR_H)
 	_gauge_skin(bar)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(bar)
@@ -1583,7 +1600,7 @@ func _bar_wins(bar: ProgressBar, k: String) -> void:
 	if l == null:
 		l = Label.new()
 		l.name = "wins"
-		l.add_theme_font_size_override("font_size", 9)
+		l.add_theme_font_size_override("font_size", 11)
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
 		l.add_theme_constant_override("outline_size", 3)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1612,8 +1629,8 @@ func _bar_gate(bar: ProgressBar, k: String) -> void:
 		box.add_theme_constant_override("separation", 2)
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		box.offset_top = -3 # 16 px of face on a 10 px gauge
-		box.offset_bottom = 3
+		box.offset_top = -1 # 16 px of face on a 14 px gauge
+		box.offset_bottom = 1
 		var pic := _pic(null)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -5133,6 +5150,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var id: int = o["id"]
 	var posted: bool = o.has("state")
 	var box := _card(parent)
+	box.get_parent().mouse_filter = Control.MOUSE_FILTER_PASS # a drag scrolls a card too long for its half
 	box.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 2) # a hunt and a trade share this card: nothing may move between them
@@ -5159,7 +5177,8 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var detail := Button.new() # [자세히]: the 전투 화면 in the right column while the party is out; again, back to the list
 	detail.text = "자세히"
 	detail.focus_mode = Control.FOCUS_NONE
-	detail.custom_minimum_size = Vector2(52, 20)
+	detail.custom_minimum_size = Vector2(52, TOUCH)
+	detail.mouse_filter = Control.MOUSE_FILTER_PASS
 	detail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	detail.add_theme_font_size_override("font_size", 11)
 	detail.pressed.connect(func():
@@ -5172,7 +5191,8 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var rep := Button.new() # [보고서]: this request's runs; again, back to the list
 	rep.text = "보고서"
 	rep.focus_mode = Control.FOCUS_NONE
-	rep.custom_minimum_size = Vector2(52, 20)
+	rep.custom_minimum_size = Vector2(52, TOUCH)
+	rep.mouse_filter = Control.MOUSE_FILTER_PASS
 	rep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	rep.add_theme_font_size_override("font_size", 11)
 	rep.pressed.connect(func():
@@ -5255,6 +5275,8 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		scol.add_theme_constant_override("separation", 0)
 		var slot_btn := _cell_button(Color(0.55, 0.42, 0.28))
 		slot_btn.toggle_mode = false
+		slot_btn.custom_minimum_size = Vector2(TOUCH, TOUCH)
+		slot_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 		if i < p_ids.size():
 			var mid: int = p_ids[i]
 			var m = main.merc_by_id(mid)
@@ -5266,7 +5288,7 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 			zz.size = Vector2(14, 14)
 			zz.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			zz.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			zz.position = Vector2(20, 1)
+			zz.position = Vector2(TOUCH - 16, 1)
 			zz.visible = m != null and m["state"] in ["rest", "train"]
 			slot_btn.add_child(zz)
 			zzs.append([mid, zz])
@@ -5302,13 +5324,14 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		sb.bg_color = Color(0.85, 0.22, 0.18) if st == "normal" else (Color(0.95, 0.32, 0.26) if st == "hover" else Color(0.65, 0.16, 0.13))
 		sb.border_color = Color(0.35, 0.08, 0.06)
 		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(12)
+		sb.set_corner_radius_all(int(TOUCH / 2))
 		xb.add_theme_stylebox_override(st, sb)
 	xb.draw.connect(func():
 		var c := xb.size / 2.0
 		for dv in [Vector2(5, 5), Vector2(5, -5)]:
 			xb.draw_line(c - dv, c + dv, Color.WHITE, 3.0, true))
-	xb.custom_minimum_size = Vector2(24, 24)
+	xb.custom_minimum_size = Vector2(TOUCH, TOUCH)
+	xb.mouse_filter = Control.MOUSE_FILTER_PASS
 	xb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	xb.visible = false
 	xb.pressed.connect(func():
@@ -5330,6 +5353,10 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	var go := _auto_toggle(box, "자동 교역" if trade else "자동 출동", func(v): # the party leaves and repeats by itself
 		main.set_go(id, v)
 		refresh())
+	go.custom_minimum_size.y = TOUCH
+	go.mouse_filter = Control.MOUSE_FILTER_PASS
+	for l in items.find_children("*", "Label", true, false): # the cells' numbers are 10 px on the other tabs
+		l.add_theme_font_size_override("font_size", 11)
 	side = {"id": id, "o": o, "pwr": pwr, "cnt": cnt, "detail": detail, "zzs": zzs, "rbs": rbs, "slots": slots, "xb": xb, "go": go, "haul": haul, "give": give, "gets": gets}
 
 
@@ -5803,7 +5830,7 @@ func _merc_tab() -> Control:
 
 
 # A card for each list: face in a tier frame (silhouette while unknown), name, and a second line.
-func _draw_person_card(b: Button, tex: Texture2D, lv: int, known: bool, title: String, segs: Array, faded := false, mark: Array = [], auto := false) -> void: # auto: the 자동 mark at the bottom right (out on a request). mark: [word, colour] right of the name, ["", _] = the ✓
+func _draw_person_card(b: Button, tex: Texture2D, lv: int, known: bool, title: String, segs: Array, faded := false, mark: Array = [], auto := false, small := 10) -> void: # auto: the 자동 mark at the bottom right (out on a request). mark: [word, colour] right of the name, ["", _] = the ✓. small: Lv and mark size (의뢰: 11)
 	var ring := StyleBoxFlat.new()
 	ring.bg_color = RARITY_FILL
 	ring.border_color = S.RARITY_COLORS[0]
@@ -5822,8 +5849,8 @@ func _draw_person_card(b: Button, tex: Texture2D, lv: int, known: bool, title: S
 			mw = 14.0
 			b.draw_texture(_ui("ok"), Vector2(b.size.x - 6 - mw, 6))
 		else:
-			mw = font.get_string_size(mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-			b.draw_string(font, Vector2(b.size.x - 6 - mw, 15), mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, mark[1])
+			mw = font.get_string_size(mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
+			b.draw_string(font, Vector2(b.size.x - 6 - mw, 15), mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, small, mark[1])
 			if mark.size() > 2 and _ui(mark[2]): # an icon before the word (the 고용비's coin)
 				b.draw_texture(_ui(mark[2]), Vector2(b.size.x - 6 - mw - 14, 4))
 				mw += 14.0
@@ -5831,7 +5858,7 @@ func _draw_person_card(b: Button, tex: Texture2D, lv: int, known: bool, title: S
 	b.draw_string(font, Vector2(40, 16), title, HORIZONTAL_ALIGNMENT_LEFT, tmax, 12, Color(0.75, 0.75, 0.75) if faded else Color.WHITE)
 	if known: # the level right after the name
 		var tw := minf(font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, tmax)
-		b.draw_string(font, Vector2(40 + tw + 4, 16), "Lv.%d" % lv, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.85, 0.8, 0.6))
+		b.draw_string(font, Vector2(40 + tw + 4, 16), "Lv.%d" % lv, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(0.85, 0.8, 0.6))
 	_draw_segs(b, Vector2(40, 33), segs, b.size.x - (24 if auto else 4))
 	var am := _ui("auto") if auto else null
 	if am:
