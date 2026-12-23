@@ -3367,6 +3367,8 @@ func assign_party(job_id: int, merc_id: int) -> bool:
 	var cur := job_party(j)
 	if merc_id in cur or cur.size() >= party_cap(j) or not role_free(j, m):
 		return false
+	if cur.is_empty(): # a new party waits for [자동 출동] (or its first member would leave alone)
+		j["go"] = false
 	var prev = merc_job(merc_id)
 	if prev != null:
 		var pp := job_party(prev)
@@ -7012,6 +7014,13 @@ func _unhandled_input(e: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		quit_game()
+	elif what == NOTIFICATION_APPLICATION_PAUSED: # the phone may drop an app in the background without a word
+		save_game()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST: # Android's back: shut the panel first, then leave
+		if panel.visible:
+			panel.visible = false
+		else:
+			quit_game()
 
 
 func quit_game() -> void:
