@@ -127,19 +127,3 @@ static func tb_matrix() -> void:
 			out.sort_custom(func(x, y): return x[0] < y[0])
 			res.append("%d~%d (mid %d) best=%s worst=%s" % [int(out[0][0] * 100), int(out[-1][0] * 100), int(out[13][0] * 100), out[-1][1], out[0][1]])
 		print("MX ", TBM, " ", key, " ", MON_TRAIT.get(key, "-"), " bare ", res[0], " | gear ", res[1])
-
-# 문지기: C→B 중간 몬스터 1번, B→A 보스 1번, A→S 보스 3번을 잡아야 등급이 오름
-func tb_gate_need(key: String) -> bool:
-	if TBM != "gate": return false
-	var p: Dictionary = region_progress[MONSTERS[key]["region"]]
-	var g: int = p["grade"]
-	if g < 1 or g > 3 or int(p.get("gk%d" % g, 0)) >= [0, 1, 1, 3][g]: return false
-	return MONSTERS[key].get("mid" if g == 1 else "deep", false)
-
-func tb_gate(key: String) -> void: # 이긴 뒤 _add_progress 다음에
-	if TBM != "gate": return
-	var p: Dictionary = region_progress[MONSTERS[key]["region"]]
-	var g: int = p["grade"]
-	if g < 1 or g > 3: return
-	if tb_gate_need(key): p["gk%d" % g] = int(p.get("gk%d" % g, 0)) + 1
-	if int(p.get("gk%d" % g, 0)) < [0, 1, 1, 3][g]: p["pct"] = minf(p["pct"], 99.0)

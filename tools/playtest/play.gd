@@ -202,7 +202,7 @@ func _b_jobs() -> void:
 		var bs := -INF
 		for h in hunts:
 			if used.has(h["id"]): continue
-			var ps := party_success(team, h)
+			var ps := party_success(team, h.merged({"hp0": gate_left(h["monster"])}, true))
 			var md: Dictionary = MONSTERS[h["monster"]]
 			var i := FORGE_REGION_ORDER.find(md["region"])
 			var v := 0.0
@@ -210,7 +210,7 @@ func _b_jobs() -> void:
 			if md.get("deep", false): v += BOX_CHANCE * 370.0 * (i + 1)
 			if region_grade(md["region"]) < GRADES.size() - 1: v += 120.0 * (i + 1)
 			var sc := (ps * v - member_fee(h["monster"]) * team.size()) / (job_time(h) + REST_TIME)
-			if tb_gate_need(h["monster"]): sc += (900.0 * (i + 1) * maxf(ps, 0.15)) / (job_time(h) + REST_TIME)
+			if is_gate(h["monster"]): sc += (900.0 * (i + 1) * maxf(ps, 0.15)) / (job_time(h) + REST_TIME)
 			elif ps < 0.25 and h["monster"] != "slime": sc -= 5.0
 			if b_poor and member_fee(h["monster"]) > 0: sc -= 1000.0
 			if sc > bs:
@@ -353,7 +353,7 @@ func _b_stock(reserve: float) -> void:
 				at = k
 	if at != "":
 		var g: int = shop_price("e:" + at)
-		shop_buy("e:" + at)
+		if not shop_buy("e:" + at): return
 		_b_wear()
 		b_buys["n"] += 1
 		b_buys["G"] += g
@@ -361,8 +361,7 @@ func _b_stock(reserve: float) -> void:
 		b_d["boxG"] += g
 		b_d["use"] += 1
 	elif wallet > reserve + 1000.0 * unlocked_regions.size():
-		reroll_shop_gear()
-		b_buys["roll"] += 1
+		if reroll_shop_gear(): b_buys["roll"] += 1
 
 # 전투력에서 레벨·장비·훈련이 맡는 몫(%)
 func _b_share() -> Dictionary:
