@@ -4,51 +4,47 @@ extends Node2D
 # twice as fast, the guild shut and its staff asleep) and closes with a receipt, the members' wages paid.
 # The window is tall and transparent: the guild strip sits at the bottom, the detail panel opens above it.
 
-const W := 640.0
-const H := 598.0 # was 620: the dirt road under the building is gone, the HUD band sits right under 1층 (2026-12-13 사용자)
-var WEB := OS.has_feature("web") # browser build (phones): opaque, taller screen, no window tricks
-var extra_h := 0.0           # browser: screen height above the 640x620 layout
-const STRIP_TOP := 320.0
-# two storeys: 1층 = reception (left) + shop (right); 2층 = warehouse (left) + workshop (right); stairs between
-# lower ceilings (2026-12-11): each storey about 54 px high, so a 3층 fits above later
-const ROOF_Y := 410.0     # the roof over 2층 (and the skyline the town and sun are drawn against)
-# 3층 = the inn (2026-12-11): built with the 다락방 upgrade, it raises the roof by one storey
-const ROOF3_Y := 346.0
-const F3_TOP := 362.0    # 3층 ceiling
-const F3_FEET := 416.0   # 3층 floor line
-const SLAB2_Y := 416.0   # slab between 2층 and 3층
-const STAIR2_TOP_X := 290.0 # 2층→3층 stairs, stacked right above the 1층 ones (2026-12-12 사용자), rising right-to-left: top on 3층 here...
-const STAIR2_BOT_X := 332.0 # ...bottom on 2층 here
-const F2_TOP := 426.0    # 2층 ceiling
-const F2_FEET := 480.0   # 2층 floor line (furniture and feet)
-const SLAB_Y := 480.0    # floor slab between the storeys, 10 px thick
+# 모바일판 (2026-12-23, docs/기획안_모바일.md): portrait, 360 wide; the height follows the phone.
+const W := 360.0
+const H := 618.0 # the layout's bottom edge; what a taller screen adds goes above it (extra_h), as sky
+var extra_h := 0.0
+var strip_top := 0.0 # the screen's top edge in layout coordinates (= -extra_h)
+# One room a storey, stacked in the order they open: 1 가게, 2 게시판 홀, 3 대장간, 4 호프, 5 여관, 6 훈련장
+const PITCH := 64.0      # from one floor line to the next
+const CEIL := 54.0       # a room's height; the slab takes the other 10 px
+const HALL_FEET := 480.0 # 2층 floor line (furniture and feet)
+const FORGE_FEET := HALL_FEET - PITCH
+const PUB_FEET := FORGE_FEET - PITCH
+const INN_FEET := PUB_FEET - PITCH
+const GYM_FEET := INN_FEET - PITCH
+const SLAB_Y := HALL_FEET # floor slab over 1층
 const F1_TOP := 490.0    # 1층 ceiling
+const ROOF_H := 16.0
 const BACK_Y := 544.0    # 1층: where the back wall meets the floor (furniture stands here)
 const STAND_Y := 556.0   # 1층: where visitors stand, in front of the furniture
 const SIDEWALK_Y := 566.0
-const HUD_Y := 570.0     # bottom bar: chips, detail button (a 4 px strip of road above it)
-# left of BUILDING_X is the village street; visitors come in by the door on the left, shop deep inside on the
-# right, then pay at the desk by the entrance on the way out
-const BUILDING_X := 70.0
+const HUD_Y := 570.0     # bottom bar: the tabs (a 4 px strip of road above it)
+# left of BUILDING_X is the village street; visitors come in from the left, the stairs stand by the left wall on every storey
+const BUILDING_X := 44.0
 const STAIR_STEP_W := 0.7 # stairs drawn at 70% width (2026-12-12 사용자: 좁게)
-const STAIR_TOP_X := 290.0 # stairs rise right-to-left: top on 2층 here...
-const STAIR_BOT_X := 332.0 # ...bottom on 1층 here
-const SHOP_X := 338.0
-const WORKSHOP_X := 84.0 # 대장간: 2층 left, the workshop (smith and alchemist) then the gear display (2026-12-12 사용자)
-const WORKSHOP_FEET := F2_FEET
-const FORGE_RECT := Rect2(178, F2_FEET - 44, 44, 44) # the gear display (마네킹) on 2층, art/props/forge_display.png
-const PUB_X := 340.0      # 2층 right room: the pub (호프), toilet in its far corner
+const STAIR_TOP_X := 56.0 # stairs rise right-to-left, at the same x on every storey: top on the upper floor here...
+const STAIR_BOT_X := 98.0 # ...bottom on the lower floor here
+const SHOP_X := 104.0 # right of the stairs: where a room's things start
+const WORKSHOP_X := 112.0 # 대장간 (3층): the workshop (smith and alchemist) then the gear display (2026-12-12 사용자)
+const WORKSHOP_FEET := FORGE_FEET
+const FORGE_RECT := Rect2(216, FORGE_FEET - 44, 44, 44) # the gear display (마네킹), art/props/forge_display.png
+const PUB_X := 106.0      # the pub (호프), 4층
 const PUB_EAT := 1.0      # seconds a pub guest stays once served: sit, get it, go (2026-12-14 사용자)
 const DISH_PRICE_RATE := 0.8 # food (not drinks) sells for this share of its listed price (2026-12-11)
 # characters don't talk: they show a face in a bubble. Text is only the fallback when art/ui/emote_<key>.png is missing.
 const EMOTE_TEXT := {"happy": "^^", "love": "<3", "angry": "!!", "sad": "..", "scared": "!", "sick": "~", "money": "G",
 	"music": "♪", "drunk": "@", "zzz": "z", "question": "?", "sparkle": "*"}
-const BUILDING_END := 626.0
+const BUILDING_END := 352.0
 const DOOR_X := -30.0      # off-screen, left: where visitors come from and go back to
 const HERO_SCALE := 0.72 # was 0.84: smaller, toward a lower ceiling and a 3층 (2026-12-11)
 const HERO_H := 35.0       # drawn character height at HERO_SCALE
 const SLOT_W := 34.0       # one display (shelf / cabinet / chest / rack) per slot
-const DESK := Rect2(98, 518, 48, 30) # where the desk stood (gone 2026-12-12 사용자): loot sellers still stop here, effects still land here
+const DESK := Rect2(108, 518, 48, 30) # where the desk stood (gone 2026-12-12 사용자): loot sellers still stop here, effects still land here
 # upgrade tree (drawn by panel.gd): a child can only be bought once its parent has a level
 const UPGRADE_PARENT := {
 		"inn": "pub", "inn_rooms": "inn", "set_slots": "pub", "fridge": "workshop", "stamina_lab": "fridge", "elixir_lab": "fridge"}
@@ -943,8 +939,8 @@ const BOARD_SLOTS := BOARD_PAGE * BOARD_PAGES
 
 const BOARD_SHOWN := 3         # posters drawn on the board in the shop; the rest only on the tab
 const SCRIBE_REFUND := 400    # gold back for a 길드 서기 bought before it was dropped
-const BOARD := Rect2(202, 498, 60, 36) # 1층 wanted board on the back wall
-const GATE_X := 24.0          # outside, left of the guild: a portal opens here for whoever is off to (or back from) a dungeon
+const BOARD := Rect2(206, HALL_FEET - 46.0, 60, 36) # 2층 홀: the wanted board on the back wall
+const GATE_X := 20.0          # outside, left of the guild: a portal opens here for whoever is off to (or back from) a dungeon
 const PORTAL := Vector2(GATE_X, STAND_Y)
 var portal_t := 0.0           # seconds the portal stays open
 var warps := []               # {sprite, left, t}: someone being pulled into the portal
@@ -1089,16 +1085,10 @@ var wave_hour := -1 # the last game hour (counted from game start) whose group c
 var wave_left := 0  # of this hour's group, still to come in (one a second)
 var save_timer := 5.0
 var stocker := {"x": STOCKER_HOME, "target": STOCKER_HOME, "state": "idle", "product": "", "carry": 0, "block": null}
-var dragging := false
-var drag_offset := Vector2i()
 
-var info_label: Label
-var due_label: Label
-var notice_label: Label # (hidden) the old text notices; the chips below replace it
-var chip_box: HBoxContainer # bottom-left: bordered icon chips (jobs, urgent, pay day, event, receipts); a tap jumps there
+var chip_box: HFlowContainer # bottom-left: bordered icon chips (jobs, urgent, pay day, event, receipts); a tap jumps there
 var chip_sig := ""
 var letter: Control # the pay-day letter: opens from the D-n chip, any tap closes it
-var title_label: Label
 var panel # panel.gd instance
 var over_box: Control
 
@@ -1715,12 +1705,12 @@ func _left_page_at(p: Vector2) -> String:
 	if ptex != null and lv("workshop") > 0 and (posters[pse]["band"] != "" or posters[pse]["ads"].any(func(k): return k != "")) \
 			and Rect2(Vector2(BOARD.position.x - ptex.get_width() - 6, BOARD.position.y + 2), ptex.get_size()).has_point(p):
 		return "행사"
-	if can_cook() and Rect2(PUB_X, F2_TOP, 600.0 - PUB_X, F2_FEET - F2_TOP).has_point(p): # the pub: its 메뉴판 (요리 탭 없앰, 12-15 사용자)
+	if can_cook() and Rect2(SHOP_X, PUB_FEET - CEIL, BUILDING_END - SHOP_X, CEIL).has_point(p): # the pub: its 메뉴판 (요리 탭 없앰, 12-15 사용자)
 		return "메뉴판"
-	if gym_open() and Rect2(GYM_FRONT.position.x, F3_TOP, GYM_FRONT.size.x, F3_FEET - F3_TOP).has_point(p):
+	if gym_open() and storeys() > 5 and Rect2(SHOP_X, GYM_FEET - CEIL, BUILDING_END - SHOP_X, CEIL).has_point(p):
 		return "훈련장"
 	var rooms := inn_room_count()
-	if rooms > 0 and Rect2(INN_FRONT_X1 - INN_FRONT_W * rooms, F3_TOP, INN_FRONT_W * rooms, F3_FEET - F3_TOP).has_point(p):
+	if rooms > 0 and Rect2(INN_FRONT_X1 - INN_FRONT_W * rooms, INN_FEET - CEIL, INN_FRONT_W * rooms, CEIL).has_point(p):
 		return "여관"
 	return ""
 
@@ -2185,18 +2175,29 @@ func _sync_displays() -> void:
 const LAST_ENTRY := 22.0 # no new visitors from here to morning: the guild empties before it shuts at 24:00
 
 
-# 3층 stands once the inn needs it (the 3층 lab NPCs are gone, 2026-12-13 사용자: 하는 게 없어서).
-func has_f3() -> bool:
-	return lv("inn") > 0
+# Storeys standing now: 가게 and 홀 from the start, 대장간 and 호프 from E급, 여관 with the attic, 훈련장 from C급.
+func storeys() -> int:
+	if not has_f2():
+		return 2
+	if lv("inn") == 0:
+		return 4
+	return 6 if gym_open() else 5
 
 
-# 2층 stands from E급 on; a new game starts with 1층 only (2026-12-13 사용자, 퀘스트).
-func has_f2() -> bool:
+func has_f2() -> bool: # 대장간 and 호프 stand from E급 on (2026-12-13 사용자, 퀘스트)
 	return quest < 0 or rep_level() >= 1
 
 
+static func feet_of(f: int) -> float: # a storey's back floor line; 0 = 1층
+	return BACK_Y if f == 0 else HALL_FEET - PITCH * (f - 1)
+
+
+static func top_of(f: int) -> float: # its ceiling
+	return feet_of(f) - CEIL
+
+
 func roof_top() -> float: # the roof's top edge: over the highest storey there is
-	return ROOF3_Y if has_f3() else ROOF_Y if has_f2() else F1_TOP - (F2_TOP - ROOF_Y)
+	return top_of(storeys() - 1) - ROOF_H
 
 
 func is_night() -> bool:
@@ -2254,7 +2255,7 @@ func _ready() -> void:
 	assert(PRODUCTS.keys().filter(func(k): return made_on_sale(k)).all(func(k): return RECIPES.has(k) or UPGRADED.has(k)))
 	assert(bought("herb") and bought("barley") and not bought("bouquet") and buy_cost("herb") == 1 and buy_cost("tent") == 18 and buy_cost("barley") == 1)
 	assert(discounted(10, 30) == 7 and discounted(2, 30) == 1 and discounted(5, 0) == 5)
-	assert(route(Vector2(400, STAND_Y), Vector2(420, F2_FEET)).size() == 4 and route(Vector2(420, F2_FEET), Vector2(9, STAND_Y))[-1] == Vector2(9, STAND_Y))
+	assert(range(6).all(func(f): return floor_of(Vector2(0, feet_of(f))) == f) and floor_of(Vector2(0, STAND_Y)) == 0)
 	assert(route(Vector2(10, STAND_Y), Vector2(50, STAND_Y)) == [Vector2(50, STAND_Y)])
 
 	assert(is_equal_approx(party_difficulty({"monster": "slime", "count": 100}), 20.0))
@@ -2334,8 +2335,8 @@ func _ready() -> void:
 			assert(sale_mats(at).keys().all(func(m): return not m in seen), sk)
 			seen += sale_mats(at).keys()
 			at = STEP.get(at, "")
-	assert(route(Vector2(400, STAND_Y), Vector2(120, F3_FEET)).size() == 6 and route(Vector2(120, F3_FEET), Vector2(9, STAND_Y))[-1] == Vector2(9, STAND_Y))
-	assert(route(Vector2(500, F2_FEET), Vector2(120, F3_FEET)) == [Vector2(STAIR2_BOT_X, F2_FEET), Vector2(STAIR2_TOP_X, F3_FEET), Vector2(120, F3_FEET)])
+	assert(route(Vector2(200, STAND_Y), Vector2(120, PUB_FEET)).size() == 8 and route(Vector2(120, INN_FEET), Vector2(9, STAND_Y))[-1] == Vector2(9, STAND_Y))
+	assert(route(Vector2(200, PUB_FEET), Vector2(120, INN_FEET)) == [Vector2(STAIR_BOT_X, PUB_FEET), Vector2(STAIR_TOP_X, INN_FEET), Vector2(120, INN_FEET)])
 	assert(season_of(1) == 0 and season_of(14) == 0 and season_of(15) == 1 and season_of(57) == 0)
 	for fk in FEST_PARTS: # every poster part: real materials, a real seasonal target, its season's good
 		var fp: Dictionary = FEST_PARTS[fk]
@@ -2525,76 +2526,73 @@ func _ready() -> void:
 		_start_day()
 	_build_backdrop()
 	_build_ui()
-	if WEB:
-		get_viewport().size_changed.connect(_fit_screen)
-		_fit_screen()
-	else:
-		var cfg := ConfigFile.new()
-		cfg.load(VIEW_CFG)
-		set_view_scale(float(cfg.get_value("view", "scale", 1.0)))
+	get_viewport().size_changed.connect(_place_layout)
+	_place_layout()
 
 
 func _build_ui() -> void:
-	var hud := HBoxContainer.new()
-	hud.position = Vector2(6, HUD_Y + 2)
-	hud.add_theme_constant_override("separation", 10)
-	add_child(hud)
-	info_label = Label.new()
-	info_label.add_theme_font_size_override("font_size", 13)
-	hud.add_child(info_label)
-	due_label = Label.new()
-	due_label.add_theme_font_size_override("font_size", 13)
-	hud.add_child(due_label)
-	due_label.visible = false # the pay-day countdown lives in the header over the sky now
-	info_label.visible = false # so do the gold and the clock
-	var cheats := MenuButton.new()
-	cheats.text = "☰"
-	cheats.flat = false
-	cheats.tooltip_text = "치트"
-	cheats.add_theme_font_size_override("font_size", 12)
-	var menu := cheats.get_popup()
+	chip_box = HFlowContainer.new() # news chips, over the sky on the left (the quest line and alerts are on the right)
+	chip_box.add_theme_constant_override("h_separation", 4)
+	chip_box.add_theme_constant_override("v_separation", 4)
+	chip_box.size.x = W - 184.0
+	chip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(chip_box)
+	cheat_menu = MenuButton.new() # shortcut: for trying things out, hide it in the build that goes on sale
+	cheat_menu.text = "☰"
+	cheat_menu.flat = false
+	cheat_menu.add_theme_font_size_override("font_size", 12)
+	var menu := cheat_menu.get_popup()
 	for label in CHEATS:
 		menu.add_item(label)
 	menu.id_pressed.connect(cheat)
-	hud.add_child(cheats)
-	var detail := Button.new()
-	detail.text = "상세"
-	detail.add_theme_font_size_override("font_size", 12)
-	detail.pressed.connect(toggle_panel)
-	hud.add_child(detail)
-	var close := Button.new()
-	close.text = "X"
-	close.add_theme_font_size_override("font_size", 12)
-	close.pressed.connect(quit_game)
-	close.visible = not WEB # a browser tab is closed by the browser
-	hud.add_child(close)
-	notice_label = Label.new()
-	notice_label.add_theme_font_size_override("font_size", 12)
-	notice_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
-	notice_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	notice_label.clip_text = true
-	hud.size.x = W - 12.0
-	hud.add_child(notice_label)
-	notice_label.visible = false
-	chip_box = HBoxContainer.new()
-	chip_box.add_theme_constant_override("separation", 4)
-	chip_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hud.add_child(chip_box)
-	hud.move_child(chip_box, 0) # leftmost
-	title_label = Label.new() # guild name, bottom-right corner of the bar
-	var title := title_label
-	title.text = "모험가 길드"
-	title.add_theme_font_size_override("font_size", 11)
-	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 0.8))
-	title.position = Vector2(W - 84, HUD_Y + 7)
-	add_child(title)
+	chip_box.add_child(cheat_menu)
 
 	panel = preload("res://panel.gd").new()
 	panel.main = self
-	panel.position = Vector2(10, 10)
-	panel.size = Vector2(W - 20, STRIP_TOP - 16)
 	panel.visible = false
 	add_child(panel)
+	tab_bar = HBoxContainer.new()
+	tab_bar.position = Vector2(2, HUD_Y + 2)
+	tab_bar.size = Vector2(W - 4, H - HUD_Y - 4)
+	tab_bar.add_theme_constant_override("separation", 2)
+	add_child(tab_bar)
+	for i in panel.tabs.get_tab_count():
+		var b := Button.new()
+		var nm: String = panel.tabs.get_tab_control(i).name
+		b.icon = _ui_tex(TAB_ICONS[nm])
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 24) # the 12 px pictures at 2x
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		b.tooltip_text = nm
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): _tab_pressed(i))
+		tab_bar.add_child(b)
+
+
+const TAB_ICONS := {"진열": "tab_display", "제작": "tab_craft", "의뢰": "tab_post", "길드원": "tab_members", "연구": "tab_upgrade",
+	"상점": "tab_order", "영수증": "tab_receipt", "남은 작업": "tab_info"}
+var tab_bar: HBoxContainer
+var cheat_menu: MenuButton
+
+
+func _tab_pressed(i: int) -> void: # the open tab again: back to the guild
+	if panel.visible and panel.tabs.current_tab == i:
+		panel.visible = false
+	else:
+		panel.visible = true
+		panel.tabs.current_tab = i
+		panel.refresh()
+
+
+func _update_tabs() -> void:
+	panel._refresh_tab_shown() # also while the panel is shut
+	for i in tab_bar.get_child_count():
+		var b: Button = tab_bar.get_child(i)
+		b.visible = not panel.tabs.is_tab_hidden(i)
+		b.set_pressed_no_signal(panel.visible and panel.tabs.current_tab == i)
 
 
 func _ui_tex(k: String) -> Texture2D:
@@ -2623,7 +2621,8 @@ func _update_chips() -> void:
 		return
 	chip_sig = sig
 	for ch in chip_box.get_children():
-		ch.queue_free()
+		if ch != cheat_menu:
+			ch.queue_free()
 	for e in list:
 		var b := Button.new()
 		# text only (an icon alone read oddly); e[0] is kept for a later icon pass
@@ -2664,7 +2663,6 @@ func _chip_pressed(act: String) -> void:
 		if panel.tabs.get_tab_title(i) == act:
 			panel.tabs.current_tab = i
 	panel.refresh()
-	_update_passthrough()
 
 
 # What one 승급 condition shows, have/need: "C/B", "820/600", "92%/90%".
@@ -2706,8 +2704,8 @@ func show_rank_card() -> void:
 		rank_card.queue_free()
 	var cover := Button.new() # the whole strip: a tap anywhere closes the card
 	cover.flat = true
-	cover.position = Vector2(0, STRIP_TOP)
-	cover.size = Vector2(W, H - STRIP_TOP)
+	cover.position = Vector2(0, strip_top)
+	cover.size = Vector2(W, H - strip_top)
 	cover.add_theme_stylebox_override("normal", StyleBoxFlat.new())
 	(cover.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(0, 0, 0, 0.35)
 	for st in ["hover", "pressed", "focus"]:
@@ -2780,8 +2778,8 @@ func _show_letter() -> void:
 		letter.queue_free()
 	var cover := Button.new() # the whole strip: a tap anywhere closes the letter
 	cover.flat = true
-	cover.position = Vector2(0, STRIP_TOP)
-	cover.size = Vector2(W, H - STRIP_TOP)
+	cover.position = Vector2(0, strip_top)
+	cover.size = Vector2(W, H - strip_top)
 	cover.add_theme_stylebox_override("normal", StyleBoxFlat.new())
 	(cover.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(0, 0, 0, 0.35)
 	for st in ["hover", "pressed", "focus"]:
@@ -2875,74 +2873,26 @@ func cheat(id: int) -> void:
 				m["exp"] = 0
 				if not m.get("revealed", true):
 					_reveal(m)
-	popups.append({"text": "치트: " + CHEATS[id], "pos": Vector2(320, 470), "t": 1.5})
+	popups.append({"text": "치트: " + CHEATS[id], "pos": Vector2(W / 2.0, 470), "t": 1.5})
 	save_game()
 
 
-# Browser (phone) build: the guild sits at the bottom of a taller screen and the panel takes the space above it.
-func _fit_screen() -> void:
-	extra_h = maxf(get_viewport_rect().size.y - H, 0.0)
-	_place_layout()
-	panel.visible = true
-
-
-# extra_h above 0: room above the layout (browser); below 0: the screen is too short, the panel gets shorter.
+# The guild sits at the bottom of the screen, 360 wide and centred on a wider one; the panel covers it between the header and the tabs.
 func _place_layout() -> void:
-	position.y = extra_h
-	panel.position = Vector2(10, 10 - extra_h)
-	panel.size = Vector2(W - 20, STRIP_TOP - 16 + extra_h)
+	var view := get_viewport_rect().size
+	extra_h = view.y - H
+	strip_top = -extra_h
+	position = Vector2(floorf((view.x - W) / 2.0), extra_h)
+	panel.position = Vector2(4, strip_top + 30.0)
+	panel.size = Vector2(W - 8, HUD_Y - strip_top - 34.0)
+	panel.fx_layer.position = Vector2(0, strip_top)
+	panel.fx_layer.size = Vector2(W, HUD_Y - strip_top)
+	chip_box.position = Vector2(4, strip_top + 32.0)
 	queue_redraw()
-
-
-const VIEW_CFG := "user://fx.cfg"
-const VIEW_SCALES := [1.0, 1.5, 2.0] # 화면 배율 (2026-12-14 사용자: 3배는 너무 커서 1·1.5·2배)
-var view_scale := 1.0
-
-
-func view_scale_fits(s: float) -> bool: # the window's width fits the screen
-	return W * s <= DisplayServer.screen_get_usable_rect(get_window().current_screen).size.x or s <= 1.0
-
-
-func set_view_scale(s: float) -> void:
-	if WEB:
-		return
-	view_scale = 1.0
-	for v in VIEW_SCALES: # the nearest allowed one that fits (old saves had 3)
-		if v <= s and view_scale_fits(v):
-			view_scale = v
-	var win := get_window()
-	var usable := DisplayServer.screen_get_usable_rect(win.current_screen)
-	var h := maxi(mini(int(H * view_scale), usable.size.y), int(H)) # too tall: the panel above the strip shrinks
-	win.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
-	win.content_scale_factor = view_scale
-	win.size = Vector2i(int(W * view_scale), h)
-	win.position = Vector2i(maxi(usable.position.x, usable.end.x - win.size.x - 16), usable.end.y - h) # bottom-right, just above the taskbar
-	extra_h = float(h) / view_scale - H
-	_place_layout()
-	_update_passthrough()
-	var cfg := ConfigFile.new()
-	cfg.load(VIEW_CFG)
-	cfg.set_value("view", "scale", view_scale)
-	cfg.save(VIEW_CFG)
 
 
 func toggle_panel() -> void:
 	panel.visible = not panel.visible
-	_update_passthrough()
-
-
-# Only the guild strip (and the panel when open) takes clicks; the rest lets clicks reach the desktop.
-func _update_passthrough() -> void:
-	if WEB:
-		return # no desktop behind a browser page
-	var pts := PackedVector2Array([Vector2(0, STRIP_TOP), Vector2(W, STRIP_TOP), Vector2(W, H), Vector2(0, H)])
-	if panel.visible:
-		var r := Rect2(panel.position, panel.size)
-		pts = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), Vector2(r.end.x, STRIP_TOP),
-			Vector2(W, STRIP_TOP), Vector2(W, H), Vector2(0, H), Vector2(0, STRIP_TOP), Vector2(r.position.x, STRIP_TOP)])
-	for i in pts.size(): # layout -> window pixels
-		pts[i] = (pts[i] + Vector2(0, extra_h)) * view_scale
-	DisplayServer.window_set_mouse_passthrough(pts, get_window().get_window_id())
 
 
 # 연구·업그레이드·지역·행사 부품은 골드 (2026-12-20 사용자: 명예 없앰). What costs 0 can be had with the wallet below zero too.
@@ -3046,7 +2996,7 @@ func unlock_region(key: String) -> void:
 	unlocked_regions.append(key)
 	region_day[key] = day_of(game_time)
 	_check_roster()
-	_pop("ui_up", "!", Vector2(320, 470), 2.0)
+	_pop("ui_up", "!", Vector2(W / 2.0, 470), 2.0)
 	save_game()
 
 
@@ -3119,7 +3069,7 @@ func _region_up(key: String) -> void:
 	_celebrate(GRADES[p["grade"]], "", "ui_star")
 	if p["grade"] >= DEEP_GRADE and not key in deep_regions:
 		deep_regions.append(key)
-		_pop("ui_bounty", "‼", Vector2(320, 450), 3.0)
+		_pop("ui_bounty", "‼", Vector2(W / 2.0, 450), 3.0)
 	save_game()
 
 
@@ -3133,7 +3083,7 @@ func _celebrate(text: String, sub := "", icon := "", hero := "") -> void:
 
 func _show_ending() -> void:
 	var box := PanelContainer.new()
-	box.position = Vector2(150, STRIP_TOP + 40)
+	box.position = Vector2(W / 2.0 - 100.0, strip_top + 60)
 	var v := VBoxContainer.new()
 	box.add_child(v)
 	var msg := Label.new()
@@ -3490,7 +3440,7 @@ func _new_job_offer() -> void:
 		job_offers.append({"id": next_job_id, "monster": m, "count": n, "reward": reward, "party": [], "new": true})
 		next_job_id += 1
 		jobs_version += 1
-		_pop("mon_" + m, "!", Vector2(BOARD.get_center().x, 515), 2.0)
+		_pop("mon_" + m, "!", Vector2(BOARD.get_center().x, HALL_FEET - 29.0), 2.0)
 
 
 # Season hunts (2026-12-15: direct party dispatch): open in job_offers while their poster ad is up, dropped once it comes down.
@@ -4260,7 +4210,7 @@ func _merc_success_party(m: Dictionary, j: Dictionary, p_succ: float) -> void:
 		_lv_stats(m)
 		if not m.get("revealed", true):
 			_reveal(m)
-		_pop("ui_up", "Lv.%d" % m["lv"], Vector2(BOARD.get_center().x, 475), 2.5) # small steps, small sign (no big 축하)
+		_pop("ui_up", "Lv.%d" % m["lv"], Vector2(BOARD.get_center().x, HALL_FEET - 50.0), 2.5) # small steps, small sign (no big 축하)
 	clamp_stats(m)
 
 
@@ -4472,7 +4422,7 @@ func _finish_party_job(j: Dictionary) -> void:
 		for mm in ms:
 			_rest(mm)
 			mm["fails"] = int(mm.get("fails", 0)) + 1
-		_pop("mon_" + j["monster"], "✗", Vector2(bx, 505), 3.0)
+		_pop("mon_" + j["monster"], "✗", Vector2(bx, HALL_FEET - 39.0), 3.0)
 		_report(j, false, {}, ms, null, "")
 		_gate_end(j, false)
 		_return_to_offer(j, false)
@@ -4712,30 +4662,28 @@ func _receive_trade(j: Dictionary, x: float) -> void:
 
 # ---------- pub ----------
 
-# Floor 2 is everything at or above the slab; walking between floors goes over the stairs.
-static func upstairs(p: Vector2) -> bool:
-	return p.y <= SLAB_Y + 4.0
+# 0 = 1층, 1 = 2층 ... On the stairs one still counts to the lower storey.
+static func floor_of(p: Vector2) -> int:
+	return 0 if p.y > SLAB_Y + 4.0 else 1 + int((SLAB_Y + 4.0 - p.y) / PITCH)
 
 
-static func floor_of(p: Vector2) -> int: # 0 = 1층, 1 = 2층, 2 = 3층
-	return 2 if p.y <= SLAB2_Y + 4.0 else (1 if p.y <= SLAB_Y + 4.0 else 0)
-
-
-# Waypoints from a to b (b last), taking the stairs when the floor changes.
+# Waypoints from a to b (b last), taking the stairs a storey at a time when the floor changes.
 static func route(a: Vector2, b: Vector2) -> Array:
-	var foot := Vector2(STAIR_BOT_X, BACK_Y + 6.0)
-	var top := Vector2(STAIR_TOP_X, F2_FEET)
-	var foot2 := Vector2(STAIR2_BOT_X, F2_FEET)
-	var top2 := Vector2(STAIR2_TOP_X, F3_FEET)
+	var foot := func(f: int) -> Vector2: return Vector2(STAIR_BOT_X, feet_of(f) + (6.0 if f == 0 else 0.0))
+	var top := func(f: int) -> Vector2: return Vector2(STAIR_TOP_X, feet_of(f + 1)) # of the stairs that start on f
 	var f := floor_of(a)
 	var to := floor_of(b)
 	var pts := []
-	while f < to: # up a storey at a time
-		pts.append_array([Vector2(STAIR_BOT_X + 6.0, a.y), foot, top] if f == 0 else [foot2, top2])
+	if f == 0 and to > 0:
+		pts.append(Vector2(STAIR_BOT_X + 6.0, a.y))
+	while f < to:
+		pts.append_array([foot.call(f), top.call(f)])
 		f += 1
 	while f > to:
-		pts.append_array([top2, foot2] if f == 2 else [top, foot, Vector2(STAIR_BOT_X + 6.0, b.y)])
+		pts.append_array([top.call(f - 1), foot.call(f - 1)])
 		f -= 1
+		if f == 0:
+			pts.append(Vector2(STAIR_BOT_X + 6.0, b.y))
 	pts.append(b)
 	return pts
 
@@ -4747,7 +4695,7 @@ func _go(c: Dictionary, to: Vector2) -> void:
 
 
 func pub_table_x(i: int) -> float:
-	return PUB_X + 90.0 + i * 56.0 # 4 tables, two guests each: every seat 28 px apart, the last by x 612
+	return PUB_X + 84.0 + i * 44.0
 
 
 const PUB_TABLES := 4 # scenery only: guests don't sit (2026-12-14 사용자), so the 테이블·의자 gifts are gone
@@ -4756,11 +4704,11 @@ const PUB_MAX := 8    # pub guests at once
 
 # Guests wander their area and stop now and then (2026-12-14 사용자: no standing at one display or seat).
 static func shop_spot() -> float:
-	return randf_range(SHOP_X - 16.0, BUILDING_END - 24.0)
+	return randf_range(SHOP_X + 8.0, BUILDING_END - 20.0)
 
 
 static func forge_spot() -> float:
-	return randf_range(WORKSHOP_X + 20.0, STAIR_TOP_X - 16.0)
+	return randf_range(WORKSHOP_X + 10.0, BUILDING_END - 20.0)
 
 
 static func pub_spot() -> float:
@@ -4790,7 +4738,7 @@ func _try_pub(c: Dictionary) -> bool:
 	c["state"] = "to_pub"
 	records["pub"] += 1
 	c["stops"] = randi_range(1, 2)
-	_go(c, Vector2(pub_spot(), F2_FEET))
+	_go(c, Vector2(pub_spot(), PUB_FEET))
 	return true
 
 
@@ -4818,7 +4766,7 @@ var hold_tip := ""
 
 
 func _draw_guild_header(font: Font) -> void:
-	var y := STRIP_TOP + 4.0
+	var y := strip_top + 4.0
 	var band := Rect2(4, y, W - 8, 22)
 	hud_tips = [[Rect2(band.position, Vector2(26, 22)), "길드 %s급" % rank_name()]]
 	var seg := band.end.x # right edge of the header item being laid out
@@ -4914,7 +4862,7 @@ func _update_pub_guest(c: Dictionary, delta: float) -> void:
 			if c["stops"] > 0: # on a little further
 				c["stops"] -= 1
 				c["state"] = "to_pub"
-				_go(c, Vector2(pub_spot(), F2_FEET))
+				_go(c, Vector2(pub_spot(), PUB_FEET))
 				return
 			c["orders"] = 0
 			_order_pub(c)
@@ -5180,7 +5128,7 @@ func can_cook() -> bool:
 
 func _served(s: Dictionary) -> void:
 	var c: Dictionary = s["guest"]
-	popups.append({"text": s["text"], "icon": s["icon"], "pos": Vector2(c["x"], c.get("y", F2_FEET) - 52), "t": 1.4, "ding": true})
+	popups.append({"text": s["text"], "icon": s["icon"], "pos": Vector2(c["x"], c.get("y", PUB_FEET) - 52), "t": 1.4, "ding": true})
 	_emote(c, "love")
 
 
@@ -5370,10 +5318,10 @@ const INN_BASE := 8
 const FURN_DAYS := 20 # a piece pays itself back in this many nights (임시)
 const INN_BEDS := 1 # 1인실 (12-21 사용자 "1인실이 4개")
 const INN_BED_ANCHORS := [] # no fixed bed spots any more
-const INN_X0 := 76.0   # the attic room: the left of 2층, where the warehouse crates stood
-const INN_X1 := 164.0
-const INN_FRONT_W := 96.0     # one room's front wall (art/building/inn_front.png)
-const INN_FRONT_X1 := 620.0   # 3층 right end: the rooms' doors stand side by side from here leftwards (2026-12-12 사용자)
+const INN_X0 := 112.0   # the attic room: the left of 2층, where the warehouse crates stood
+const INN_X1 := 200.0
+const INN_FRONT_W := 72.0     # one room's front wall: the middle of art/building/inn_front.png (96 wide), so three fit
+const INN_FRONT_X1 := 349.0   # 여관 storey's right end: the rooms' doors stand side by side from here leftwards (2026-12-12 사용자)
 const INN_DOOR_X := INN_FRONT_X1 - INN_FRONT_W / 2.0 # 방1's door, rightmost: the one sleepers go through
 const FURNITURE := {
 	"bed_straw": {"name": "짚 침대", "bed": true, "appeal": 1, "grade": 0, "rank": 0, "mats": {}, "base": {}},
@@ -5548,7 +5496,7 @@ func inn_cell_w() -> float:
 func inn_spot(b: Dictionary) -> Vector2:
 	var foot: int = int(b["y"]) + furn_shape(b["key"]).size() - 1 # a bed's foot end faces the viewer
 	var x := INN_X0 + (clampi(int(b["x"]), 0, INN_GRID.x - 1) + 0.5) * inn_cell_w() # wall pieces sit just outside the floor
-	return Vector2(x, F2_FEET - (INN_GRID.y - 1 - foot) * 3.0) # back rows sit a little further in
+	return Vector2(x, INN_FEET - (INN_GRID.y - 1 - foot) * 3.0) # back rows sit a little further in
 
 
 # A pub guest leaving at night takes a free bed in 방1 (for show: the fee is paid at the day's close anyway).
@@ -5561,7 +5509,7 @@ func _try_inn(c: Dictionary) -> bool:
 			c["bed"] = i
 			c["state"] = "to_inn"
 			staff_act["staff_inn"] = STAFF_ACT # the sheep hands over a key, then bows
-			_go(c, Vector2(INN_DOOR_X, F3_FEET)) # up to 3층 and in through the door; the room itself is not drawn
+			_go(c, Vector2(INN_DOOR_X, INN_FEET)) # up to the inn and in through the door; the room itself is not drawn
 			return true
 	return false
 
@@ -5763,7 +5711,7 @@ func _next_browse_stop(c: Dictionary) -> void:
 	if not gear_shop.is_empty() and lv("workshop") > 0 and randf() < GEAR_SHOP_VISIT:
 		c["slot"] = "forge0"
 	if slot_kind(c["slot"]) == "forge": # up the stairs to the 대장간, anywhere in it
-		_go(c, Vector2(forge_spot(), F2_FEET))
+		_go(c, Vector2(forge_spot(), FORGE_FEET))
 	elif floor_of(Vector2(c["x"], c.get("y", STAND_Y))) != 0:
 		_go(c, Vector2(shop_spot(), STAND_Y))
 	else:
@@ -5966,7 +5914,7 @@ func start_research(k: String) -> bool:
 	if RESEARCH[k].has("dish"):
 		_menu_auto(RESEARCH[k]["dish"]) # a new recipe goes straight onto a free cell of the 메뉴판
 	_bump("upg:pub")
-	_pop("ui_up", "Lv%d" % rlv(k), Vector2(PUB_X + 30.0, F2_FEET - 40), 3.0)
+	_pop("ui_up", "Lv%d" % rlv(k), Vector2(PUB_X + 30.0, PUB_FEET - 40), 3.0)
 	save_game()
 	return true
 
@@ -5979,7 +5927,7 @@ func _update_lab(delta: float) -> void:
 		var k: String = researching["key"]
 		research_lv[k] = rlv(k) + 1
 		researching = {}
-		_pop("ui_up", "Lv%d" % rlv(k), Vector2(186.0, F2_FEET - 40), 3.0)
+		_pop("ui_up", "Lv%d" % rlv(k), Vector2(FORGE_RECT.get_center().x, FORGE_FEET - 40), 3.0)
 		save_game()
 
 
@@ -6077,7 +6025,7 @@ func _quest_done() -> bool:
 func _check_quest() -> void:
 	while quest >= 0 and _quest_done():
 		quest += 1
-		_pop("ui_ok", "", Vector2(W - 90.0, STRIP_TOP + 40.0), 2.0)
+		_pop("ui_ok", "", Vector2(W - 90.0, strip_top + 40.0), 2.0)
 		if quest >= QUESTS.size():
 			quest = -1 # all done: the rank goals lead from here
 		save_game()
@@ -6134,13 +6082,13 @@ func _pay_wages() -> void: # at the day's close, after the inn's takings
 		if bills[k] > 0:
 			wallet -= bills[k]
 			_add_extra(k, -bills[k])
-			_pop("ui_gold", "-%dG" % bills[k], Vector2(320, 390 if k == "일급" else 366), 3.0)
+			_pop("ui_gold", "-%dG" % bills[k], Vector2(W / 2.0, 390 if k == "일급" else 366), 3.0)
 
 
 func _go_bankrupt() -> void:
 	game_over = true
 	over_box = PanelContainer.new()
-	over_box.position = Vector2(160, STRIP_TOP + 60)
+	over_box.position = Vector2(W / 2.0 - 90.0, strip_top + 60)
 	var box := VBoxContainer.new()
 	over_box.add_child(box)
 	var msg := Label.new()
@@ -6205,8 +6153,8 @@ func _show_day_card(r: Dictionary) -> void:
 		day_card.queue_free()
 	var cover := Button.new() # the whole strip: a tap anywhere closes the card
 	cover.flat = true
-	cover.position = Vector2(0, STRIP_TOP)
-	cover.size = Vector2(W, H - STRIP_TOP)
+	cover.position = Vector2(0, strip_top)
+	cover.size = Vector2(W, H - strip_top)
 	var dim := StyleBoxFlat.new()
 	dim.bg_color = Color(0, 0, 0, 0.35)
 	for st in ["normal", "hover", "pressed", "focus"]:
@@ -6423,25 +6371,9 @@ func _update_visitors(delta: float) -> void:
 
 
 func _update_hud() -> void:
-	var h := hour_of(game_time)
-	info_label.text = "%dG (%.1f/초)  %d일차 %02d:%02d%s" % [wallet, gold_per_sec(), day_of(game_time), int(h), int(fmod(h, 1.0) * 60.0),
-		" (밤)" if is_night() else ""]
-	due_label.text = bill_lines().map(func(bl): return bl[0]).reduce(func(a, e): return a + " · " + e)
-	var warn := wallet < bills_today()
-	due_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if warn else Color(0.85, 0.85, 0.85))
-	var notes := []
-	if fest_now() >= 0:
-		notes.append(FESTS[fest_now()]["name"])
-	if not jobs.is_empty():
-		notes.append("의뢰 %d" % jobs.size())
-	var fresh := job_offers.filter(func(o): return o.get("new", false))
-	if not fresh.is_empty():
-		notes.append("새 의뢰 %d" % fresh.size())
-	if receipts_unread > 0:
-		notes.append("새 영수증")
-	notice_label.text = " · ".join(notes)
+	chip_box.visible = not panel.visible
+	_update_tabs()
 	_update_chips()
-	title_label.visible = false # the chips and buttons fill the bar now
 
 
 func _update_logistics(delta: float) -> void:
@@ -6554,43 +6486,43 @@ func draw_visitor(c: Dictionary, font: Font) -> void:
 
 
 # The inn on 3층's right: one front wall with its door per 4인실 (방1 rightmost), seen from the hall.
-const GYM_FRONT := Rect2(76, 0, 96, 0) # 3층 left: x and width of the 훈련장 front (the floor's height is filled in)
+const GYM_FRONT := Rect2(180, GYM_FEET - CEIL, 96, CEIL) # 훈련장, 6층
 
 
 func _draw_inn() -> void:
 	var gt: Texture2D = props.get("gym_front")
-	if gym_open() and has_f3() and gt != null: # 훈련장 on 3층's left (12-21 사용자)
-		draw_texture_rect(gt, Rect2(GYM_FRONT.position.x, F3_TOP, GYM_FRONT.size.x, F3_FEET - F3_TOP), false)
-	if gym_open() and has_f3() and sprites.has("staff_gym"): # the 훈련장 trainer in front of the room (12-21 사용자)
+	if storeys() > 5 and gt != null: # 훈련장 (12-21 사용자)
+		draw_texture_rect(gt, GYM_FRONT, false)
+	if storeys() > 5 and sprites.has("staff_gym"): # the 훈련장 trainer in front of the room (12-21 사용자)
 		var gx := GYM_FRONT.position.x + GYM_FRONT.size.x - 14.0
-		draw_hero("staff_gym", gx, F3_FEET, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_gym", gx))
+		draw_hero("staff_gym", gx, GYM_FEET, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_gym", gx))
 	for i in inn_room_count():
-		_draw_inn_front(Rect2(INN_FRONT_X1 - INN_FRONT_W * (i + 1), F3_TOP, INN_FRONT_W, F3_FEET - F3_TOP), props.get("inn_front_%d" % (i + 1), props.get("inn_front")))
-	_bump_on("inn", Vector2(INN_DOOR_X, F3_FEET))
+		_draw_inn_front(Rect2(INN_FRONT_X1 - INN_FRONT_W * (i + 1), INN_FEET - CEIL, INN_FRONT_W, CEIL), props.get("inn_front_%d" % (i + 1), props.get("inn_front")))
+	_bump_on("inn", Vector2(INN_DOOR_X, INN_FEET))
 	draw_set_transform(Vector2.ZERO)
 	if sprites.has("staff_inn") and inn_room_count() > 0: # the sheep innkeeper left of the doors
 		var sx := INN_FRONT_X1 - INN_FRONT_W * inn_room_count() - 24.0
-		draw_hero("staff_inn", sx, F3_FEET - 17, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_inn", sx)) # behind her desk
+		draw_hero("staff_inn", sx, INN_FEET - 17, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_inn", sx)) # behind her desk
 		var dk: Texture2D = props.get("desk")
 		if dk != null: # the reception desk in front of her
-			draw_texture(dk, Vector2(sx - dk.get_width() / 2.0, F3_FEET - dk.get_height()).round())
+			draw_texture(dk, Vector2(sx - dk.get_width() / 2.0, INN_FEET - dk.get_height()).round())
 	if customers.any(func(o): return o["state"] == "sleep"): # someone is asleep: Z z z drifts up over the door
 		var t := Time.get_ticks_msec() / 1000.0
 		for i in 3:
 			var p := fmod(t * 0.5 + i / 3.0, 1.0)
 			var col := Color(0.9, 0.92, 1.0, 1.0 - p)
-			draw_string(ThemeDB.fallback_font, Vector2(INN_DOOR_X + 6 + p * 10, F3_FEET - 36 - p * 12), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 + i * 2), col)
+			draw_string(ThemeDB.fallback_font, Vector2(INN_DOOR_X + 6 + p * 10, INN_FEET - 36 - p * 12), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 + i * 2), col)
 
 
 func _draw_inn_front(room: Rect2, tex: Texture2D) -> void:
 	var door_x := room.get_center().x
 	if tex != null: # the room seen from the hall: a wall with its door
-		draw_texture_rect(tex, room, false)
+		draw_texture_rect_region(tex, room, Rect2((tex.get_width() - room.size.x) / 2.0, 0, room.size.x, tex.get_height()))
 	else:
 		draw_rect(room, Color(0.5, 0.36, 0.24))
 		draw_rect(Rect2(room.position.x, room.end.y - 10, room.size.x, 10), Color(0.38, 0.26, 0.17)) # skirting
-		draw_rect(Rect2(room.end.x - 3, F3_TOP, 3, room.size.y), Color(0.25, 0.16, 0.1))
-		var door := Rect2(door_x - 10, F3_FEET - 34, 20, 34)
+		draw_rect(Rect2(room.end.x - 3, room.position.y, 3, room.size.y), Color(0.25, 0.16, 0.1))
+		var door := Rect2(door_x - 10, INN_FEET - 34, 20, 34)
 		draw_rect(door.grow(2), Color(0.25, 0.16, 0.1))
 		draw_rect(door, Color(0.55, 0.35, 0.2))
 		draw_rect(Rect2(door.position.x + 3, door.position.y + 4, 16, 14), Color(0.48, 0.3, 0.17))
@@ -6674,7 +6606,7 @@ const SEASON_TINT := [Color(1.0, 0.6, 0.75, 0.07), Color(0.1, 0.55, 0.25, 0.07),
 
 func _draw_weather(dark: float) -> void:
 	var season := season_of(day_of(game_time))
-	var area := Rect2(0, STRIP_TOP, W, SIDEWALK_Y - STRIP_TOP)
+	var area := Rect2(0, strip_top, W, SIDEWALK_Y - strip_top)
 	if not building.has("backdrop_" + SEASON_KEYS[season]): # the season's painting already shows it
 		draw_rect(area, SEASON_TINT[season] * Color(1, 1, 1, 1.0 - dark * 0.5))
 	var t := game_time
@@ -6682,7 +6614,7 @@ func _draw_weather(dark: float) -> void:
 		"rain": # straight down, three depths: far drops are slower, shorter, fainter
 			for i in 210:
 				var d := i % 3
-				var p := Vector2(fposmod(i * 0.7548777, 1.0) * W, STRIP_TOP + fposmod(fposmod(i * 0.5698403, 1.0) * area.size.y + t * (150.0 + d * 55.0), area.size.y - 8.0))
+				var p := Vector2(fposmod(i * 0.7548777, 1.0) * W, strip_top + fposmod(fposmod(i * 0.5698403, 1.0) * area.size.y + t * (150.0 + d * 55.0), area.size.y - 8.0))
 				draw_rect(Rect2(p.floor(), Vector2(1, 3 + d * 2)), Color(0.72, 0.82, 1.0, 0.4 + d * 0.2))
 			var roof_y := roof_top()
 			for i in 56: # splashes: half on the two yards, half along the roof top
@@ -6702,7 +6634,7 @@ func _draw_weather(dark: float) -> void:
 		"snow":
 			for i in 130:
 				var big := i % 3 == 0
-				var p := Vector2(fposmod(i * 0.7548777 * W + sin(t * 0.7 + i) * 7.0, W), STRIP_TOP + fposmod(fposmod(i * 0.5698403, 1.0) * area.size.y + t * (16.0 if big else 9.0 + i % 3), area.size.y - 2.0))
+				var p := Vector2(fposmod(i * 0.7548777 * W + sin(t * 0.7 + i) * 7.0, W), strip_top + fposmod(fposmod(i * 0.5698403, 1.0) * area.size.y + t * (16.0 if big else 9.0 + i % 3), area.size.y - 2.0))
 				draw_rect(Rect2(p.floor(), Vector2(2, 2) if big else Vector2(1, 1)), Color(1, 1, 1, 0.95 if big else 0.7))
 		"wind": # spring petals, autumn leaves; no drifting bits in other seasons
 			if season != 0 and season != 2:
@@ -6710,7 +6642,7 @@ func _draw_weather(dark: float) -> void:
 			var cols: Array = [Color(1.0, 0.86, 0.9), Color(1.0, 0.68, 0.78), Color(0.9, 0.5, 0.64)] if season == 0 else [Color(0.96, 0.66, 0.2), Color(0.85, 0.42, 0.14), Color(0.56, 0.32, 0.14)]
 			for i in 64:
 				var p := Vector2(fposmod(fposmod(sin(i * 12.99) * 4375.85, 1.0) * W + t * (11.0 + i % 4 * 3.0) + sin(t * 1.3 + i) * 9.0, W),
-					STRIP_TOP + fposmod(fposmod(sin(i * 78.23) * 4375.85, 1.0) * area.size.y + t * (10.0 + i % 3 * 4.0) + sin(t * 2.1 + i * 2.0) * 3.0, area.size.y - 4.0)).floor()
+					strip_top + fposmod(fposmod(sin(i * 78.23) * 4375.85, 1.0) * area.size.y + t * (10.0 + i % 3 * 4.0) + sin(t * 2.1 + i * 2.0) * 3.0, area.size.y - 4.0)).floor()
 				var c: Color = cols[i % 2].darkened(dark * 0.4)
 				var edge: Color = cols[2].darkened(dark * 0.4)
 				var flip := int(t * 2.0 + i) % 2 == 0 # tumbles between two dot shapes
@@ -6727,13 +6659,11 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var sky := sky_color(hour_of(game_time))
 	var dark := clampf((0.55 - sky.get_luminance()) / 0.4, 0.0, 1.0) # 0 = day, 1 = night
-	var top := STRIP_TOP
+	var top := strip_top
 	var overcast: float = {"rain": 1.0, "snow": 0.55}.get(weather, 0.0) # greys sky, clouds and far town; `dark` stays from the clear sky
 	var grey := sky.get_luminance() * 0.85
 	sky = sky.lerp(Color(grey, grey * 1.02, grey * 1.08), overcast)
 
-	if WEB: # opaque page behind the panel
-		draw_rect(Rect2(0, -extra_h, W, extra_h + top), Color(0.12, 0.1, 0.09))
 	# sky, drifting clouds, far town roofs and trees peeking over the guild roof
 	_grad_rect(Rect2(0, top, W, H - top), sky.darkened(0.2).lerp(Color(0.25, 0.3, 0.6), 0.2 * (1.0 - overcast)), sky.lightened(0.2))
 	var hr := hour_of(game_time)
@@ -6741,13 +6671,13 @@ func _draw() -> void:
 		pass
 	elif hr > 5.5 and hr < 19.5: # the sun arcs over, redder near the horizon
 		var f := (hr - 5.5) / 14.0
-		var sun := Vector2(lerpf(30.0, W - 30.0, f), ROOF_Y - 12.0 - sin(f * PI) * 22.0)
+		var sun := Vector2(lerpf(30.0, W - 30.0, f), top + 84.0 - sin(f * PI) * 22.0)
 		var warm := Color(1.0, 0.97, 0.75).lerp(Color(1.0, 0.5, 0.25), 1.0 - sin(f * PI))
 		_glow(sun, 18.0, Color(warm, 0.2))
 		draw_circle(sun, 7.0, warm)
 	else: # moon and stars
 		var f := fmod(hr - 19.5 + 24.0, 24.0) / 10.0
-		var moon := Vector2(lerpf(30.0, W - 30.0, f), ROOF_Y - 12.0 - sin(f * PI) * 22.0)
+		var moon := Vector2(lerpf(30.0, W - 30.0, f), top + 84.0 - sin(f * PI) * 22.0)
 		for i in 24:
 			draw_rect(Rect2(fmod(i * 97.0, W), top + fmod(i * 37.0, 50.0), 1, 1), Color(1, 1, 0.9, dark * (0.5 + 0.5 * sin(i + game_time)) * (1.0 - overcast)))
 		_glow(moon, 16.0, Color(0.75, 0.8, 1.0, 0.15))
@@ -6758,7 +6688,7 @@ func _draw() -> void:
 	cloud *= cloud_tint
 	for i in 4:
 		var cx := fmod(i * 190.0 + game_time * (3.0 + i), W + 160.0) - 80.0
-		var cy := top + 14.0 + (i % 2) * 14.0
+		var cy := top + 52.0 + (i % 2) * 18.0
 		if building.has("cloud"):
 			draw_texture(building["cloud"], Vector2(cx - 6, cy - 16), Color.WHITE.lerp(Color(0.5, 0.55, 0.7, 0.5), dark) * cloud_tint)
 			continue
@@ -6770,29 +6700,29 @@ func _draw() -> void:
 			Color.WHITE.lerp(Color(0.74, 0.77, 0.84), overcast).darkened(dark * 0.6))
 	var far := sky.lerp(Color(0.45, 0.4, 0.4), 0.5).darkened(0.15 + dark * 0.4)
 	for b in skyline if not building.has("backdrop") else []:
-		var r := Rect2(b["x"], ROOF_Y - b["h"], b["w"], b["h"])
+		var r := Rect2(b["x"], SIDEWALK_Y - 24.0 - b["h"], b["w"], b["h"])
 		draw_rect(r, far)
 		draw_colored_polygon([r.position + Vector2(-3, 0), Vector2(r.end.x + 3, r.position.y),
 			Vector2(r.position.x + r.size.x / 2.0, r.position.y - r.size.x * 0.4)], far.darkened(0.25)) # gabled roof
 		if dark > 0.3:
-			for wy in range(int(r.position.y) + 6, int(ROOF_Y) - 4, 10):
+			for wy in range(int(r.position.y) + 6, int(r.end.y) - 4, 10):
 				for wx in range(int(r.position.x) + 6, int(r.end.x) - 6, 10):
 					if (wx * 7 + wy * 13) % 4 == 0:
 						draw_rect(Rect2(wx, wy, 3, 4), Color(1.0, 0.75, 0.35, dark))
 	var leaf := Color(0.3, 0.55, 0.35).darkened(dark * 0.6)
 	for tr in trees if not building.has("backdrop") else []:
-		draw_rect(Rect2(tr["x"] - 2, ROOF_Y - 10, 4, 10), Color(0.35, 0.25, 0.2).darkened(dark * 0.6))
-		draw_circle(Vector2(tr["x"], ROOF_Y - 10 - tr["r"] * 0.6), tr["r"], leaf)
+		draw_rect(Rect2(tr["x"] - 2, SIDEWALK_Y - 34, 4, 10), Color(0.35, 0.25, 0.2).darkened(dark * 0.6))
+		draw_circle(Vector2(tr["x"], SIDEWALK_Y - 34 - tr["r"] * 0.6), tr["r"], leaf)
 
 	# village street outside the door: grass verge, a tree, a bush and a little fence
 	var outdoor := Color.WHITE.darkened(0.15 + dark * 0.45)
 	var tiles: Dictionary = building # art/building/*.png, tiled with texture_repeat
 	draw_texture_rect(season_art("grass"), Rect2(0, SIDEWALK_Y - 24, BUILDING_X, 24), true, outdoor)
-	draw_texture_rect(tiles["fence"], Rect2(0, SIDEWALK_Y - 30, 48, 16), true, outdoor)
+	draw_texture_rect(tiles["fence"], Rect2(0, SIDEWALK_Y - 30, 32, 16), true, outdoor)
 	draw_texture(season_art("tree"), Vector2(-8, SIDEWALK_Y - 76), outdoor)
-	draw_texture(tiles["lamp_post"], Vector2(50, SIDEWALK_Y - 68), Color.WHITE if dark > 0.2 else outdoor)
+	draw_texture(tiles["lamp_post"], Vector2(28, SIDEWALK_Y - 68), Color.WHITE if dark > 0.2 else outdoor)
 	if dark > 0.2:
-		_glow(Vector2(55, SIDEWALK_Y - 62), 36.0, Color(1.0, 0.75, 0.35, 0.35 * dark))
+		_glow(Vector2(33, SIDEWALK_Y - 62), 36.0, Color(1.0, 0.75, 0.35, 0.35 * dark))
 	_draw_portal()
 
 	draw_texture_rect(season_art("grass"), Rect2(BUILDING_END, SIDEWALK_Y - 24, W - BUILDING_END, 24), true, outdoor)
@@ -6800,38 +6730,24 @@ func _draw() -> void:
 	_draw_weather(dark)
 
 	# roof
-	var f3 := has_f3()
-	var f2 := has_f2() # a new game: 1층 only, the roof right on top (2026-12-13 사용자)
-	var wall_top := F3_TOP if f3 else F2_TOP if f2 else F1_TOP
-	var roof := Rect2(BUILDING_X - 8, roof_top(), BUILDING_END - BUILDING_X + 16, F2_TOP - ROOF_Y)
-	draw_texture_rect(tiles["roof"], roof, true, Color.WHITE.darkened(dark * 0.5))
+	var n := storeys()
+	var wall_top := top_of(n - 1)
+	draw_texture_rect(tiles["roof"], Rect2(BUILDING_X - 8, roof_top(), BUILDING_END - BUILDING_X + 16, ROOF_H), true, Color.WHITE.darkened(dark * 0.5))
 
-	# back walls of both storeys, with windows and lanterns (lit at night)
-	var rooms := [[BUILDING_X, SHOP_X, F1_TOP, BACK_Y, "wall_stone"], # 1층 hall with the boards: stone
-		[SHOP_X, BUILDING_END, F1_TOP, BACK_Y, "wall_shop"]]
-	if f2:
-		rooms.append_array([[BUILDING_X, PUB_X, F2_TOP, F2_FEET, "wall_forge" if tiles.has("wall_forge") else "wall_stone"], # 2층 대장간: light plaster so its props read (2026-12-13 사용자)
-			[PUB_X, BUILDING_END, F2_TOP, F2_FEET, "wall_pub" if lv("pub") > 0 else "wall_stone"]]) # each floor its own paper (2026-12-13 사용자)
-	if f3:
-		rooms.append([BUILDING_X, BUILDING_END, F3_TOP, F3_FEET, "wall_inn"])
+	# each storey's back wall, its own paper (2026-12-13 사용자)
+	var papers := ["wall_shop", "wall_stone", "wall_forge" if tiles.has("wall_forge") else "wall_stone", "wall_pub" if lv("pub") > 0 else "wall_stone", "wall_inn", "wall_stone"]
+	var rooms := range(n).map(func(f): return [BUILDING_X, BUILDING_END, top_of(f), feet_of(f), papers[f]])
 	var indoor := Color.WHITE.darkened(0.3 + dark * 0.15) # walls toned down so characters stand out
 	for rm in rooms:
 		draw_texture_rect(tiles[rm[4]], Rect2(rm[0], rm[2], rm[1] - rm[0], rm[3] - rm[2]), true, indoor)
 		draw_texture_rect(tiles["wainscot"], Rect2(rm[0], rm[3] - 6, rm[1] - rm[0], 6), true, indoor)
-	if f2:
-		draw_texture_rect(tiles["post"], Rect2(PUB_X - 3, F2_TOP, 6, F2_FEET - F2_TOP), true, indoor) # room divider
-		for wx in [130.0, 480.0]:
-			draw_texture(props["window"], Vector2(wx, F2_TOP + 14))
-	if f3:
-		for wx in [130.0, 250.0]: # the left end is free again (lab NPCs gone, 2026-12-13)
-			draw_texture(props["window"], Vector2(wx, F3_TOP + 12))
-	for wx in []: # the 1층 back wall holds the wanted board instead
-		draw_texture(props["window"], Vector2(wx, F1_TOP + 10))
-	var lamps := [[190.0, F1_TOP, STAND_Y], [510.0, F1_TOP, STAND_Y]]
-	if f2:
-		lamps.append_array([[96.0 if f3 else 236.0, F2_TOP, F2_FEET], [524.0, F2_TOP, F2_FEET]])
-	if f3:
-		lamps.append_array([[150.0, F3_TOP, F3_FEET], [230.0, F3_TOP, F3_FEET]])
+	var windows := [] # top left corners: 대장간, 호프, 훈련장 (the 홀's wall holds the board, the 여관's its doors)
+	for wf in [[2, 300.0], [3, 254.0], [5, 130.0], [5, 300.0]]:
+		if wf[0] < n:
+			windows.append(Vector2(wf[1], top_of(wf[0]) + 12.0))
+	for wp in windows:
+		draw_texture(props["window"], wp)
+	var lamps := range(n).map(func(f): return [[290.0, 160.0, 186.0, 212.0, 118.0, 226.0][f], top_of(f), STAND_Y if f == 0 else feet_of(f)])
 	for l in lamps:
 		draw_texture(props["lantern"], Vector2(l[0] - 4, l[1] + 2), Color(1, 1, 1) if dark > 0.2 else Color(0.75, 0.7, 0.65))
 		if dark > 0.0:
@@ -6849,31 +6765,27 @@ func _draw() -> void:
 		_grad_rect(Rect2(r.position.x, r.end.y - 12, r.size.x, 12), Color(shade, 0.0), Color(shade, 0.35))
 		_grad_rect(Rect2(r.position, Vector2(18, r.size.y)), Color(shade, 0.3), Color(shade, 0.0), true)
 		_grad_rect(Rect2(r.end.x - 18, r.position.y, 18, r.size.y), Color(shade, 0.0), Color(shade, 0.35), true)
-	if dark < 1.0 and f2:
+	if dark < 1.0:
 		var ws: Vector2 = props["window"].get_size()
 		var beam := Color(1.0, 0.95, 0.75).lerp(sky, 0.3)
-		for wx in [130.0, 480.0]:
-			var wy := F2_TOP + 14.0
-			draw_polygon(PackedVector2Array([Vector2(wx + 2, wy + 2), Vector2(wx + ws.x - 2, wy + 2),
-				Vector2(wx + ws.x + 26, F2_FEET), Vector2(wx + 22, F2_FEET)]),
+		for wp in windows:
+			var floor_y: float = wp.y - 12.0 + CEIL
+			draw_polygon(PackedVector2Array([wp + Vector2(2, 2), wp + Vector2(ws.x - 2, 2),
+				Vector2(wp.x + ws.x + 26, floor_y), Vector2(wp.x + 22, floor_y)]),
 				PackedColorArray([Color(beam, 0.22 * (1.0 - dark)), Color(beam, 0.22 * (1.0 - dark)),
 				Color(beam, 0.04 * (1.0 - dark)), Color(beam, 0.04 * (1.0 - dark))]))
-	# floors: the slab between storeys (whole: no hole over the stairs, 2026-12-11) and the 1층 plank floor
-	if f2:
-		draw_texture_rect(tiles["slab"], Rect2(BUILDING_X, SLAB_Y, BUILDING_END - BUILDING_X, F1_TOP - SLAB_Y), true, indoor)
-	if f3:
-		draw_texture_rect(tiles["slab"], Rect2(BUILDING_X, SLAB2_Y, BUILDING_END - BUILDING_X, F2_TOP - SLAB2_Y), true, indoor)
+	# floors: the slab under every upper storey (whole: no hole over the stairs, 2026-12-11) and the 1층 plank floor
+	for f in range(1, n):
+		draw_texture_rect(tiles["slab"], Rect2(BUILDING_X, feet_of(f), BUILDING_END - BUILDING_X, PITCH - CEIL), true, indoor)
 	draw_texture_rect(tiles["floor_planks"], Rect2(BUILDING_X, BACK_Y, BUILDING_END - BUILDING_X, SIDEWALK_Y - BACK_Y),
 		true, indoor)
 	_grad_rect(Rect2(BUILDING_X, BACK_Y, BUILDING_END - BUILDING_X, SIDEWALK_Y - BACK_Y), Color(shade, 0.3), Color(shade, 0.0))
 	draw_texture_rect(tiles["post"], Rect2(BUILDING_END - 3, wall_top, 6, SIDEWALK_Y - wall_top), true, indoor) # corner post
 	draw_texture_rect(tiles["post"], Rect2(BUILDING_X - 3, wall_top, 6, SIDEWALK_Y - wall_top), true, indoor) # left corner post: no front door drawn (2026-12-14 사용자)
 	# stairs: drawn mirrored so they climb from the 1층 floor on the right up to the 2층 floor on the left
-	if f2:
-		draw_set_transform(Vector2(STAIR_BOT_X + 4, SLAB_Y - 2), 0.0, Vector2(-STAIR_STEP_W, (BACK_Y + 4 - SLAB_Y) / 75.0))
-		draw_texture(props["stairs"], Vector2.ZERO)
-	if f3: # and from 2층 up to the inn on 3층
-		draw_set_transform(Vector2(STAIR2_BOT_X + 4, SLAB2_Y - 2), 0.0, Vector2(-STAIR_STEP_W, (F2_FEET + 4 - SLAB2_Y) / 75.0))
+	for f in n - 1:
+		var up := feet_of(f + 1)
+		draw_set_transform(Vector2(STAIR_BOT_X + 4, up - 2), 0.0, Vector2(-STAIR_STEP_W, (feet_of(f) + 4 - up) / 75.0))
 		draw_texture(props["stairs"], Vector2.ZERO)
 	draw_set_transform(Vector2.ZERO)
 
@@ -6890,13 +6802,13 @@ func _draw() -> void:
 		draw_texture(ptex, Vector2(BOARD.position.x - ptex.get_width() - 6, BOARD.position.y + 2))
 	if sprites.has("staff_fest") and lv("workshop") > 0 and ptex != null: # the rabbit promoter left of the festival poster
 		var fx := BOARD.position.x - ptex.get_width() - 20.0
-		draw_hero("staff_fest", fx, BACK_Y, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_fest", fx))
+		draw_hero("staff_fest", fx, HALL_FEET, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_fest", fx))
 	if sprites.has("staff_shop") and inn_room_count() > 0: # the furniture seller, left of the rabbit (12-21 사용자)
-		draw_hero("staff_shop", shop_x(), BACK_Y, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_shop", shop_x()))
+		draw_hero("staff_shop", shop_x(), HALL_FEET, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_shop", shop_x()))
 	_bump_on("board", Vector2(BOARD.get_center().x, BOARD.end.y))
 	if not quest_hides_jobs() and sprites.has("staff_board"): # the owl keeper beside the board: points at it, stamps a job taken
 		draw_set_transform(Vector2.ZERO)
-		draw_hero("staff_board", BOARD.end.x + 14.0, BACK_Y, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_board", BOARD.end.x + 14.0))
+		draw_hero("staff_board", BOARD.end.x + 14.0, HALL_FEET, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_board", BOARD.end.x + 14.0))
 	var shown := (jobs + job_offers).filter(func(q): return q.get("state", "") == "taken" or not job_party(q).is_empty())
 	for i in mini(shown.size(), BOARD_SHOWN):
 		var j: Dictionary = shown[i]
@@ -6941,24 +6853,24 @@ func _draw() -> void:
 	if lv("pub") > 0:
 		for i in 2:
 			if props.has("barrel"):
-				draw_texture(props["barrel"], Vector2(PUB_X + 8 + i * 16, F2_FEET - 40))
+				draw_texture(props["barrel"], Vector2(PUB_X + 8 + i * 16, PUB_FEET - 40))
 			else:
-				draw_block(Rect2(PUB_X + 8 + i * 16, F2_FEET - 40, 14, 16), Color(0.55, 0.36, 0.2))
-		draw_hero("staff_bartender", PUB_X + 22.0, F2_FEET - 4, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_bartender", PUB_X + 22.0)) # stays behind the bar (2026-12-14 사용자: no cook)
+				draw_block(Rect2(PUB_X + 8 + i * 16, PUB_FEET - 40, 14, 16), Color(0.55, 0.36, 0.2))
+		draw_hero("staff_bartender", PUB_X + 22.0, PUB_FEET - 4, false, false, 1.0, 0.0, Color.WHITE, false, _staff_pose("staff_bartender", PUB_X + 22.0)) # stays behind the bar (2026-12-14 사용자: no cook)
 
-		_bump_on("upg:pub", Vector2(PUB_X + 30, F2_FEET))
-		var pot := Vector2(PUB_X + 46, F2_FEET - 30)
+		_bump_on("upg:pub", Vector2(PUB_X + 30, PUB_FEET))
+		var pot := Vector2(PUB_X + 46, PUB_FEET - 30)
 		if can_cook(): # the stove is there from the first recipe on; lit only while something cooks
 			if props.has("stove"):
 				var st: Texture2D = props["stove"]
-				draw_texture(st, Vector2(pot.x - st.get_width() / 2.0, F2_FEET - 22 - st.get_height()))
+				draw_texture(st, Vector2(pot.x - st.get_width() / 2.0, PUB_FEET - 22 - st.get_height()))
 			else:
 				draw_rect(Rect2(pot - Vector2(8, 4), Vector2(16, 9)), Color(0.22, 0.2, 0.22))
 			draw_set_transform(Vector2.ZERO)
 		if props.has("bar"):
-			draw_texture(props["bar"], Vector2(PUB_X + 6, F2_FEET - 22))
+			draw_texture(props["bar"], Vector2(PUB_X + 6, PUB_FEET - 22))
 		else:
-			draw_block(Rect2(PUB_X + 6, F2_FEET - 22, 48, 22), Color(0.5, 0.32, 0.18))
+			draw_block(Rect2(PUB_X + 6, PUB_FEET - 22, 48, 22), Color(0.5, 0.32, 0.18))
 		draw_set_transform(Vector2.ZERO)
 
 
@@ -6999,10 +6911,10 @@ func _draw() -> void:
 		var tx := pub_table_x(i)
 		var ttex: Texture2D = props.get("pub_table_2", props.get("pub_table"))
 		if ttex != null: # bottom centre on the floor
-			draw_texture(ttex, Vector2(tx - ttex.get_width() / 2.0, F2_FEET - ttex.get_height()).round())
+			draw_texture(ttex, Vector2(tx - ttex.get_width() / 2.0, PUB_FEET - ttex.get_height()).round())
 		else:
-			draw_rect(Rect2(tx - 9, F2_FEET - 15, 18, 3), Color(0.55, 0.36, 0.2))
-			draw_rect(Rect2(tx - 1, F2_FEET - 12, 2, 12), Color(0.4, 0.26, 0.15))
+			draw_rect(Rect2(tx - 9, PUB_FEET - 15, 18, 3), Color(0.55, 0.36, 0.2))
+			draw_rect(Rect2(tx - 1, PUB_FEET - 12, 2, 12), Color(0.4, 0.26, 0.15))
 	for c in customers:
 		draw_visitor(c, font)
 
@@ -7011,7 +6923,9 @@ func _draw() -> void:
 		draw_rect(Rect2(0, SIDEWALK_Y, W, 10), Color(0.6, 0.56, 0.5).darkened(dark * 0.55))
 	_draw_road(dark)
 
-	draw_rect(Rect2(0, HUD_Y, W, H - HUD_Y), Color(0.1, 0.1, 0.12, 0.85)) # HUD band at the bottom, readable on any wallpaper
+	if panel.visible: # the guild doesn't peek out round the open panel
+		draw_rect(Rect2(0, top, W, HUD_Y - top), Color(0.1, 0.07, 0.06))
+	draw_rect(Rect2(0, HUD_Y, W, H - HUD_Y), Color(0.1, 0.1, 0.12)) # the tabs' band
 	_draw_popups(font)
 	_draw_guild_header(font)
 	_draw_side_feed(font)
@@ -7020,7 +6934,7 @@ func _draw() -> void:
 # Right side under the clock: alerts sliding in and out.
 func _draw_side_feed(font: Font) -> void:
 	var x0 := W - 172.0
-	var y := STRIP_TOP + 32.0
+	var y := strip_top + 32.0
 	if quest >= 0: # the quest line, pinned above the alerts
 		var q: Array = QUESTS[quest]
 		var qt: String = q[1] + (" %d/%d" % [mini(quest_count(), q[2]), q[2]] if q[2] > 0 else "")
@@ -7059,9 +6973,6 @@ func _draw_side_feed(font: Font) -> void:
 # ---------- input / lifecycle ----------
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and e.ctrl_pressed and e.keycode == KEY_C and not WEB:
-		copy_shot()
-		return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		var p: Vector2 = to_local(e.position) # the layout is shifted down on tall (browser) screens
 		hold_t = 0.0 if e.pressed else -1.0
@@ -7087,7 +6998,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if e.pressed and BOARD.grow(2).has_point(p) and not quest_hides_jobs():
 				_chip_pressed("의뢰")
 				return
-			if e.pressed and inn_room_count() > 0 and Rect2(shop_x() - 12.0, BACK_Y - 44.0, 24.0, 44.0).has_point(p): # the seller: his 상점 tab
+			if e.pressed and inn_room_count() > 0 and Rect2(shop_x() - 12.0, HALL_FEET - 44.0, 24.0, 44.0).has_point(p): # the seller: his 상점 tab
 				_chip_pressed("상점")
 				return
 			var left := _left_page_at(p) # the other placing spots: their 진열 screen (2026-12-14 사용자)
@@ -7096,24 +7007,6 @@ func _unhandled_input(e: InputEvent) -> void:
 					toggle_panel()
 				panel.show_left(left)
 				return
-		dragging = e.pressed and not WEB
-		drag_offset = DisplayServer.mouse_get_position() - get_window().position
-	elif e is InputEventMouseMotion and dragging:
-		get_window().position = DisplayServer.mouse_get_position() - drag_offset
-
-
-# Ctrl+C: the game alone, transparent around it and cropped to what is drawn, onto the clipboard (2026-12-18 사용자)
-func copy_shot() -> void:
-	await RenderingServer.frame_post_draw
-	var img := get_viewport().get_texture().get_image()
-	var r := img.get_used_rect()
-	if r.size == Vector2i.ZERO:
-		return
-	var path := OS.get_temp_dir().path_join("guild_shot.png")
-	img.get_region(r).save_png(path)
-	# Godot can't put an image on the clipboard: PowerShell puts the PNG (keeps transparency) and a plain bitmap
-	OS.create_process("powershell.exe", ["-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command",
-		"Add-Type -A System.Windows.Forms,System.Drawing; $b=[IO.File]::ReadAllBytes('%s'); $d=New-Object Windows.Forms.DataObject; $d.SetData('PNG',(New-Object IO.MemoryStream(,$b))); $d.SetImage([Drawing.Image]::FromStream((New-Object IO.MemoryStream(,$b)))); [Windows.Forms.Clipboard]::SetDataObject($d,$true)" % path])
 
 
 func _notification(what: int) -> void:

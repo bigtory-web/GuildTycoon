@@ -110,6 +110,7 @@ func _ready() -> void:
 	outer.add_theme_constant_override("separation", 2)
 	add_child(outer)
 	tabs = TabContainer.new()
+	tabs.tabs_visible = false # main.tab_bar along the bottom picks the tab
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer.add_child(tabs)
 	tabs.tab_changed.connect(func(_i): order_sel = ""; map_pick = ""; _close_battle()) # 창고 opens on its first card
@@ -2328,25 +2329,6 @@ func _settings_row() -> Control:
 	sound.toggled.connect(_fx_set_sound)
 	sound.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(sound)
-	if not main.WEB:
-		var lbl := Label.new()
-		lbl.text = "화면"
-		bottom.add_child(lbl)
-		var views: Array[Button] = []
-		for v in S.VIEW_SCALES:
-			var s: float = v
-			var b := Button.new()
-			b.text = ("%.1f배" % s).replace(".0배", "배")
-			b.focus_mode = Control.FOCUS_NONE
-			b.toggle_mode = true
-			b.button_pressed = is_equal_approx(main.view_scale, s)
-			b.disabled = not main.view_scale_fits(s) # wider than the screen
-			b.pressed.connect(func():
-				main.set_view_scale(s)
-				for o in views:
-					o.set_pressed_no_signal(o == b))
-			views.append(b)
-			bottom.add_child(b)
 	var reset := Button.new()
 	reset.text = "게임 초기화"
 	reset.pressed.connect(_on_reset.bind(reset))
@@ -7043,8 +7025,6 @@ const FX_EMBLEM_LIFE := 3.0
 func _fx_setup() -> void:
 	fx_layer = Control.new()
 	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fx_layer.position = Vector2(0, S.STRIP_TOP) # only the game strip: nothing spills over the detail panel
-	fx_layer.size = Vector2(S.W, S.H - S.STRIP_TOP)
 	fx_layer.clip_contents = true
 	fx_layer.draw.connect(_fx_draw)
 	fx_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -7220,7 +7200,7 @@ func _fx_milestones() -> void:
 		_fx_play("fanfare")
 	elif now["rev"] > fx_state["rev"] or now["members"] > fx_state["members"]:
 		_fx_play("sparkle")
-		_fx_sparkle(Vector2(S.W / 2.0, S.STRIP_TOP + 120.0), 22, Color(0.75, 0.65, 1.0))
+		_fx_sparkle(Vector2(S.W / 2.0, main.strip_top + 120.0), 22, Color(0.75, 0.65, 1.0))
 		if now["members"] > fx_state["members"]: # a new member at the guild desk
 			_fx_place(Rect2(S.DESK.position + Vector2(-4, -S.HERO_H), Vector2(S.DESK.size.x + 8, S.HERO_H + S.DESK.size.y)), false)
 	# things newly set down in the shop: goods on a display, furniture, a poster on the board
@@ -7256,7 +7236,7 @@ func _fx_quest(pp: Dictionary) -> void:
 
 func _fx_fireworks(n: int, gap: float) -> void:
 	for i in n:
-		fx_anims.append({"key": "firework-burst", "p": Vector2([180.0, 460.0, 300.0, 540.0, 100.0][i % 5], randf_range(420, 470)),
+		fx_anims.append({"key": "firework-burst", "p": Vector2([110.0, 260.0, 180.0, 310.0, 60.0][i % 5], randf_range(420, 470)),
 			"t": -i * gap, "col": FX_TINTS[i % FX_TINTS.size()]})
 
 
@@ -7268,7 +7248,7 @@ func _fx_crest() -> void:
 
 # Where an upgrade shows up in the shop (empty = nothing to point at; new displays are caught by their slot).
 func _fx_upg_rect(k: String) -> Rect2:
-	var f2: float = S.F2_FEET
+	var f2: float = S.PUB_FEET
 	match k:
 		"workshop": return Rect2(S.WORKSHOP_X + 2, S.WORKSHOP_FEET - 26, 46, 26)
 		"forge": return Rect2(S.WORKSHOP_X + 46, S.WORKSHOP_FEET - 20, 26, 20)
@@ -7351,7 +7331,7 @@ func _fx_draw() -> void:
 		var u: float = fx_emblem["t"] / FX_EMBLEM_LIFE
 		var tex: Texture2D = fx_emblem["tex"]
 		var big := tex.get_size() * (64.0 / maxf(tex.get_width(), tex.get_height())) * (1.0 + 0.35 * maxf(0.0, 1.0 - u * 8.0))
-		fx_layer.draw_texture_rect(tex, Rect2(Vector2(S.W / 2.0, S.STRIP_TOP + 70.0) - big / 2.0, big), false, Color(1, 1, 1, 1.0 - maxf(0.0, u - 0.8) * 5.0))
+		fx_layer.draw_texture_rect(tex, Rect2(Vector2(S.W / 2.0, main.strip_top + 70.0) - big / 2.0, big), false, Color(1, 1, 1, 1.0 - maxf(0.0, u - 0.8) * 5.0))
 	for b in fx_bits:
 		var a: float = 1.0 - b["t"] / b["life"]
 		var c: Color = b["col"]
