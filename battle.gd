@@ -287,7 +287,8 @@ func _backdrop(r: Rect2, gone: float) -> void: # the hunt's region, the same pai
 	while n * ts.x < from + r.size.x: # one painting after another, every second one mirrored so the edges meet
 		var at := Rect2(r.position.x + n * ts.x - from, r.position.y, ts.x, r.size.y)
 		draw_set_transform(Vector2(at.position.x + (ts.x if n % 2 else 0.0), at.position.y), 0.0, Vector2(-1.0 if n % 2 else 1.0, 1.0))
-		draw_texture_rect_region(tex, Rect2(0, 0, ts.x, r.size.y), Rect2(0, ts.y - r.size.y, ts.x, r.size.y), Color(0.75, 0.75, 0.75)) # dimmed: the faces and bars stand out
+		var h := minf(r.size.y, ts.y) # a taller box keeps the plain sky above; a taller source would repeat the painting
+		draw_texture_rect_region(tex, Rect2(0, r.size.y - h, ts.x, h), Rect2(0, ts.y - h, ts.x, h), Color(0.75, 0.75, 0.75)) # dimmed: the faces and bars stand out
 		n += 1
 	draw_set_transform(Vector2.ZERO)
 
