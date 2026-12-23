@@ -551,7 +551,7 @@ func _auto_foot(inv: Dictionary, text: String, on_auto: Callable, on_prio: Calla
 		pb.text = "%d" % (i + 1)
 		pb.focus_mode = Control.FOCUS_NONE
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pb.custom_minimum_size = Vector2(0, 24)
+		pb.custom_minimum_size = Vector2(0, TOUCH)
 		pb.tooltip_text = "우선순위 %d (높은 것부터, 같으면 무작위)" % (i + 1)
 		pb.pressed.connect(func(): on_prio.call(i + 1))
 		prow.add_child(pb)
@@ -1001,7 +1001,7 @@ func _map_tab() -> Control:
 	map_list = VBoxContainer.new()
 	map_list.add_theme_constant_override("separation", 2)
 	var lsc := ScrollContainer.new()
-	lsc.scroll_deadzone = 8 # a tap that wobbles stays a tap, a drag scrolls
+	lsc.scroll_deadzone = 8
 	lsc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	map_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1073,10 +1073,10 @@ func _map_tab() -> Control:
 	side.add_child(map_offer_box)
 
 	var sc := ScrollContainer.new()
+	sc.scroll_deadzone = 8
 	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.add_child(side)
-	sc.scroll_deadzone = 8
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var right := _map_frame(box)
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1092,7 +1092,6 @@ func _map_tab() -> Control:
 	battle_view.closed.connect(_close_battle)
 	lframe.add_child(battle_view)
 	report_view = _report_tab() # [보고서] of a request: its runs, over the list like the 전투 화면 (the tab is gone)
-	report_view.scroll_deadzone = 8
 	report_view.visible = false
 	lframe.add_child(report_view)
 	return box
@@ -1118,9 +1117,8 @@ const TREE_STEP := 8.0 # the 지도 list indents this much per level, with an �
 func _list_row(level: int, kind: String, picked: bool, on_pick := Callable(), off := false, into: Control = null) -> HBoxContainer:
 	var live := on_pick.is_valid()
 	var pc := PanelContainer.new()
-	pc.custom_minimum_size = Vector2(0, 26 if into else TOUCH)
-	if into == null or into == report_box: # 의뢰: a finger drag on a row scrolls the list
-		pc.mouse_filter = Control.MOUSE_FILTER_PASS
+	pc.custom_minimum_size = Vector2(0, TOUCH if live else 26.0)
+	pc.mouse_filter = Control.MOUSE_FILTER_PASS # a finger drag on a row scrolls the list
 	var tint: Color = ROW_TINT[kind]
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.22, 0.155, 0.05) if picked else Color(0.07, 0.062, 0.055) if off else tint if live else Color(tint.darkened(0.3), 0.6)
@@ -1147,10 +1145,7 @@ func _list_row(level: int, kind: String, picked: bool, on_pick := Callable(), of
 		var down := [Vector2.INF]
 		pc.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-				if into:
-					if e.pressed:
-						on_pick.call()
-				elif e.pressed: # 의뢰: picked on release, so a drag that scrolls picks nothing
+				if e.pressed: # picked on release, so a drag that scrolls picks nothing
 					down[0] = e.global_position
 				elif e.global_position.distance_to(down[0]) < 8.0:
 					on_pick.call())
@@ -1223,9 +1218,9 @@ func _draw_mini() -> void:
 				c.draw_texture_rect(flag, Rect2((at - Vector2(12, 12)).round(), Vector2(24, 24)), false) # 24 px whatever the art size (12 px ×2 or 24 px), like the locks
 			else:
 				var letter: String = S.GRADES[g]
-				var w := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 5
+				var w := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 5
 				c.draw_rect(Rect2(at - Vector2(w / 2.0, 6), Vector2(w, 12)), GRADE_COLORS[g])
-				c.draw_string(font, at + Vector2(-w / 2.0 + 2, 4), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.12, 0.08, 0.04))
+				c.draw_string(font, at + Vector2(-w / 2.0 + 2, 4), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.12, 0.08, 0.04))
 
 
 func _mini_input(e: InputEvent) -> void:
@@ -1398,7 +1393,8 @@ func _back_button(on_press: Callable) -> Button:
 	var b := Button.new()
 	b.text = "<"
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(32, 0)
+	b.custom_minimum_size = Vector2(TOUCH, TOUCH)
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	b.pressed.connect(on_press)
 	return b
 
@@ -1407,8 +1403,6 @@ func _pick_top(text: String) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
 	var back := _back_button(func(): _open_pick(""))
-	back.custom_minimum_size = Vector2(TOUCH, TOUCH)
-	back.mouse_filter = Control.MOUSE_FILTER_PASS
 	top.add_child(back)
 	var info := _dim(text)
 	info.add_theme_font_size_override("font_size", 11)
@@ -1451,7 +1445,7 @@ func _build_party_picker() -> void:
 			var st := _merc_state(mm)
 			mark = [st[2] if st[2] != "" else st[0], st[1]]
 		var b := _card_button(grid, func(c):
-			_draw_person_card(c, _portrait(mm["sprite"]), mm["lv"], mm.get("revealed", true), main.merc_label(mm), segs, false, mark, false, 11),
+			_draw_person_card(c, _portrait(mm["sprite"]), mm["lv"], mm.get("revealed", true), main.merc_label(mm), segs, false, mark),
 			func():
 				if main.assign_party(offer_sel, mid) and main.job_party(main.find_request(offer_sel)).size() >= S.party_cap(main.find_request(offer_sel)):
 					map_pick = ""
@@ -1466,6 +1460,7 @@ const JOB_ICONS := {"posted": "wanted_mini", "taken": "atk", "returning": "box"}
 const MAP_BAR_W := 44.0   # 지도 list: the gauge column
 const MAP_BAR_H := 14.0   # ... tall enough for its 11 px "7/10"
 const TOUCH := 40.0       # the smallest thing a finger presses (기획안_모바일)
+const LIST_MIN := 170.0   # the list under a card or board keeps at least this
 const MAP_GRADE_W := 40.0 # 지도 list: the grade column (a locked region's lock button is this wide) ...
 const GRADE_PX := 18.0    # ... and the grade mark's size in it and on the name line
 
@@ -2174,6 +2169,7 @@ func _refresh_prod_recipe(k: String) -> void:
 # 보고서: one row per finished request, newest on top: the hunt's face, ✓ or ✗, loot as icon ×n, who got hurt (2026-12-18 사용자).
 func _report_tab() -> Control:
 	var sc := ScrollContainer.new()
+	sc.scroll_deadzone = 8
 	sc.name = "보고서"
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	report_box = VBoxContainer.new()
@@ -2280,11 +2276,12 @@ func _rebuild_reports() -> void:
 
 # Left: one short row a day (today so far on top, then the closed days, newest first). Right: the picked day in full.
 func _receipt_tab() -> Control:
-	var box := HBoxContainer.new()
+	var box := VBoxContainer.new()
 	box.name = "영수증"
 	box.add_theme_constant_override("separation", 8)
 	var lsc := ScrollContainer.new() # the same list column as the 지도 tab
-	lsc.custom_minimum_size = Vector2(240, 0)
+	lsc.scroll_deadzone = 8
+	lsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	receipts_box = VBoxContainer.new()
 	receipts_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2292,7 +2289,9 @@ func _receipt_tab() -> Control:
 	lsc.add_child(receipts_box)
 	box.add_child(lsc)
 	var rsc := ScrollContainer.new()
-	rsc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rsc.scroll_deadzone = 8
+	rsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rsc.size_flags_stretch_ratio = 1.2
 	rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2303,6 +2302,7 @@ func _receipt_tab() -> Control:
 	col.add_child(today_box)
 	guild_cards = [rank, _record_card(col)]
 	box.add_child(rsc)
+	box.move_child(rsc, 0)
 	return box
 
 
@@ -2314,23 +2314,23 @@ var todo_boxes := [] # [list, lines]
 func _todo_tab() -> Control:
 	var page := VBoxContainer.new()
 	page.name = "남은 작업"
-	var box := HBoxContainer.new()
+	var box := VBoxContainer.new()
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 8)
 	page.add_child(box)
 	for i in 2:
 		var sc := ScrollContainer.new()
+		sc.scroll_deadzone = 8
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		if i == 0:
-			sc.custom_minimum_size = Vector2(240, 0)
-		else:
-			sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sc.size_flags_stretch_ratio = 1.0 if i == 0 else 1.2
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_theme_constant_override("separation", 2 if i == 0 else 6)
 		sc.add_child(v)
 		box.add_child(sc)
 		todo_boxes.append(v)
+	box.move_child(box.get_child(1), 0) # the picked group's lines on top, the groups under them
 	_rebuild_todo()
 	page.add_child(_pane_line())
 	page.add_child(_settings_row())
@@ -2342,12 +2342,14 @@ func _settings_row() -> Control:
 	var sound := CheckBox.new()
 	sound.text = "효과음 (동전 소리·팡파르)"
 	sound.focus_mode = Control.FOCUS_NONE
+	sound.custom_minimum_size.y = TOUCH
 	sound.button_pressed = fx_sound_on
 	sound.toggled.connect(_fx_set_sound)
 	sound.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(sound)
 	var reset := Button.new()
 	reset.text = "게임 초기화"
+	reset.custom_minimum_size = Vector2(TOUCH, TOUCH)
 	reset.pressed.connect(_on_reset.bind(reset))
 	bottom.add_child(reset)
 	return bottom
@@ -2560,7 +2562,7 @@ func _record_card(parent: Control) -> Control:
 		cell.add_child(fr)
 		var n := Label.new()
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		n.add_theme_font_size_override("font_size", 10)
+		n.add_theme_font_size_override("font_size", 11)
 		cell.add_child(n)
 		best.add_child(cell)
 		top_cells.append({"cell": cell, "pic": pic, "n": n, "frame": fr})
@@ -3032,7 +3034,7 @@ func _switch_head(col: Control, on_step: Callable) -> Array:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.text = "<" if step < 0 else ">"
-		b.custom_minimum_size = Vector2(32, 0)
+		b.custom_minimum_size = Vector2(TOUCH, TOUCH)
 		b.pressed.connect(on_step.bind(step))
 		row.add_child(b)
 		arrows.append([b, step])
@@ -3052,8 +3054,6 @@ func _left_switch(pic: Control, here: String) -> void:
 	var root := pic.get_parent()
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
-	col.custom_minimum_size = Vector2(BOARD_SIDE_W, 0)
-	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(col)
 	root.move_child(col, pic.get_index())
 	root.remove_child(pic)
@@ -3076,8 +3076,29 @@ func _left_switch(pic: Control, here: String) -> void:
 	pic.set_meta("upkeep", upkeep)
 	upkeep.call()
 	pic.custom_minimum_size = FRAME_SIZE
-	pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	col.add_child(pic)
+	pic.size = FRAME_SIZE
+	var hold := Control.new() # a container would reset the board's scale, so it sits in a plain box
+	hold.add_child(pic)
+	col.add_child(hold)
+	# the page sits in a plain box, so the board's own size never grows the panel (which would feed back into the board)
+	var page := Control.new()
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var tab := root.get_parent()
+	var spot := root.get_index()
+	tab.remove_child(root)
+	tab.add_child(page)
+	tab.move_child(page, spot)
+	page.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var fit := func(): # as wide as the page, but leaving the list its LIST_MIN (never so small a board button is under TOUCH)
+		var others := col.get_combined_minimum_size().y - hold.get_combined_minimum_size().y # header, the 훈련장 card
+		var k := clampf((page.size.y - LIST_MIN - others - 6.0) / FRAME_SIZE.y, TOUCH / BOARD_BTN, maxf(page.size.x / FRAME_SIZE.x, TOUCH / BOARD_BTN))
+		pic.scale = Vector2(k, k)
+		pic.position = Vector2(floorf((page.size.x - FRAME_SIZE.x * k) / 2.0), 0.0)
+		hold.custom_minimum_size.y = ceilf(FRAME_SIZE.y * k)
+	page.resized.connect(fit)
+	col.minimum_size_changed.connect(fit)
+	pic.visibility_changed.connect(func(): hold.visible = pic.visible)
 
 
 func _display_tab() -> Control:
@@ -3581,12 +3602,10 @@ func _gym_tab() -> Control:
 			main.set_train_prio(m, n)
 		refresh())
 	var info: Control = d["info"]
-	info.custom_minimum_size = Vector2(BOARD_SIDE_W, 0)
-	info.size_flags_horizontal = Control.SIZE_FILL
-	info.size_flags_stretch_ratio = 1.0
-	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info.custom_minimum_size = Vector2.ZERO
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.visible = false
-	gym_area.get_parent().add_child(info)
+	gym_area.get_parent().get_parent().add_child(info) # the column, beside the board's box
 	gym_info = d
 	return box
 
@@ -3987,9 +4006,9 @@ func _menu_tab() -> Control:
 	menu_del = _board_btn("x") # the picked 세트 off the list: the same X as the top strip's, in the board's bottom-right corner
 	menu_del.tooltip_text = "세트 지우기"
 	menu_del.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	menu_del.offset_left = -30
+	menu_del.offset_left = -38
 	menu_del.offset_right = -6
-	menu_del.offset_top = -30
+	menu_del.offset_top = -38
 	menu_del.offset_bottom = -6
 	menu_del.visible = false
 	menu_del.pressed.connect(func():
@@ -4020,6 +4039,7 @@ func _menu_tab() -> Control:
 	menu_count.add_theme_font_size_override("font_size", 12)
 	menu_head.add_child(menu_count)
 	menu_set_sc = ScrollContainer.new()
+	menu_set_sc.scroll_deadzone = 8
 	menu_set_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	menu_set_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	menu_set_box = VBoxContainer.new()
@@ -4057,10 +4077,10 @@ func _rebuild_menu_sets() -> void:
 			menu_key = ""
 			menu_sel = -1
 			refresh())
-		card.custom_minimum_size = Vector2(0, 34)
+		card.custom_minimum_size = Vector2(0, TOUCH)
 		var tg := _foot_button(row, "", true) # the same toggle as [자동 제작]: the turning mark left, the word in the middle
 		tg.size_flags_horizontal = Control.SIZE_SHRINK_END
-		tg.custom_minimum_size = Vector2(76, 34)
+		tg.custom_minimum_size = Vector2(76, TOUCH)
 		_button_face(tg, "auto", "판매", true)
 		tg.toggled.connect(func(on: bool):
 			if not main.menu_set_toggle(i):
@@ -4159,7 +4179,7 @@ func _draw_menu() -> void:
 	var fee_w := font.get_string_size(fee, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	var tag := _ui("menu_price_tag") # the 48×28 price tag behind the value (the shelf's own is price_tag.png)
 	var mid_y := 25.0
-	var mid_x := roundf((MENU_DECO_RECT.end.x + 152.0) / 2.0) # between the 데코 spot and the buttons' row at the right
+	var mid_x := roundf((MENU_DECO_RECT.end.x + 136.0) / 2.0) # between the 데코 spot and the buttons' row at the right
 	if tag:
 		menu_area.draw_texture(tag, Vector2(roundf(mid_x - tag.get_width() / 2.0), 4.0))
 	var fee_at := Vector2(roundf(mid_x - (coin_w + fee_w) / 2.0 + coin_w), mid_y + 5.0) # centred on the tag
@@ -4763,7 +4783,7 @@ func _draw_block_art(cells: Array, key: String, r: int, a: float) -> bool:
 
 # A paper price tag hanging from the plank under a block: art/ui/price_tag.png (nine-slice) or a drawn one.
 func _draw_price_tag(font: Font, top_mid: Vector2, text: String, sale: bool, max_w := 999.0) -> void:
-	var w := minf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 9, max_w)
+	var w := minf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 9, max_w)
 	var r := Rect2(Vector2(roundf(top_mid.x - w / 2.0), top_mid.y), Vector2(w, 12))
 	var t := _ui("price_tag")
 	if t:
@@ -4780,7 +4800,7 @@ func _draw_price_tag(font: Font, top_mid: Vector2, text: String, sale: bool, max
 		grid_area.draw_rect(r, Color(0.95, 0.9, 0.78))
 		grid_area.draw_rect(r, Color(0.45, 0.35, 0.22), false, 1.0)
 		grid_area.draw_circle(r.position + Vector2(3, 3), 1.2, Color(0.45, 0.35, 0.22))
-	grid_area.draw_string(font, r.position + Vector2(5, 10), text, HORIZONTAL_ALIGNMENT_LEFT, w - 6, 10,
+	grid_area.draw_string(font, r.position + Vector2(5, 10), text, HORIZONTAL_ALIGNMENT_LEFT, w - 6, 11,
 		Color(0.75, 0.12, 0.08) if sale else Color(0.22, 0.14, 0.07))
 
 
@@ -4814,7 +4834,7 @@ func _card_icon(b: Button, tex: Texture2D, edge: Color, known := true) -> void:
 func _draw_name(b: Control, text: String, w: float, fs := 12) -> void:
 	var font := get_theme_default_font()
 	var t := text
-	while fs > 9 and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w: # a little smaller first, then the "…"
+	while fs > 11 and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w: # a little smaller first, then the "…"
 		fs -= 1
 	if font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
 		while t.length() > 1 and font.get_string_size(t + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
@@ -4843,11 +4863,8 @@ func _draw_segs(c: CanvasItem, at: Vector2, segs: Array, right := 0.0) -> void: 
 	var font := get_theme_default_font()
 	var fs := 11
 	var gap := 9
-	while right > 0.0 and fs > 8 and at.x + segs.reduce(func(w, sg): return w + (14 if _ui(sg[0]) else 0) + font.get_string_size(sg[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap, -gap) > right:
-		if gap > 4:
-			gap = 4
-		else:
-			fs -= 1
+	while right > 0.0 and gap > 4 and at.x + segs.reduce(func(w, sg): return w + (14 if _ui(sg[0]) else 0) + font.get_string_size(sg[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap, -gap) > right:
+		gap = 4
 	for seg in segs:
 		var ic := _ui(seg[0])
 		if ic:
@@ -5004,6 +5021,7 @@ func _sub_button(text: String) -> Button:
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = text
+	b.custom_minimum_size = Vector2(TOUCH, TOUCH)
 	return b
 
 
@@ -5355,8 +5373,6 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 		refresh())
 	go.custom_minimum_size.y = TOUCH
 	go.mouse_filter = Control.MOUSE_FILTER_PASS
-	for l in items.find_children("*", "Label", true, false): # the cells' numbers are 10 px on the other tabs
-		l.add_theme_font_size_override("font_size", 11)
 	side = {"id": id, "o": o, "pwr": pwr, "cnt": cnt, "detail": detail, "zzs": zzs, "rbs": rbs, "slots": slots, "xb": xb, "go": go, "haul": haul, "give": give, "gets": gets}
 
 
@@ -5619,7 +5635,7 @@ func _refresh_gear() -> void:
 		gear_rows.clear()
 		for key in keys:
 			var k: String = key
-			gear_rows[k] = _card_button(p["grid"], func(b): _draw_box_card(b, k) if gear_view == "box" else _draw_gear_card(b, k), func():
+			gear_rows[k] = _card_button(p["grid"], (func(b, boxed): _draw_box_card(b, k) if boxed else _draw_gear_card(b, k)).bind(gear_view == "box"), func():
 				box_anim = {}
 				gear_pick = k
 				box_got = ""
@@ -5725,20 +5741,20 @@ func _merc_tab() -> Control:
 	for sd in STAT_LINES:
 		inv["stat"][sd[0]] = _chip(srow, sd[0], sd[1])
 	var xbar := Control.new() # experience under the name: a green-gold bar, "2/4" (or MAX) inside
-	xbar.custom_minimum_size = Vector2(0, 11)
+	xbar.custom_minimum_size = Vector2(0, 14)
 	xbar.mouse_filter = Control.MOUSE_FILTER_PASS
 	xbar.tooltip_text = "경험치"
 	xbar.set_meta("v", 0.0)
 	xbar.set_meta("t", "")
 	xbar.draw.connect(func():
 		var w := xbar.size.x
-		xbar.draw_rect(Rect2(0, 0, w, 11), Color(0, 0, 0, 0.5))
-		xbar.draw_rect(Rect2(1, 1, (w - 2) * float(xbar.get_meta("v")), 9), Color(0.62, 0.85, 0.3))
+		xbar.draw_rect(Rect2(0, 0, w, 14), Color(0, 0, 0, 0.5))
+		xbar.draw_rect(Rect2(1, 1, (w - 2) * float(xbar.get_meta("v")), 12), Color(0.62, 0.85, 0.3))
 		var font := get_theme_default_font()
 		var t: String = xbar.get_meta("t")
-		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
-		xbar.draw_string_outline(font, Vector2((w - tw) / 2.0, 9), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, 4, Color(0, 0, 0, 1.0))
-		xbar.draw_string(font, Vector2((w - tw) / 2.0, 9), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE))
+		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		xbar.draw_string_outline(font, Vector2((w - tw) / 2.0, 11), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, Color(0, 0, 0, 1.0))
+		xbar.draw_string(font, Vector2((w - tw) / 2.0, 11), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE))
 	inv["sub"].add_child(xbar)
 	inv["xbar"] = xbar
 	inv["skill"] = _chip(sbody, "atk", "스킬") # the 스킬's name, with the icon of the stat it follows
@@ -5753,7 +5769,7 @@ func _merc_tab() -> Control:
 	inv["gear"] = {}
 	for part in S.GEAR_PARTS:
 		var gs := PanelContainer.new()
-		gs.custom_minimum_size = Vector2(36, 36)
+		gs.custom_minimum_size = Vector2(TOUCH, TOUCH)
 		gs.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		gs.mouse_filter = Control.MOUSE_FILTER_PASS
 		gs.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -5783,13 +5799,13 @@ func _merc_tab() -> Control:
 		var gstars := Control.new() # a worn piece's 별
 		gstars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		gstars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		gstars.draw.connect(func(): _draw_stars(gstars, Vector2(3, 25), str(gstars.get_meta("key", "")), 6.0, 30.0))
+		gstars.draw.connect(func(): _draw_stars(gstars, Vector2(3, TOUCH - 11), str(gstars.get_meta("key", "")), 6.0, 30.0))
 		gs.add_child(gstars)
 		var gv := VBoxContainer.new()
 		gv.add_theme_constant_override("separation", 0)
 		var gu := Label.new()
 		gu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		gu.add_theme_font_size_override("font_size", 10)
+		gu.add_theme_font_size_override("font_size", 11)
 		gv.add_child(gs)
 		gv.add_child(gu)
 		kit.add_child(gv)
@@ -5830,7 +5846,7 @@ func _merc_tab() -> Control:
 
 
 # A card for each list: face in a tier frame (silhouette while unknown), name, and a second line.
-func _draw_person_card(b: Button, tex: Texture2D, lv: int, known: bool, title: String, segs: Array, faded := false, mark: Array = [], auto := false, small := 10) -> void: # auto: the 자동 mark at the bottom right (out on a request). mark: [word, colour] right of the name, ["", _] = the ✓. small: Lv and mark size (의뢰: 11)
+func _draw_person_card(b: Button, tex: Texture2D, lv: int, known: bool, title: String, segs: Array, faded := false, mark: Array = [], auto := false, small := 11) -> void: # auto: the 자동 mark at the bottom right (out on a request). mark: [word, colour] right of the name, ["", _] = the ✓. small: Lv and mark size
 	var ring := StyleBoxFlat.new()
 	ring.bg_color = RARITY_FILL
 	ring.border_color = S.RARITY_COLORS[0]
@@ -6193,6 +6209,7 @@ func _inv_split(parent: Control) -> Dictionary:
 	bag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bag.size_flags_stretch_ratio = 3.0
 	var sc := ScrollContainer.new()
+	sc.scroll_deadzone = 8
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var grid := GridContainer.new()
 	grid.columns = 5
@@ -6276,29 +6293,30 @@ func _info_pane() -> Dictionary:
 	return {"info": info, "ring": ring, "pic_px": 34.0, "pic": pic, "pic_frame": pic_frame, "name": nm, "tag": tag, "title": title, "sub": sub, "price": price, "body": body, "foot": foot}
 
 
-const SIDE_W := 184.0 # the left column of every list tab
-const BOARD_SIDE_W := 216.0 # …but the placing boards (진열 게시 여관) are 4×4: wider, the card list narrower
 
 
 # THE frame of the list tabs (발주 진열 재료 제작 요리 게시): every size and gap is set here and nowhere else.
-#   left column (SIDE_W, or BOARD_SIDE_W for a board; top to bottom) | right: the card bag (inv_bg) with the sub-tab bar over a 2-column grid.
+#   top: the card or the board (a portrait screen) | under it: the card bag (inv_bg) with the sub-tab bar over a 2-column grid.
 # left = null: the info card is the left column (발주 type). Else left is the left column (진열's shelf, 게시's board)
 # and the info card sits under the card bag, shown when something is picked.
 # Returns the _info_pane parts plus root, left, bar (hidden until a button goes in) and grid.
 func _std_tab(parent: Control, left: Control = null) -> Dictionary:
 	var d := _info_pane()
-	var root := HBoxContainer.new()
+	var root := VBoxContainer.new() # a phone is upright: the card (or board) on top, the list under it
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_theme_constant_override("separation", 6)
 	parent.add_child(root)
 	var col: Control = left if left else d["info"]
-	col.custom_minimum_size = Vector2(BOARD_SIDE_W if left else SIDE_W, col.custom_minimum_size.y)
-	col.size_flags_horizontal = Control.SIZE_FILL
+	col.custom_minimum_size.x = 0
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.size_flags_stretch_ratio = 1.2 # the card a little taller than the list, as on 의뢰
 	root.add_child(col)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.custom_minimum_size.y = LIST_MIN
 	right.add_theme_constant_override("separation", 4)
 	root.add_child(right)
 	var bag := PanelContainer.new()
@@ -6314,6 +6332,7 @@ func _std_tab(parent: Control, left: Control = null) -> Dictionary:
 	bar.child_entered_tree.connect(func(_n): bar.visible = true)
 	bv.add_child(bar)
 	var sc := ScrollContainer.new()
+	sc.scroll_deadzone = 8
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var grid := GridContainer.new()
@@ -6349,7 +6368,7 @@ func _std_tab(parent: Control, left: Control = null) -> Dictionary:
 
 
 const SYN_PINK := Color(1.0, 0.5, 0.75) # the border of goods grouped with the picked one (12-21 사용자)
-const BOARD_BTN := 24.0 # a board's X / 돌리기 / 확인 buttons, in its top strip over no cell
+const BOARD_BTN := 32.0 # a board's X / 돌리기 / 확인 buttons, in its top strip over no cell
 
 
 # The one look of a board's buttons (12-21 사용자): a 24 px square with rounded corners, a 2 px border in a darker shade of its
@@ -6398,7 +6417,7 @@ func _cell_under(parent: Control, tex: Texture2D, edge: Color, tip := "") -> Lab
 	_frame_cell(v, tex, edge, tip)
 	var l := Label.new()
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 10)
+	l.add_theme_font_size_override("font_size", 11)
 	v.add_child(l)
 	parent.add_child(v)
 	return l
@@ -6415,6 +6434,7 @@ func _frame_cell(parent: Control, tex: Texture2D, edge: Color, tip := "", px := 
 	sb.set_corner_radius_all(3)
 	pc.add_theme_stylebox_override("panel", sb)
 	pc.custom_minimum_size = Vector2(px, px)
+	pc.mouse_filter = Control.MOUSE_FILTER_PASS
 	pc.tooltip_text = tip
 	_mark_item(pc, tex, known)
 	var cc := CenterContainer.new()
@@ -6439,6 +6459,7 @@ func _card_button(parent: Control, draw_fn: Callable, on_pick: Callable) -> Butt
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 42)
+	b.mouse_filter = Control.MOUSE_FILTER_PASS # a finger drag on a card scrolls the list
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	b.draw.connect(draw_fn.bind(b))
@@ -6482,7 +6503,7 @@ func _foot_button(foot: BoxContainer, text: String, toggle := false) -> Button:
 	b.clip_text = true
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(40, 26)
+	b.custom_minimum_size = Vector2(TOUCH, TOUCH)
 	if toggle:
 		b.add_theme_color_override("font_pressed_color", Color(1.0, 0.85, 0.3))
 		b.add_theme_color_override("font_hover_pressed_color", Color(1.0, 0.85, 0.3))
@@ -6569,7 +6590,7 @@ func _inv_slot(grid: Container, tex: Texture2D, on_pick: Callable) -> Dictionary
 	msb.content_margin_left = 2
 	msb.content_margin_right = 2
 	mark.add_theme_stylebox_override("normal", msb)
-	mark.add_theme_font_size_override("font_size", 10)
+	mark.add_theme_font_size_override("font_size", 11)
 	mark.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	mark.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	frame.add_child(mark)
@@ -6803,7 +6824,7 @@ func _tip_open(at: Vector2, hover: bool) -> void:
 	if mm != null: # the level right after the name, as on the card
 		var lvl := Label.new()
 		lvl.text = "Lv.%d" % int(mm["lv"])
-		lvl.add_theme_font_size_override("font_size", 10)
+		lvl.add_theme_font_size_override("font_size", 11)
 		lvl.add_theme_color_override("font_color", Color(0.85, 0.8, 0.6))
 		lvl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		lvl.mouse_filter = Control.MOUSE_FILTER_IGNORE
