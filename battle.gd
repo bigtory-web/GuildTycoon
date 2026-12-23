@@ -73,8 +73,10 @@ func _plan(j: Dictionary) -> Dictionary:
 			"skill": S.SKILLS.get(m.get("skill", ""), {}).get("name", ""), "dmg": S.skill_dmg(m)})
 	var md: Dictionary = S.MONSTERS[j["monster"]]
 	var st: Vector2i = S.monster_stats(j["monster"])
-	var p := plan_fight(heroes, st.x, 1, float(j.get("t0", S.job_time(j))), main.roll_win(j),
-		st.y, hash(_run_key(j)), S.SKILL_EVERY)
+	var won: bool = main.roll_win(j) # first: it also sets hp0 and fall
+	var p := plan_fight(heroes, maxi(1, roundi(st.x * float(j.get("hp0", 1.0)))), 1, float(j.get("t0", S.job_time(j))), won,
+		st.y, hash(_run_key(j)), S.SKILL_EVERY, float(j.get("fall", 0.0)))
+	p["mfull"] = st.x
 	var face := "res://art/monsters/face_%s.png" % j["monster"]
 	p.merge({"key": _run_key(j), "e": 0.0, "heroes": heroes, "name": md["name"],
 		"mon": load(face if ResourceLoader.exists(face) else "res://art/monsters/%s.png" % j["monster"])})
@@ -82,10 +84,10 @@ func _plan(j: Dictionary) -> Dictionary:
 
 
 # How one run goes: n monsters of mhp each, evenly over T seconds. A losing party falls somewhere along the row.
-static func plan_fight(heroes: Array, mhp: int, n: int, T: float, win: bool, matk: int, seed_: int, every := 4) -> Dictionary:
+static func plan_fight(heroes: Array, mhp: int, n: int, T: float, win: bool, matk: int, seed_: int, every := 4, fall := 0.0) -> Dictionary: # fall: the share of a 문지기 a losing party takes off (0 = by luck)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
-	var units := float(n) if win else n * rng.randf_range(0.35, 0.85)
+	var units := float(n) if win else fall if fall > 0.0 else n * rng.randf_range(0.35, 0.85)
 	var before := ceilf(units) - 1.0 # beaten whole
 	var d := T / (before + 1.0 - FIGHT * (1.0 - (units - before))) # seconds per monster; a losing party falls within its last fight, not on the way
 	var raw := {"hits": 1, "every": every, "atks": heroes.map(func(h): return float(h["atk"])), "dmgs": heroes.map(func(h): return float(h.get("dmg", 0)))}
@@ -201,7 +203,7 @@ func _draw() -> void:
 	_bar(Rect2(10, 10, half, 16), hp / maxf(p["full"], 1.0), str(hp), Color(0.35, 0.78, 0.35), false)
 	var mh := 0 if dead else mon_hp(p, i, landed)
 	if there:
-		_bar(Rect2(size.x - 10 - half, 10, half, 16), mh / float(p["mhp"]), str(mh), Color(0.85, 0.3, 0.25), true)
+		_bar(Rect2(size.x - 10 - half, 10, half, 16), mh / float(p["mfull"]), str(mh), Color(0.85, 0.3, 0.25), true)
 
 	# the faces: each leans in as it strikes, shakes and flashes as it is struck
 	var lean := []

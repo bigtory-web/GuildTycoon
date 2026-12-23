@@ -2282,6 +2282,7 @@ func _ready() -> void:
 	gc[1]["x"] = block_cells(gc[0]).map(func(c): return c.x).max() + 1
 	gc[2]["x"] = block_cells(gc[1]).map(func(c): return c.x).max() + 1
 	assert(shelf_groups(gc, [], "temp") == [[0, 1], [2]] and shelf_groups(gc) == [[0], [1], [2]] and good_temp("rope") == "" and good_use("bread") == "")
+	assert(GATES.size() == GRADES.size() - 1 and REGIONS.keys().all(func(r): return ["mid", "deep"].all(func(w): return MONSTERS.values().any(func(md): return md["region"] == r and md.get(w, false)))), "every region has a 중간 and a 보스 for its 문지기")
 	assert(GRADE_WINS.size() == GRADES.size() - 1 and BOX_STAGE_P.size() == 3 and ([BOX_TIER_P] + BOX_STAGE_P).all(func(w): return w[0] + w[1] + w[2] == 100))
 	assert(gear_key("head_mine", 1, 2) == "head_mine@12" and _gear_v5("head_mine@532") == "head_mine@1")
 	assert(party_success([{"hp": 167, "atk": 10}], {"monster": "slime", "count": 100, "guard": true}) < party_success([{"hp": 167, "atk": 10}, {"hp": 167, "atk": 10}], {"monster": "slime", "count": 100, "guard": true}))
@@ -3054,6 +3055,39 @@ func unlock_region(key: String) -> void:
 # 지역 티어 = 성공 횟수 (12-19 사용자: "의뢰성공횟수로 지역 티어 올랐으면", "횟수 더늘려 지금은 너무 쉬워"): D→C, C→B, B→A, A→S. 임시
 const GRADE_WINS := [10, 25, 50, 100]
 
+# 문지기 (12-23 사용자 50-1): on top of the 횟수, a grade needs its 문지기 beaten: C→B the 중간, B→A the 보스, A→S the 보스 ×3.
+# What a losing party took off it stays off (region_progress "left", 0..1), so the next one goes on from there: no time limit.
+const GATES := [["", 0], ["mid", 1], ["deep", 1], ["deep", 3]] # by grade: [which of the region's monsters, how many times]
+const GATE_HIT := 0.8 # a losing party takes about this × its 성공률 of what is left (임시): the stronger, the more
+const GATE_HIT_MIN := 0.05
+
+
+func gate_need(region: String) -> int: # times its 문지기 has still to fall for the next grade
+	var p: Dictionary = region_progress[region]
+	return 0 if p["grade"] >= GATES.size() else maxi(0, GATES[p["grade"]][1] - int(p.get("gate", 0)))
+
+
+func is_gate(m: String) -> bool:
+	if not MONSTERS.has(m):
+		return false
+	var r: String = MONSTERS[m]["region"]
+	return gate_need(r) > 0 and MONSTERS[m].get(GATES[region_grade(r)][0], false)
+
+
+func gate_left(m: String) -> float: # the share of its 체력 it still has
+	return float(region_progress[MONSTERS[m]["region"]].get("left", 1.0)) if is_gate(m) else 1.0
+
+
+func _gate_end(j: Dictionary, won: bool) -> void:
+	if not is_gate(j["monster"]):
+		return
+	var p: Dictionary = region_progress[job_region(j)]
+	if won:
+		p["gate"] = int(p.get("gate", 0)) + 1
+		p["left"] = 1.0
+	elif j.has("fall"):
+		p["left"] = clampf(minf(gate_left(j["monster"]), float(j["hp0"]) * (1.0 - float(j["fall"]))), 0.02, 1.0)
+
 
 func _add_progress(key: String) -> void: # one more success there
 	var p: Dictionary = region_progress[key]
@@ -3068,7 +3102,7 @@ func _add_progress(key: String) -> void: # one more success there
 func _grade_up_regions() -> void:
 	for key in region_progress:
 		var p: Dictionary = region_progress[key]
-		if p["grade"] < GRADES.size() - 1 and p["pct"] >= 100.0:
+		if p["grade"] < GRADES.size() - 1 and p["pct"] >= 100.0 and gate_need(key) == 0:
 			_region_up(key)
 
 
@@ -3077,6 +3111,8 @@ func _region_up(key: String) -> void:
 	p["grade"] += 1
 	p["pct"] = 0.0
 	p["n"] = 0
+	p["gate"] = 0
+	p["left"] = 1.0
 	grade_version += 1
 	last_grade_up = {"region": key, "grade": p["grade"]}
 	_check_roster()
@@ -3835,7 +3871,7 @@ static func party_success(ms: Array, j: Dictionary) -> float:
 	if ms.is_empty():
 		return 0.0
 	var reg := job_region(j)
-	var drel := party_difficulty(j) / maxf(region_ref_diff(reg), 0.1)
+	var drel := party_difficulty(j) / maxf(region_ref_diff(reg), 0.1) * float(j.get("hp0", 1.0)) # a 문지기 already hurt
 	return clampf(success_for(party_power(ms), reg, drel), 0.05, 0.97) # 별은 장비 능력치로 들어감 (gear_stats)
 
 
@@ -4409,7 +4445,12 @@ func roll_win(j: Dictionary) -> bool:
 		return true
 	if not j.has("win"): # also a job saved before 12-19
 		var ms: Array = j.get("crew", []).map(func(id): return merc_by_id(int(id))).filter(func(m): return m != null)
+		var gate := is_gate(j["monster"])
+		if gate:
+			j["hp0"] = gate_left(j["monster"])
 		j["win"] = randf() >= party_death_risk(ms, j, j.get("supply", ""))
+		if gate and not j["win"]:
+			j["fall"] = clampf(GATE_HIT * party_success(ms, j) * randf_range(0.6, 1.4), GATE_HIT_MIN, 0.85)
 	return j["win"]
 
 
@@ -4433,12 +4474,14 @@ func _finish_party_job(j: Dictionary) -> void:
 			mm["fails"] = int(mm.get("fails", 0)) + 1
 		_pop("mon_" + j["monster"], "✗", Vector2(bx, 505), 3.0)
 		_report(j, false, {}, ms, null, "")
+		_gate_end(j, false)
 		_return_to_offer(j, false)
 		return
 	var got_loot := {}
 	if is_trade(j):
 		_receive_trade(j, bx)
 	else:
+		_gate_end(j, true)
 		_add_progress(job_region(j))
 		today["jobs"] = int(today.get("jobs", 0)) + 1
 		audit["jobs"] += JOB_LEN
@@ -4628,9 +4671,10 @@ func _fight_end(j: Dictionary, ms: Array, ok: bool) -> Array:
 		return [[], []]
 	var heroes := ms.map(func(m): var e := merc_eff(m); return {"hp": e.x, "atk": maxi(e.y, 1), "dmg": skill_dmg(m)})
 	var st := monster_stats(j["monster"])
-	var p: Dictionary = preload("res://battle.gd").plan_fight(heroes, st.x, 1, float(j.get("t0", job_time(j))), ok, st.y, hash("%d|%d" % [int(j["id"]), int(j.get("runs", 0))]), SKILL_EVERY)
+	var start := maxi(1, roundi(st.x * float(j.get("hp0", 1.0)))) # a 문지기 starts with what was left of it
+	var p: Dictionary = preload("res://battle.gd").plan_fight(heroes, start, 1, float(j.get("t0", job_time(j))), ok, st.y, hash("%d|%d" % [int(j["id"]), int(j.get("runs", 0))]), SKILL_EVERY, float(j.get("fall", 0.0)))
 	var full := int(p["full"])
-	return [[int(round(p["full"] - p["loss"])) if ok else 0, full], [0 if ok else maxi(1, int(round(st.x * (1.0 - float(p["units"]))))), st.x]]
+	return [[int(round(p["full"] - p["loss"])) if ok else 0, full], [0 if ok else maxi(1, int(round(start * (1.0 - float(p["units"]))))), st.x]]
 
 
 func _report(j: Dictionary, ok: bool, loot: Dictionary, ms: Array, hurt = null, gear := "") -> void:
@@ -7278,6 +7322,8 @@ func load_game() -> void:
 				var need: int = GRADE_WINS[region_progress[k]["grade"]]
 				region_progress[k]["n"] = clampi(int(p.get("n", roundi(region_progress[k]["pct"] * need / 100.0))), 0, need)
 				region_progress[k]["pct"] = 100.0 * region_progress[k]["n"] / need
+				region_progress[k]["gate"] = maxi(0, int(p.get("gate", 0)))
+				region_progress[k]["left"] = clampf(float(p.get("left", 1.0)), 0.02, 1.0)
 			if region_progress[k]["grade"] >= DEEP_GRADE and not k in deep_regions: # saved when bosses came at A
 				deep_regions.append(k)
 	region_day = {}
@@ -7436,7 +7482,7 @@ func load_game() -> void:
 	for m in mercs: # weapons of older saves become the member's own 직업's
 		_fit_weapons(m)
 	var old_auto: Dictionary = data.get("auto_jobs", {}) # 길드 서기 days: those hunts start with [자동 게시] on
-	var extra_keys := ["urgent", "expire", "special", "supply", "supply_n", "supply_pref", "guard", "guard_pref", "stamina", "stamina_pref", "runs", "t0", "new", "party", "crew", "set", "go", "go_n", "go_won", "win"]
+	var extra_keys := ["hp0", "fall", "urgent", "expire", "special", "supply", "supply_n", "supply_pref", "guard", "guard_pref", "stamina", "stamina_pref", "runs", "t0", "new", "party", "crew", "set", "go", "go_n", "go_won", "win"]
 	var best_set := 0 # hunts saved before sets were picked per hunt: the strongest one
 	var set_score := func(bs): return bs.reduce(func(t, mq): return t + GEAR_PARTS.reduce(func(t2, p): return t2 + gear_score(gear_stats(mq[p])), 0), 0)
 	for i in forge_blueprints.size():
