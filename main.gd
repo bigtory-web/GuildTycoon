@@ -423,8 +423,8 @@ const RECIPE_GOLD_COST := {"meadow": 200, "forest": 500, "mine": 1200, "snow": 2
 const SUBSTITUTE_BUY := 0.85  # a shopper after the basic item takes the upgraded one at this × the usual chance
 
 # display grids (cols x rows) per storage kind, one row per shelf board in the image; items lie flat (1 row tall)
-const SHELF_SPLIT := 2 # 매대 = 윗선반 8×2 + 아랫선반 8×2 (12-25 사용자 14-3: 세로 화면 너비를 꽉 쓰게); a block can't cross the plank between (2026-12-15 사용자)
-const GRID := {"shelf": Vector2i(8, 4), "fridge": Vector2i(4, 4), "freezer": Vector2i(4, 4), "forge": Vector2i(4, 4)} # 4×4 boards (게시·여관); the 매대 is 8×4 with a plank
+const SHELF_SPLIT := 2 # 매대 = 윗선반 8×2 + 아랫선반 8×3 (12-25 사용자: 세로 화면 너비를 꽉 쓰고 높이 5칸); a block can't cross the plank between (2026-12-15 사용자)
+const GRID := {"shelf": Vector2i(8, 5), "fridge": Vector2i(4, 4), "freezer": Vector2i(4, 4), "forge": Vector2i(4, 4)} # 4×4 boards (게시·여관); the 매대 is 8×5 with a plank
 const ROW_FLOORS := [14.0, 24.0, 34.0, 42.0] # y of each shelf board inside a 28x44 display image (2026-12-13 사용자: 낮게) (rows top to bottom)
 const SHELF_FLOORS := [24.0, 42.0] # the 매대 picture has two boards only: upper rows on the first, lower on the bottom (12-15 사용자)
 
