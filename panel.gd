@@ -1077,8 +1077,8 @@ func _map_tab() -> Control:
 	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.add_child(side)
-	sc.custom_minimum_size.y = CARD_H["quest"] # fixed: the list never jumps
-	var right := _map_frame(box)
+	sc.custom_minimum_size.y = CARD_H - 14.0 # inside the frame's 7 px pad: the frame is CARD_H, as the other cards
+	var right := _map_frame(box, 7)
 	right.add_child(sc)
 	var lframe := _map_frame(box)
 	lframe.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2285,7 +2285,6 @@ func _receipt_tab() -> Control:
 	receipts_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	receipts_box.add_theme_constant_override("separation", 2)
 	lsc.add_child(receipts_box)
-	lsc.add_to_group("tail")
 	box.add_child(lsc)
 	var rsc := ScrollContainer.new()
 	rsc.scroll_deadzone = 8
@@ -2337,8 +2336,6 @@ func _todo_tab() -> Control:
 		v.add_theme_constant_override("separation", 2 if i == 0 else 6)
 		sc.add_child(v)
 		box.add_child(sc)
-		if i == 0:
-			sc.add_to_group("tail")
 		todo_boxes.append(v)
 	box.move_child(box.get_child(1), 0) # the picked group's lines on top, the groups under them
 	_fit_top(box.get_child(0), todo_boxes[1], box)
@@ -2594,17 +2591,8 @@ func _disarm(b: Button) -> void:
 	b.text = "게임 초기화"
 
 
-# Each card sub-tab keeps one height (its longest content, measured), so the list under it never moves on a pick.
-const CARD_H := {"quest": 244.0, "craft:potion": 204.0, "craft:goods": 204.0, "craft:fest": 194.0, "store:pub": 116.0,
-	"merc:merc": 244.0, "merc:hire": 220.0, "merc:box": 216.0, "merc:bag": 142.0, "merc:shop": 142.0,
-	"upg:0": 144.0, "upg:1": 144.0, "shop:f": 142.0, "shop:e": 220.0, "shop:m": 126.0, "shop:g": 142.0}
-
-
-func _fit_cards() -> void:
-	var keys := {craft_pane: "craft:" + craft_cat, order_pane: "store:" + store_cat, upgrade_pane: "upg:%d" % upg_group,
-		merc_pane: "merc:" + merc_page, gear_pane: "merc:" + gear_view, shop_pane: "shop:" + shop_cat}
-	for pane in keys:
-		pane["info"].custom_minimum_size.y = CARD_H.get(keys[pane], 220.0)
+# Every card tab splits card from list at this one line, so it never moves; under it, 4 rows of cards in a 512 panel.
+const CARD_H := 252.0 # what runs longer drags inside the card
 
 
 func refresh() -> void:
@@ -2625,7 +2613,6 @@ func refresh() -> void:
 	_refresh_forge()
 	_refresh_mercs()
 	_refresh_gear()
-	_fit_cards()
 	for f in head_syncs:
 		f.call()
 
@@ -3639,6 +3626,8 @@ func _gym_tab() -> Control:
 	info.custom_minimum_size = Vector2.ZERO
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.visible = false
+	info.custom_minimum_size.y = FRAME_SIZE.y # as tall as the board: the list and its chips stay put
+	d["body"].size_flags_vertical = Control.SIZE_FILL # 1..5 and [훈련] right under the content
 	gym_area.get_parent().get_parent().add_child(info) # the column, beside the board's box
 	gym_info = d
 	return box
@@ -5209,7 +5198,6 @@ func _offer_side(parent: Control, o: Dictionary) -> void:
 	box.add_theme_constant_override("separation", 2) # a hunt and a trade share this card: nothing may move between them
 	var bare := StyleBoxEmpty.new() # no border of its own: the head sits where the other info panes' heads do
 	bare.set_content_margin_all(1)
-	bare.content_margin_bottom = 6
 	box.get_parent().add_theme_stylebox_override("panel", bare)
 	var region: String = main.job_region(o)
 	var head := HBoxContainer.new() # the hunt's face in the basic icon cell, its name beside it, as the other info panes
@@ -6347,7 +6335,7 @@ func _std_tab(parent: Control, left: Control = null) -> Dictionary:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.size_flags_vertical = Control.SIZE_FILL # as tall as it needs; the list takes the rest
 	root.add_child(col)
-	if not left: # the card's height is fixed per sub-tab (CARD_H); what runs longer drags inside it
+	if not left: # the card's height is CARD_H; what runs longer drags inside it
 		var inner: Control = col.get_child(0)
 		var isc := ScrollContainer.new()
 		isc.scroll_deadzone = 8
@@ -6357,10 +6345,10 @@ func _std_tab(parent: Control, left: Control = null) -> Dictionary:
 		isc.add_child(inner)
 		inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		d["body"].size_flags_vertical = Control.SIZE_FILL # the buttons sit right under the content
+		col.custom_minimum_size.y = CARD_H
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_to_group("tail") # the part that runs on: its ScrollContainer sets the panel's height (_fit_height)
 	right.add_theme_constant_override("separation", 4)
 	root.add_child(right)
 	var bag := PanelContainer.new()
@@ -6775,55 +6763,7 @@ func _input(e: InputEvent) -> void:
 				hover_at = e.position
 
 
-# The panel is as tall as what it shows (main.fit_panel caps it): grown or shrunk by what the one running list lacks or
-# leaves over. Staying on the same list it only grows, so a pick never moves what is under the finger.
-var fit_key := ""
-var fit_want := -1.0 # last frame's answer: a height counts once two frames agree (the layout has settled)
-var fit_high := 0.0
-
-
-func _fit_height() -> void:
-	var tab: Control = tabs.get_current_tab_control()
-	if not is_visible_in_tree() or tab == null:
-		return
-	var need := 0.0
-	var have := 0.0
-	var key := "%d|%s|%s|%s|%s|%s|%s|%s|%d|%d|%d|%s" % [tabs.current_tab, craft_cat, store_cat, merc_page, gear_view, shop_cat,
-		upg_group, gym_chip, inn_room, gym_room, fest_season, get_viewport_rect().size]
-	if battle_view.is_visible_in_tree(): # fills the list's place so the card stays put; grows it only if too low to fight in
-		need = maxf(battle_view.size.y, 210.0)
-		have = battle_view.size.y
-	else:
-		var sc: ScrollContainer = null
-		if report_view.is_visible_in_tree():
-			sc = report_view
-		elif map_list_sc.is_visible_in_tree():
-			sc = map_list_sc
-		else:
-			for n in get_tree().get_nodes_in_group("tail"):
-				var found: Array = [n] if n is ScrollContainer else n.find_children("*", "ScrollContainer", true, false)
-				for c in found:
-					if sc == null and c.is_visible_in_tree():
-						sc = c
-		if sc == null or sc.get_child_count() == 0:
-			return
-		if map_list_sc != sc and report_view != sc:
-			key += "|%d" % sc.get_instance_id()
-		need = (sc.get_child(0) as Control).get_combined_minimum_size().y
-		have = sc.size.y
-	var want := roundf(minf(size.y + need - have, main.panel_room()))
-	if key != fit_key:
-		fit_key = key
-		fit_high = 0.0
-		fit_want = -1.0
-	if want == fit_want:
-		fit_high = maxf(fit_high, want)
-		main.fit_panel(fit_high)
-	fit_want = want
-
-
 func _process(_d: float) -> void:
-	_fit_height()
 	if hold_box: # sized by now: above the finger, inside the window
 		if not is_visible_in_tree():
 			_tip_close()
