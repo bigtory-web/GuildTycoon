@@ -2692,8 +2692,8 @@ func _refresh_audit(lv: int) -> void:
 const FRAME_SIZE := Vector2(216, 240)  # art/ui/frame_shelf.png, frame_board.png, frame_inn.png
 const FRAME_IN := Vector2(12, 40)      # top-left of the cells: 12 left and right, 40 above (the buttons' strip), 8 below (12-21 사용자)
 const BCELL := Vector2(48, 48)         # 4 × 48 = the whole inside, no gap
-const SHELF_SIZE := Vector2(340, 189)  # the 매대 alone is as wide as the window: art/ui/frame_shelf_wide.png (12-25 사용자 14-3)
-const SHELF_IN := Vector2(10, 16)      # top-left of its 8 × 4 cells
+const SHELF_SIZE := Vector2(340, 229)  # the 매대 alone is as wide as the window: art/ui/frame_shelf_wide.png (12-25 사용자 14-3)
+const SHELF_IN := Vector2(10, 16)      # top-left of its 8 × 5 cells (2 rows, the plank, 3 rows)
 const SHELF_CELL := 40.0
 const SHELF_GAP := 5.0                 # the plank between the upper and lower shelf
 const GOLD_COL := Color(1.0, 0.86, 0.45)   # a price
@@ -4698,15 +4698,22 @@ func _turn_held() -> void:
 		var b: Dictionary = main.displays[selected_slot]["blocks"][selected_block]
 		var at := Vector2i(b["x"], b["y"])
 		var g: Vector2i = S.GRID[S.slot_kind(selected_slot)]
-		var spots := [] # turned where it is, else on the nearest free spot (2 cells at most); else it lands turned on the next tap
+		var spots := [] # every cell of the board, the nearest first
 		for y in g.y:
 			for x in g.x:
-				if Vector2i(x, y).distance_to(at) <= 2.0:
-					spots.append(Vector2i(x, y))
+				spots.append(Vector2i(x, y))
 		spots.sort_custom(func(p, q): return p.distance_squared_to(at) < q.distance_squared_to(at))
-		for c in spots:
-			if main.move_block(selected_slot, selected_block, c, hold_r):
-				break
+		var old := int(b.get("r", 0)) # turned where it is or close by, else the turn after; far off only if none goes close
+		var turned := false
+		for reach in [2.0, 99.0]:
+			for i in range(1, 4):
+				var r := (old + i) % 4
+				if not turned and r == _turn_from(key, r, 0):
+					for c in spots:
+						if c.distance_to(at) <= reach and main.move_block(selected_slot, selected_block, c, r):
+							hold_r = r
+							turned = true
+							break
 	if not hover.is_empty():
 		_set_hover(hover["key"], hover["cell"])
 	refresh()
