@@ -329,7 +329,7 @@ const PRODUCTS := {
 	"map2": {"name": "마력 지도", "storage": "shelf", "price": 36, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.75, 1.0),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "bundle": 1},
 	"tent2": {"name": "방한 텐트", "storage": "shelf", "price": 50, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.85, 0.95),
-		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)], "bundle": 1},
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)], "bundle": 1},
 	# 섞은 상품 (12-14 사용자): a lower region's material + this region's, so the early hunts still matter once the
 	# 매대 fills with later goods. Open with the region ("mix"), no recipe to learn.
 	"herb_pouch": {"name": "약초 가죽 주머니", "storage": "shelf", "price": 24, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.6, 0.5, 0.3),
@@ -345,7 +345,7 @@ const PRODUCTS := {
 	"ice_necklace": {"name": "얼음 원석 목걸이", "storage": "shelf", "price": 115, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.7, 0.8, 1.0),
 		"shape": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2)], "bundle": 2, "region": "snow", "mix": true},
 	"scale_charm": {"name": "비늘 약초 부적", "storage": "shelf", "price": 112, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.85, 0.35, 0.25),
-		"shape": [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2)], "bundle": 1, "region": "dragon", "mix": true},
+		"shape": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)], "bundle": 1, "region": "dragon", "mix": true},
 	"frost_scale": {"name": "서리 비늘 장식", "storage": "shelf", "price": 215, "craft": true, "box_qty": 1, "box_cost": 0, "color": Color(0.75, 0.6, 0.9),
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2)], "bundle": 1, "region": "dragon", "mix": true},
 	# 더 늘린 섞은 상품 (12-15 사용자: 꾸준히 열 것), 지역마다 4개 + 새 재료
@@ -423,13 +423,13 @@ const RECIPE_GOLD_COST := {"meadow": 200, "forest": 500, "mine": 1200, "snow": 2
 const SUBSTITUTE_BUY := 0.85  # a shopper after the basic item takes the upgraded one at this × the usual chance
 
 # display grids (cols x rows) per storage kind, one row per shelf board in the image; items lie flat (1 row tall)
-const SHELF_SPLIT := 3 # 매대 = 윗칸 3줄 + 아랫칸 3줄; a block can't cross the plank between (2026-12-15 사용자)
-const GRID := {"shelf": Vector2i(6, 6), "fridge": Vector2i(4, 4), "freezer": Vector2i(4, 4), "forge": Vector2i(4, 4)} # 4×4 boards (게시·여관); the 매대·얼음·화염 are 6×6 with a plank (12-17 사용자)
+const SHELF_SPLIT := 2 # 매대 = 윗선반 8×2 + 아랫선반 8×2 (12-25 사용자 14-3: 세로 화면 너비를 꽉 쓰게); a block can't cross the plank between (2026-12-15 사용자)
+const GRID := {"shelf": Vector2i(8, 4), "fridge": Vector2i(4, 4), "freezer": Vector2i(4, 4), "forge": Vector2i(4, 4)} # 4×4 boards (게시·여관); the 매대 is 8×4 with a plank
 const ROW_FLOORS := [14.0, 24.0, 34.0, 42.0] # y of each shelf board inside a 28x44 display image (2026-12-13 사용자: 낮게) (rows top to bottom)
 const SHELF_FLOORS := [24.0, 42.0] # the 매대 picture has two boards only: upper rows on the first, lower on the bottom (12-15 사용자)
 
 
-# The board a grid row stands on in the 1층 picture: the 6×6 매대 = upper/lower (SHELF_SPLIT), the 4×4 ones a board a row.
+# The board a grid row stands on in the 1층 picture: the 매대 = upper/lower (SHELF_SPLIT), the 4×4 ones a board a row.
 static func row_floor(g: Vector2i, y: int) -> float:
 	return SHELF_FLOORS[0 if y < SHELF_SPLIT else 1] if g == GRID["shelf"] else ROW_FLOORS[y * 4 / g.y]
 const DISCOUNTS := [0, 10, 20, 30] # % off, cycled per block
@@ -1253,7 +1253,7 @@ func capacity(key: String) -> int:
 	return n
 
 
-# Display slots in the shop, : one 6×6 매대 (대장간 uses forge_blueprints, not displays).
+# Display slots in the shop, : the 매대 (대장간 uses forge_blueprints, not displays).
 func slot_ids() -> Array: # 매대 1개 + 연구 [매대 추가] (12-21 사용자: "매대 개수는 더 늘릴 거였어")
 	var out := []
 	for i in 1 + lv("shelves"):
@@ -1292,7 +1292,7 @@ static func fits(blocks: Array, grid: Vector2i, key: String, cell: Vector2i, ign
 	return one_shelf(cells, grid)
 
 
-# On the 매대 (the only 6×6 grid) every cell of a block is on the same plank: upper 3 rows or lower 3.
+# On the 매대 every cell of a block is on the same plank: the upper rows or the lower ones (SHELF_SPLIT).
 static func one_shelf(cells: Array, grid: Vector2i) -> bool:
 	return grid != GRID["shelf"] or cells.all(func(c): return (c.y < SHELF_SPLIT) == (cells[0].y < SHELF_SPLIT))
 
@@ -1492,7 +1492,7 @@ func can_place(id: String, key: String, cell: Vector2i, ignore := -1, r := 0) ->
 
 # The first free [cell, r] for a good on a grid (scanning rows, then turns), or [].
 static func find_spot(blocks: Array, grid: Vector2i, key: String) -> Array:
-	var used := {} # the taken cells once, not per try (fits() per cell was ~6 ms a good on the 6×6 매대)
+	var used := {} # the taken cells once, not per try (fits() per cell was ~6 ms a good on the 매대)
 	for b in blocks:
 		for c in block_cells(b):
 			used[c] = true
@@ -2248,7 +2248,8 @@ func _ready() -> void:
 	assert(PRODUCTS.keys().all(func(k): return shape_of(k) == PRODUCTS[k]["shape"])) # shapes start at (0, 0)
 	assert(shape_of("tent", 1) == [Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1)] and shape_of("tent", 4) == shape_of("tent"))
 	assert(find_spot([], Vector2i(1, 3), "rope") == [Vector2i(0, 0), 1]) # a 2-wide good stands up in a 1-wide gap
-	assert(not fits([], GRID["shelf"], "torch", Vector2i(0, 2)) and fits([], GRID["shelf"], "torch", Vector2i(0, 3)) and fits([], GRID["shelf"], "tent2", Vector2i(0, 3)))
+	assert(not fits([], GRID["shelf"], "torch", Vector2i(0, 1)) and fits([], GRID["shelf"], "torch", Vector2i(0, 2)) and fits([], GRID["shelf"], "tent2", Vector2i(0, 2)))
+	assert(PRODUCTS.keys().all(func(k): return PRODUCTS[k]["storage"] != "shelf" or not find_spot([], GRID["shelf"], k).is_empty())) # every good has a place on an empty 매대
 	assert(craft_station("head_meadow") == "smith" and craft_station("wpn_dragon") == "smith" and craft_station("potion") == "alchemy")
 	assert(DISHES.values().all(func(d): return d["needs"].keys().slice(1).all(func(x): return int(d["needs"][x]) == 1)))
 	assert(made_on_sale("bouquet") and made_on_sale("potion") and not made_on_sale("head_meadow") and made_on_sale("deco_leaf") and not made_on_sale("herb"))
@@ -2895,10 +2896,6 @@ func _place_layout() -> void:
 # The panel stands on the tabs, the same height on every tab (2026-12-25 사용자: 높이가 다 달라): the 매대 with 4 rows of goods
 # under it. Longer lists scroll.
 var panel_h := 512.0
-
-
-func fit_panel(_h: float) -> void:
-	pass
 
 
 func panel_room() -> float: # its height; a screen too short for that stops it under the header
@@ -6916,7 +6913,7 @@ func _draw() -> void:
 		var cw: float = 20.0 / g.x # the image's inside runs x 4..24
 		for b in d["blocks"]:
 			var a := 1.0 if for_sale(b["key"]) > 0 else 0.3
-			for c in [Vector2i(b["x"], b["y"])] if g.x > 4 else block_cells(b): # 6×6 매대: one icon per block (cells are too small)
+			for c in [Vector2i(b["x"], b["y"])] if g.x > 4 else block_cells(b): # 매대: one icon per block (cells are too small)
 				var pos := r.position + Vector2(4.0 + c.x * cw + (cw - 6.0) / 2.0, row_floor(g, c.y) - 8.0)
 				if props.has("item_" + b["key"]):
 					var it: Texture2D = props["item_" + b["key"]]
