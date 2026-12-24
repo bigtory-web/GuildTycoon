@@ -178,7 +178,8 @@ func _draw() -> void:
 		return
 	var p := plan
 	var log_h := LOG_LINES * LINE + 8.0
-	var box := Rect2(10, size.y - 10.0 - log_h, size.x - 20, log_h)
+	var top := minf(size.y - 10.0 - log_h, 188.0) # the painting keeps its own 180 px: a taller box is all log
+	var box := Rect2(10, top, size.x - 20, size.y - 10.0 - top)
 	var floor_y := box.position.y - 14.0 # the faces stand here
 	var e: float = p["T"] if ended else p["e"]
 	var i := mini(int(e / p["d"]), int(p["n"]) - 1)
@@ -259,7 +260,7 @@ func _draw() -> void:
 		y -= LINE
 	if not there:
 		draw_string(get_theme_default_font(), Vector2(18, y), "목적지를 향해 걷는 중" + ".".repeat(1 + int(Time.get_ticks_msec() / 500) % 3), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.85, 0.78, 0.68))
-	for ev in events(p, i, u, int((y - box.position.y) / LINE)):
+	for ev in events(p, i, u, mini(int((y - box.position.y) / LINE), LOG_LINES)):
 		match ev[0]:
 			"hit":
 				var h: int = (ev[1] * hits + ev[2]) % hs.size()

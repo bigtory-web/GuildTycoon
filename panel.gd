@@ -1458,8 +1458,7 @@ const JOB_ICONS := {"posted": "wanted_mini", "taken": "atk", "returning": "box"}
 const MAP_BAR_W := 44.0   # 지도 list: the gauge column
 const MAP_BAR_H := 14.0   # ... tall enough for its 11 px "7/10"
 const TOUCH := 40.0       # the smallest thing a finger presses (기획안_모바일)
-const LIST_MIN := 170.0   # the list under a card or board keeps at least this
-const BOARD_K := TOUCH / 30.0 # a board's scale: its smallest cell (the 매대's, 30 px) is a finger's size
+const LIST_MIN := 170.0   # a list page's top never takes the room below this from its list
 const MAP_GRADE_W := 40.0 # 지도 list: the grade column (a locked region's lock button is this wide) ...
 const GRADE_PX := 18.0    # ... and the grade mark's size in it and on the name line
 
@@ -2286,6 +2285,7 @@ func _receipt_tab() -> Control:
 	receipts_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	receipts_box.add_theme_constant_override("separation", 2)
 	lsc.add_child(receipts_box)
+	lsc.add_to_group("tail")
 	box.add_child(lsc)
 	var rsc := ScrollContainer.new()
 	rsc.scroll_deadzone = 8
@@ -2309,7 +2309,8 @@ func _receipt_tab() -> Control:
 # A list page's top part is as tall as what it says (never squeezing the list under LIST_MIN); the list takes the rest.
 func _fit_top(sc: ScrollContainer, content: Control, page: Control) -> void:
 	sc.size_flags_vertical = Control.SIZE_FILL
-	var fit := func(): sc.custom_minimum_size.y = clampf(content.get_combined_minimum_size().y, 0.0, maxf(page.size.y - LIST_MIN, 0.0))
+	var fit := func(): sc.custom_minimum_size.y = clampf(content.get_combined_minimum_size().y, 0.0,
+		maxf(page.size.y + main.panel_room() - size.y - LIST_MIN, 0.0)) # as if the panel were at its tallest
 	content.minimum_size_changed.connect(fit)
 	page.resized.connect(fit)
 
@@ -2336,6 +2337,8 @@ func _todo_tab() -> Control:
 		v.add_theme_constant_override("separation", 2 if i == 0 else 6)
 		sc.add_child(v)
 		box.add_child(sc)
+		if i == 0:
+			sc.add_to_group("tail")
 		todo_boxes.append(v)
 	box.move_child(box.get_child(1), 0) # the picked group's lines on top, the groups under them
 	_fit_top(box.get_child(0), todo_boxes[1], box)
@@ -3104,24 +3107,8 @@ func _left_switch(pic: Control, here: String) -> void:
 	var hold := Control.new() # a container would reset the board's scale, so it sits in a plain box
 	hold.add_child(pic)
 	col.add_child(hold)
-	# the page sits in a plain box, so the board's own size never grows the panel (which would feed back into the board)
-	var page := Control.new()
-	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var tab := root.get_parent()
-	var spot := root.get_index()
-	tab.remove_child(root)
-	tab.add_child(page)
-	tab.move_child(page, spot)
-	page.add_child(root)
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var fit := func(): # no bigger than BOARD_K, and leaving the list its LIST_MIN
-		var others := col.get_combined_minimum_size().y - hold.get_combined_minimum_size().y # header, the 훈련장 card
-		var k := clampf((page.size.y - LIST_MIN - others - 6.0) / FRAME_SIZE.y, TOUCH / BOARD_BTN, BOARD_K)
-		pic.scale = Vector2(k, k)
-		pic.position = Vector2(floorf((page.size.x - FRAME_SIZE.x * k) / 2.0), 0.0)
-		hold.custom_minimum_size.y = ceilf(FRAME_SIZE.y * k)
-	page.resized.connect(fit)
-	col.minimum_size_changed.connect(fit)
+	hold.custom_minimum_size.y = FRAME_SIZE.y # its own size (scale 1): the panel is only as tall as its content
+	hold.resized.connect(func(): pic.position.x = floorf((hold.size.x - FRAME_SIZE.x) / 2.0))
 	pic.visibility_changed.connect(func(): hold.visible = pic.visible)
 
 
@@ -4054,9 +4041,9 @@ func _menu_tab() -> Control:
 	menu_del = _board_btn("x") # the picked 세트 off the list: the same X as the top strip's, in the board's bottom-right corner
 	menu_del.tooltip_text = "세트 지우기"
 	menu_del.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	menu_del.offset_left = -38
+	menu_del.offset_left = -46
 	menu_del.offset_right = -6
-	menu_del.offset_top = -38
+	menu_del.offset_top = -46
 	menu_del.offset_bottom = -6
 	menu_del.visible = false
 	menu_del.pressed.connect(func():
@@ -4227,7 +4214,7 @@ func _draw_menu() -> void:
 	var fee_w := font.get_string_size(fee, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	var tag := _ui("menu_price_tag") # the 48×28 price tag behind the value (the shelf's own is price_tag.png)
 	var mid_y := 25.0
-	var mid_x := roundf((MENU_DECO_RECT.end.x + 136.0) / 2.0) # between the 데코 spot and the buttons' row at the right
+	var mid_x := roundf((MENU_DECO_RECT.end.x + 118.0) / 2.0) # between the 데코 spot and the buttons' row at the right
 	if tag:
 		menu_area.draw_texture(tag, Vector2(roundf(mid_x - tag.get_width() / 2.0), 4.0))
 	var fee_at := Vector2(roundf(mid_x - (coin_w + fee_w) / 2.0 + coin_w), mid_y + 5.0) # centred on the tag
@@ -6373,7 +6360,7 @@ func _std_tab(parent: Control, left: Control = null) -> Dictionary:
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.custom_minimum_size.y = LIST_MIN
+	right.add_to_group("tail") # the part that runs on: its ScrollContainer sets the panel's height (_fit_height)
 	right.add_theme_constant_override("separation", 4)
 	root.add_child(right)
 	var bag := PanelContainer.new()
@@ -6425,7 +6412,7 @@ func _std_tab(parent: Control, left: Control = null) -> Dictionary:
 
 
 const SYN_PINK := Color(1.0, 0.5, 0.75) # the border of goods grouped with the picked one (12-21 사용자)
-const BOARD_BTN := 32.0 # a board's X / 돌리기 / 확인 buttons, in its top strip over no cell
+const BOARD_BTN := 40.0 # a board's X / 돌리기 / 확인 buttons, in its top strip over no cell
 
 
 # The one look of a board's buttons (12-21 사용자): a 24 px square with rounded corners, a 2 px border in a darker shade of its
@@ -6462,7 +6449,7 @@ func _board_btns(d: Dictionary, at_left: bool, turn: Control = null, x0 := 12.0)
 	var row: Array = [d["trash"]] + ([turn] if turn else []) + [d["ok"]]
 	for i in row.size():
 		var x: float = x0 + i * (BOARD_BTN + 4.0) if at_left else FRAME_SIZE.x - 12.0 - (row.size() - i) * (BOARD_BTN + 4.0) + 4.0
-		row[i].position = Vector2(x, 2)
+		row[i].position = Vector2(x, 0) # the 40 px strip above the cells
 
 
 # The basic icon cell with a number under it (have/need, ×n). Returns the number's label.
@@ -6788,7 +6775,55 @@ func _input(e: InputEvent) -> void:
 				hover_at = e.position
 
 
+# The panel is as tall as what it shows (main.fit_panel caps it): grown or shrunk by what the one running list lacks or
+# leaves over. Staying on the same list it only grows, so a pick never moves what is under the finger.
+var fit_key := ""
+var fit_want := -1.0 # last frame's answer: a height counts once two frames agree (the layout has settled)
+var fit_high := 0.0
+
+
+func _fit_height() -> void:
+	var tab: Control = tabs.get_current_tab_control()
+	if not is_visible_in_tree() or tab == null:
+		return
+	var need := 0.0
+	var have := 0.0
+	var key := "%d|%s|%s|%s|%s|%s|%s|%s|%d|%d|%d|%s" % [tabs.current_tab, craft_cat, store_cat, merc_page, gear_view, shop_cat,
+		upg_group, gym_chip, inn_room, gym_room, fest_season, get_viewport_rect().size]
+	if battle_view.is_visible_in_tree(): # fills the list's place so the card stays put; grows it only if too low to fight in
+		need = maxf(battle_view.size.y, 210.0)
+		have = battle_view.size.y
+	else:
+		var sc: ScrollContainer = null
+		if report_view.is_visible_in_tree():
+			sc = report_view
+		elif map_list_sc.is_visible_in_tree():
+			sc = map_list_sc
+		else:
+			for n in get_tree().get_nodes_in_group("tail"):
+				var found: Array = [n] if n is ScrollContainer else n.find_children("*", "ScrollContainer", true, false)
+				for c in found:
+					if sc == null and c.is_visible_in_tree():
+						sc = c
+		if sc == null or sc.get_child_count() == 0:
+			return
+		if map_list_sc != sc and report_view != sc:
+			key += "|%d" % sc.get_instance_id()
+		need = (sc.get_child(0) as Control).get_combined_minimum_size().y
+		have = sc.size.y
+	var want := roundf(minf(size.y + need - have, main.panel_room()))
+	if key != fit_key:
+		fit_key = key
+		fit_high = 0.0
+		fit_want = -1.0
+	if want == fit_want:
+		fit_high = maxf(fit_high, want)
+		main.fit_panel(fit_high)
+	fit_want = want
+
+
 func _process(_d: float) -> void:
+	_fit_height()
 	if hold_box: # sized by now: above the finger, inside the window
 		if not is_visible_in_tree():
 			_tip_close()
