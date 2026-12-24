@@ -2885,11 +2885,31 @@ func _place_layout() -> void:
 	extra_h = view.y - H
 	strip_top = -extra_h
 	position = Vector2(floorf((view.x - W) / 2.0), extra_h)
-	panel.position = Vector2(4, strip_top + 30.0)
-	panel.size = Vector2(W - 8, HUD_Y - strip_top - 34.0)
+	_place_panel()
 	panel.fx_layer.position = Vector2(0, strip_top)
 	panel.fx_layer.size = Vector2(W, HUD_Y - strip_top)
 	chip_box.position = Vector2(4, strip_top + 32.0)
+	queue_redraw()
+
+
+# The panel stands on the tabs, only as tall as what it shows (2026-12-25 사용자: 억지로 늘리지 않기), at most up to the header.
+var panel_h := INF
+
+
+func fit_panel(h: float) -> void: # called by the panel when its content's height changes
+	if h != panel_h:
+		panel_h = h
+		_place_panel()
+
+
+func panel_room() -> float: # the tallest it may be
+	return HUD_Y - strip_top - 34.0
+
+
+func _place_panel() -> void:
+	var h := minf(panel_h, panel_room())
+	panel.position = Vector2(4, HUD_Y - 4.0 - h)
+	panel.size = Vector2(W - 8, h)
 	queue_redraw()
 
 
@@ -6928,7 +6948,7 @@ func _draw() -> void:
 	_draw_road(dark)
 
 	if panel.visible: # the guild doesn't peek out round the open panel
-		draw_rect(Rect2(0, top, W, HUD_Y - top), Color(0.1, 0.07, 0.06))
+		draw_rect(Rect2(0, panel.position.y, W, HUD_Y - panel.position.y), Color(0.1, 0.07, 0.06))
 	draw_rect(Rect2(0, HUD_Y, W, H - HUD_Y), Color(0.1, 0.1, 0.12)) # the tabs' band
 	_draw_popups(font)
 	_draw_guild_header(font)
