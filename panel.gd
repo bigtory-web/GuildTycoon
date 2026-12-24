@@ -2692,6 +2692,10 @@ func _refresh_audit(lv: int) -> void:
 const FRAME_SIZE := Vector2(216, 240)  # art/ui/frame_shelf.png, frame_board.png, frame_inn.png
 const FRAME_IN := Vector2(12, 40)      # top-left of the cells: 12 left and right, 40 above (the buttons' strip), 8 below (12-21 사용자)
 const BCELL := Vector2(48, 48)         # 4 × 48 = the whole inside, no gap
+const SHELF_SIZE := Vector2(340, 189)  # the 매대 alone is as wide as the window: art/ui/frame_shelf_wide.png (12-25 사용자 14-3)
+const SHELF_IN := Vector2(10, 16)      # top-left of its 8 × 4 cells
+const SHELF_CELL := 40.0
+const SHELF_GAP := 5.0                 # the plank between the upper and lower shelf
 const GOLD_COL := Color(1.0, 0.86, 0.45)   # a price
 const EMPTY_COL := Color(1.0, 0.5, 0.45)   # nothing on the shelf
 
@@ -2977,17 +2981,12 @@ func _draw_cell_line(c: Control, cr: Rect2) -> void: # one empty cell of a placi
 # The frame of a placing board and its 4×4 empty cells, one outline for all four: the 매대's (frame_shelf) rounded
 # edge and sides, the board's own picture (frame_<kind>: 토벌 roof, 여관 windows and door, 대장간 anvil) between them.
 func _draw_frame(c: Control, kind: String, g := Vector2i(4, 4)) -> void:
+	if kind == "shelf" and g == S.GRID["shelf"]:
+		_draw_shelf(c, g)
+		return
 	var full := Rect2(Vector2.ZERO, FRAME_SIZE)
 	var shelf := _ui("frame_" + kind if kind.begins_with("poster") else "frame_shelf") # a season poster is its own rim too
-	var pts := PackedVector2Array() # cut to round corners (the pictures themselves are square)
-	var uvs := PackedVector2Array()
-	for corner in 4: # top left, top right, bottom right, bottom left
-		var mid := Vector2(FRAME_R if corner in [0, 3] else FRAME_SIZE.x - FRAME_R, FRAME_R if corner < 2 else FRAME_SIZE.y - FRAME_R)
-		for i in 5:
-			var p := mid + Vector2.from_angle(PI + (corner + i / 4.0) * PI / 2.0) * FRAME_R
-			pts.append(p)
-			uvs.append(p / FRAME_SIZE)
-	c.draw_polygon(pts, PackedColorArray([Color.WHITE]), uvs, shelf)
+	_draw_rounded(c, shelf, FRAME_SIZE)
 	var art := _ui("frame_" + kind)
 	if art and art != shelf:
 		var side: float = FRAME_RIM if kind in ["inn", "inn_room"] else FRAME_IN.x # the 여관 keeps its wallpaper sides
@@ -2996,23 +2995,40 @@ func _draw_frame(c: Control, kind: String, g := Vector2i(4, 4)) -> void:
 	c.draw_style_box(_flat(Color(0, 0, 0, 0), Color(0.2, 0.12, 0.06), 2, 0), full)
 	if kind in ["shelf", "board", "room"]: # plain inside: the art's old 4-row planks would cross the cells (12-15 사용자)
 		c.draw_rect(Rect2(FRAME_IN, BCELL * 4), Color(0.2, 0.12, 0.07))
-	var plank: bool = kind not in ["board", "room"] and g == S.GRID["shelf"] # the 토벌 board and 여관 are 6×6 too, with no plank
-	_draw_board_cells(c, g, plank)
-	if plank: # the plank between the upper and lower shelf
-		var top := _grid_cell_rect(g, Vector2i(0, S.SHELF_SPLIT - 1))
-		c.draw_rect(Rect2(Vector2(FRAME_IN.x + 2, top.end.y + 2), Vector2(BCELL.x * 4 - 4, SHELF_GAP - 4)), Color(0.45, 0.28, 0.14))
-		c.draw_rect(Rect2(Vector2(FRAME_IN.x + 2, top.end.y + 2), Vector2(BCELL.x * 4 - 4, 2)), Color(0.62, 0.42, 0.22))
+	_draw_board_cells(c, g)
 
 
-const SHELF_GAP := 12.0 # px between the 매대's upper and lower cells (the plank)
+func _draw_rounded(c: Control, tex: Texture2D, size_: Vector2) -> void: # cut to round corners (the pictures themselves are square)
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for corner in 4: # top left, top right, bottom right, bottom left
+		var mid := Vector2(FRAME_R if corner in [0, 3] else size_.x - FRAME_R, FRAME_R if corner < 2 else size_.y - FRAME_R)
+		for i in 5:
+			var p := mid + Vector2.from_angle(PI + (corner + i / 4.0) * PI / 2.0) * FRAME_R
+			pts.append(p)
+			uvs.append(p / size_)
+	c.draw_polygon(pts, PackedColorArray([Color.WHITE]), uvs, tex)
 
 
-# One cell of a board drawn in the 4×48 px frame inside: square whole-pixel cells, centred; the 매대 leaves SHELF_GAP at its plank.
-func _grid_cell_rect(g: Vector2i, c: Vector2i, plank: Variant = null) -> Rect2: # plank null = the 매대's
-	var gap := SHELF_GAP if (g == S.GRID["shelf"] if plank == null else plank) else 0.0
-	var side := floorf((BCELL.x * 4.0 - gap) / maxi(g.x, g.y))
-	var org := FRAME_IN + ((BCELL * 4.0 - Vector2(g) * side - Vector2(0, gap)) / 2.0).floor()
-	return Rect2(org + Vector2(c) * side + Vector2(0, gap if gap > 0 and c.y >= S.SHELF_SPLIT else 0.0), Vector2(side, side))
+func _draw_shelf(c: Control, g: Vector2i) -> void: # the 매대: two wide shelves and their plank, all in the picture
+	var art := _ui("frame_shelf_wide")
+	_draw_rounded(c, art if art else _ui("frame_shelf"), SHELF_SIZE)
+	if not art: # no picture yet: plain inside and a drawn plank over the old one, stretched
+		var inside := Rect2(SHELF_IN, Vector2(g) * SHELF_CELL + Vector2(0, SHELF_GAP))
+		c.draw_rect(inside, Color(0.2, 0.12, 0.07))
+		var top: float = SHELF_IN.y + S.SHELF_SPLIT * SHELF_CELL
+		c.draw_rect(Rect2(SHELF_IN.x, top, inside.size.x, SHELF_GAP), Color(0.45, 0.28, 0.14))
+	c.draw_style_box(_flat(Color(0, 0, 0, 0), Color(0.2, 0.12, 0.06), 2, 0), Rect2(Vector2.ZERO, SHELF_SIZE))
+	_draw_board_cells(c, g, true)
+
+
+# One cell of a board: square whole-pixel cells, centred in the 4×48 px frame inside; the 매대 has its own wide one.
+func _grid_cell_rect(g: Vector2i, c: Vector2i, plank: Variant = null) -> Rect2: # plank null = the 매대's if g is
+	if g == S.GRID["shelf"] if plank == null else plank:
+		return Rect2(SHELF_IN + Vector2(c) * SHELF_CELL + Vector2(0, SHELF_GAP if c.y >= S.SHELF_SPLIT else 0.0), Vector2(SHELF_CELL, SHELF_CELL))
+	var side := floorf(BCELL.x * 4.0 / maxi(g.x, g.y))
+	var org := FRAME_IN + ((BCELL * 4.0 - Vector2(g) * side) / 2.0).floor()
+	return Rect2(org + Vector2(c) * side, Vector2(side, side))
 
 
 # The boards split into four 2×2 places (대장간 마네킹, 여관 손님 자리): a 1 px square line in the gap between the cells.
@@ -3095,7 +3111,7 @@ func _left_switch(pic: Control, here: String) -> void:
 	hold.add_child(pic)
 	col.add_child(hold)
 	hold.custom_minimum_size.y = FRAME_SIZE.y # its own size (scale 1): the panel is only as tall as its content
-	hold.resized.connect(func(): pic.position.x = floorf((hold.size.x - FRAME_SIZE.x) / 2.0))
+	hold.resized.connect(func(): pic.position.x = floorf((hold.size.x - pic.size.x) / 2.0))
 	pic.visibility_changed.connect(func(): hold.visible = pic.visible)
 
 
@@ -3135,7 +3151,34 @@ func _display_tab() -> Control:
 	slot_bar.get_parent().move_child(style_label, 1)
 	_head_chips(grid_area, slot_bar)
 	_block_card(inv)
+	grid_area.custom_minimum_size = SHELF_SIZE
+	grid_area.set_deferred("size", SHELF_SIZE) # the old 240 minimum still holds until the next frame
+	grid_area.get_parent().custom_minimum_size.y = SHELF_SIZE.y
+	_held_head(slot_bar, [inv["trash"], turn_btn, inv["ok"]])
 	return box
+
+
+# The wide 매대 has no strip above its cells: while something is held, [X] [돌리기] [확인] take the title row over from
+# the name or the 매대 1·2·3 chips, so no cell is covered.
+func _held_head(chips: Control, btns: Array) -> void:
+	var row: Control = chips.get_parent()
+	var title: Control = row.get_child(1)
+	var held := HBoxContainer.new()
+	held.add_theme_constant_override("separation", 4)
+	held.alignment = BoxContainer.ALIGNMENT_CENTER
+	held.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	held.visible = false
+	row.add_child(held)
+	row.move_child(held, 2)
+	for b in btns:
+		b.get_parent().remove_child(b)
+		b.custom_minimum_size = Vector2(BOARD_BTN, BOARD_BTN)
+		held.add_child(b)
+	head_syncs.append(func(): # after _head_chips', which puts the name or chips back
+		held.visible = btns[-1].visible # 확인 shows exactly while something is held or picked
+		if held.visible:
+			chips.visible = false
+			title.visible = false)
 
 
 # ---------- 여관: the attic rooms, laid out like the 진열 shelf (room on the left, furniture to place on the right) ----------
@@ -4632,8 +4675,25 @@ func _block_card(d: Dictionary) -> void:
 		refresh())
 
 
+# The first turn, from r + `from` quarter turns on, that goes on an empty board at all (a 3-tall good never stands on a shelf).
+func _turn_from(key: String, r: int, from: int) -> int:
+	var g: Vector2i = S.GRID[S.slot_kind(selected_slot)]
+	for i in range(from, from + 4):
+		for y in g.y:
+			for x in g.x:
+				var cells: Array = S.block_cells({"key": key, "x": x, "y": y, "r": (r + i) % 4})
+				if cells.all(func(c): return c.x < g.x and c.y < g.y) and S.one_shelf(cells, g):
+					return (r + i) % 4
+	return r
+
+
 func _turn_held() -> void:
-	hold_r = (hold_r + 1) % 4
+	var key := palette_key
+	if key == "" and selected_block >= 0:
+		key = main.displays[selected_slot]["blocks"][selected_block]["key"]
+	if key == "":
+		return
+	hold_r = _turn_from(key, hold_r, 1)
 	if palette_key == "" and selected_block >= 0:
 		var b: Dictionary = main.displays[selected_slot]["blocks"][selected_block]
 		var at := Vector2i(b["x"], b["y"])
@@ -5034,7 +5094,7 @@ func _rebuild_palette(choices: Array) -> void:
 		palette_box.add_child(l)
 	for key in choices:
 		var k: String = key
-		var b := _card_button(palette_box, func(c): _draw_card(c, k), func(): palette_key = k; selected_block = -1; hold_r = 0) # same card as 발주
+		var b := _card_button(palette_box, func(c): _draw_card(c, k), func(): palette_key = k; selected_block = -1; hold_r = _turn_from(k, 0, 0)) # same card as 발주
 		b.set_meta("key", k)
 		palette_rows[k] = b
 
