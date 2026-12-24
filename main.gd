@@ -2892,22 +2892,21 @@ func _place_layout() -> void:
 	queue_redraw()
 
 
-# The panel stands on the tabs, only as tall as what it shows (2026-12-25 사용자: 억지로 늘리지 않기), at most up to the header.
-var panel_h := INF
+# The panel stands on the tabs, the same height on every tab (2026-12-25 사용자: 높이가 다 달라): the 매대 with 4 rows of goods
+# under it. Longer lists scroll.
+var panel_h := 512.0
 
 
-func fit_panel(h: float) -> void: # called by the panel when its content's height changes
-	if h != panel_h:
-		panel_h = h
-		_place_panel()
+func fit_panel(_h: float) -> void:
+	pass
 
 
-func panel_room() -> float: # the tallest it may be
-	return HUD_Y - strip_top - 34.0
+func panel_room() -> float: # its height; a screen too short for that stops it under the header
+	return minf(panel_h, HUD_Y - strip_top - 34.0)
 
 
 func _place_panel() -> void:
-	var h := minf(panel_h, panel_room())
+	var h := panel_room()
 	panel.position = Vector2(4, HUD_Y - 4.0 - h)
 	panel.size = Vector2(W - 8, h)
 	queue_redraw()
