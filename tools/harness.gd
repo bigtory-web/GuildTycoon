@@ -152,6 +152,14 @@ func _bot() -> void:
 	var reserve := float(daily_wages()) # today's wages kept back
 	if _h_style == "saver":
 		reserve = daily_wages() * 7 + 100.0
+	# --- hire: nobody joins free (12-20); the dearest applicant the purse covers, new ones when none is in reach ---
+	if mercs.size() < MEMBER_CAP[rep_level()]:
+		var can := applicants.filter(func(a): return wallet >= hire_cost(a) + reserve)
+		can.sort_custom(func(a, b): return hire_cost(a) > hire_cost(b))
+		if not can.is_empty() and hire_merc(str(can[0]["name"])):
+			_h_bought.append("HIRE")
+		elif applicants.is_empty() and wallet >= REROLL_FEE + reserve and reroll_applicants():
+			_h_bought.append("REROLL")
 	# --- jobs (party assignment) ---
 	var reqs := (job_offers + jobs).filter(func(q): return not is_trade(q) or trade_ready(q))
 	reqs.sort_custom(func(a, b):

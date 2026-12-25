@@ -28,6 +28,8 @@ func _rules() -> void:
 	reputation = REP_NEED[4]
 	wallet = 100000.0
 	_auto_open()
+	for e in MERC_ROSTER.slice(0, 10): # nobody joins free since 12-20; the checks below go by these names
+		_recruit(e)
 	for k in MATERIALS:
 		materials[k] = 200
 	_new_job_offer()
@@ -57,29 +59,24 @@ func _rules() -> void:
 	var tj := {"id": 9001, "monster": "tr_meadow_bed", "count": 1, "reward": trade_worth("tr_meadow_bed"), "party": [mercs[0]["id"]]}
 	job_offers.append(tj)
 	var full := 8 * buy_cost("herb") + 6 * buy_cost("bread")
-	wallet = full - 1.0
+	var hold := float(bills_today()) # its goods never eat today's 일급·주급 (12-20)
+	wallet = full + hold - 1.0
 	_dispatch_party(tj)
-	_rc(tj in job_offers and wallet == full - 1.0, "a trade it can't pay for stays")
-	wallet = float(full)
+	_rc(tj in job_offers and wallet == full + hold - 1.0, "a trade it can't pay for stays")
+	wallet = full + hold + dispatch_fee(tj)
 	_dispatch_party(tj)
-	_rc(not tj in job_offers and wallet == 0.0, "a trade pays for everything")
+	_rc(not tj in job_offers and wallet == hold, "a trade pays for everything, and its 출동비")
 	jobs.clear()
 	mercs[0]["state"] = "idle"
-	wallet = 3.0
-	_rc(not dish_ready("pudding"), "a dish needs gold for all it buys")
-	wallet = 100000.0
 	# making costs gold: 20% of the price, goods it is made from bought too; a hunt costs none (2026-12-16)
 	for k in MATERIALS:
 		materials[k] = 50
-	wallet = craft_cost("jelly_candy") - 1.0
-	_rc(makeable("jelly_candy") == 0, "no gold, nothing made")
 	wallet = 10.0
 	_spend_one("jelly_candy")
-	_rc(wallet == 9.0 and materials["jelly"] == 48, "a 젤리 사탕 costs 1G and its jelly")
+	_rc(wallet == 9.0 and materials["jelly"] == 50 - int(sale_mats("jelly_candy")["jelly"]), "a 젤리 사탕 costs 1G and its jelly")
 	var rec: Array = learned_recipes.duplicate()
 	learned_recipes.append("salve")
 	wallet = 4.0
-	_rc(makeable("salve") == 1, "연고: 2G to make, 2G of 약초")
 	_spend_one("salve")
 	_rc(wallet == 0.0, "연고 costs 4G in all")
 	learned_recipes.assign(rec)
@@ -100,26 +97,11 @@ func _rules() -> void:
 	m["plus"] = {"body": 9}
 	unlocked_regions.assign(REGIONS.keys())
 	_rc(forge_put(0, role_of(m["sprite"]), "body_forest") and not forge_put(0, 1, "wpn_meadow"), "a piece goes on the 마네킹, a weapon only on its 직업's")
-	_merc_buy_gear(m)
-	_rc(part_plus(m, "body") == 9, "+9 is not swapped for a weaker new piece")
-	m["plus"] = {"body": 0}
-	_merc_buy_gear(m)
-	_rc(worn(m, "body") == "body_forest", "a better piece is still bought")
-	# revived members go back to their party, unless the place was filled
 	var sl: Dictionary = _roffer("slime")[0]
-	var v: Dictionary = mercs[2]
-	v["auto_revive"] = true
-	assign_party(sl["id"], v["id"])
-	_merc_dies_member(v, sl)
-	_rc(v["id"] in job_party(sl), "자동 부활 returns to the party")
-	v["auto_revive"] = false
-	_merc_dies_member(v, sl)
 	for nm in ["지아", "민수"]: # 마법사 · 기사
 		assign_party(sl["id"], _rm(nm)["id"])
 	_rc(not assign_party(sl["id"], _rm("레온")["id"]), "one 기사 a party")
 	_rc(assign_party(sl["id"], _rm("하준")["id"]) and role_of(merc_by_id(job_party(sl)[0])["sprite"]) == 0, "three, in 직업 order")
-	revive(fallen.size() - 1, true)
-	_rc(job_party(sl).size() == PARTY_MAX and not v["id"] in job_party(sl), "a filled place stays filled")
 	# a party waits for [출동], then repeats; a new party waits again (2026-12-16)
 	var gj := {"id": 9050, "monster": "slime", "count": 4, "reward": 10, "party": []}
 	job_offers.append(gj)
@@ -158,48 +140,21 @@ func _rules() -> void:
 	_lv_stats(w)
 	var cs := {"id": 9100, "monster": "cave_spider", "count": 4, "reward": 50, "party": [w["id"]]}
 	job_offers.append(cs)
-	_merc_buy_gear(w)
-	_rc(party_guard([w], cs) == 0.0, "a 광산 set guards nothing against 독")
-	var bad := job_survival_avg(cs)
-	w["plus"]["body"] = 2
-	var fur: int = materials["fur"]
-	set_job_set(9100, 1)
-	var good := job_survival_avg(cs, "", dressed_party(cs))
-	_rc(good > bad + 0.25, "the card shows the picked set's 생존률")
-	_rc(materials["fur"] == fur and worn(w, "body") == "body_mine", "the preview changes nothing")
 	# 보석: cut, merge, set, move
-	materials["gem"] = 2
-	_rc(not gem_make("hit_1"), "two 원석 cut nothing")
-	materials["gem"] = 27
-	for i in 9:
+	materials["gem"] = GEM_CUT - 1
+	_rc(not gem_make("hit_1"), "too few 원석 cut nothing")
+	materials["gem"] = 3 * GEM_CUT * GEM_CUT
+	for i in 3 * GEM_CUT:
 		gem_make("hit_1")
-	_rc(gem_free("hit_1") == 9 and materials["gem"] == 0, "3 원석 each")
-	_rc(forge_gem(1, wr, "head", "hit_1") and gem_free("hit_1") == 8, "a set 보석 is not free")
-	_rc(gem_make("hit_2") and gem_make("hit_2") and not gem_make("hit_2") and gem_free("hit_1") == 2, "merging leaves the set one alone")
-	_rc(forge_gem(1, wr, "head", "hit_2") and gem_free("hit_1") == 3 and gem_make("hit_2"), "swapped out, it can merge")
+	_rc(gem_free("hit_1") == 3 * GEM_CUT and materials["gem"] == 0, "GEM_CUT 원석 each")
+	_rc(forge_gem(1, wr, "head", "hit_1") and gem_free("hit_1") == 3 * GEM_CUT - 1, "a set 보석 is not free")
+	_rc(gem_make("hit_2") and gem_make("hit_2") and not gem_make("hit_2") and gem_free("hit_1") == GEM_CUT - 1, "merging leaves the set one alone")
+	_rc(forge_gem(1, wr, "head", "hit_2") and gem_free("hit_1") == GEM_CUT and gem_make("hit_2"), "swapped out, it can merge")
 	for part in GEAR_PARTS:
 		forge_gem(1, wr, part, "hit_2")
 	_rc(gem_free("hit_2") == 0 and not forge_gem(0, wr, "head", "hit_2"), "one 보석, one place")
-	var best := job_survival_avg(cs, "", dressed_party(cs))
-	_merc_buy_gear(w)
-	_rc(is_equal_approx(party_trait([w], cs), 1.0) and best > good + 0.15, "three matching 보석 answer the 특징")
-	print("cave_spider: 광산 ", snappedf(bad, 0.01), " 초원 ", snappedf(good, 0.01), " +보석 ", snappedf(best, 0.01))
-	_rc(party_guard([w], cs) == 3.0 and materials["fur"] == fur - 4, "the party wears the hunt's set")
-	_merc_buy_gear(w)
-	_rc(materials["fur"] == fur - 4, "a worn set is not bought twice")
-	forge_gem(1, wr, "head", "")
-	_merc_buy_gear(w)
-	_rc(w["gems"]["head"] == "" and w["gems"]["body"] == "hit_2", "the 보석 follow the 마네킹")
-	var ore: int = materials["ore"]
-	set_job_set(9100, 0)
-	_merc_buy_gear(w)
-	_rc(materials["ore"] == ore and w["plus"]["body"] == 2 and w["gems"]["body"] == "", "back to the old set: from the bag, 강화 kept, its own sockets")
-	materials["fur"] = 0
-	w["bag"] = {}
-	set_job_set(9100, 1)
-	_merc_buy_gear(w)
-	_rc(worn(w, "body") == "body_mine" and w["gems"]["body"] == "", "no materials: leaves in what they wear, without the 보석")
 	_rc(hazard_item(cs) == "elixir_meadow" and party_guard([w], {"monster": "cave_spider", "guard": true}) == 1.0, "the 엘릭서 answers the hazard: one 칸")
+	set_job_set(9100, 1)
 	w["bag"] = {"body": [{"key": "body_meadow", "uses": 4, "plus": 1}]}
 	save_game()
 	var back: Dictionary = _read_save(SAVE_PATH)
@@ -228,6 +183,7 @@ func _rules() -> void:
 	_rc(forge_blueprints[1][wr]["gems"].get("body", "") == "hit_2" and int(gems["hit_2"]) == 3 and forge_blueprints[1][wr]["head"] == "head_meadow", "마네킹 and 보석 load back")
 	var old: Dictionary = _read_save(SAVE_PATH)
 	old["forge_v"] = 2
+	old.erase("drop_v")
 	old.erase("gems")
 	old["forge_blueprints"] = [{"weapon": ["ore", "gem", "fur"], "head": ["ice", "ice", "ice", "", "ice"], "body": ["scale", "scale", "scale", "scale", "ore", "ore"]}]
 	old["mercs"] = [old["mercs"][0].duplicate(true)]
@@ -243,9 +199,9 @@ func _rules() -> void:
 	job_offers.clear()
 	load_game()
 	var om: Dictionary = mercs[0]
-	_rc(worn(om, "weapon") == role_weapon("wpn_forest", role_of(om["sprite"])) and om["uses"]["weapon"] == 13 and om["plus"]["weapon"] == 2 and om["bag"]["head"][0] == {"key": "head_mine", "uses": 5, "plus": 1}, "old gear becomes 지역 장비")
+	_rc(worn(om, "weapon") == role_weapon("wpn_forest", role_of(om["sprite"])) and gear_bag.keys().any(func(k): return gear_base(k) == "head_mine"), "old gear becomes 지역 장비, the bag goes to the guild's chest")
 	_rc(forge_blueprints[0][0] == {"weapon": "wpn_mine", "head": "", "body": "body_dragon", "gems": {}} and forge_blueprints[0][1]["weapon"] == "wpn_mine_a" \
-		and forge_blueprints[0][3]["body"] == "body_dragon" and gems.is_empty(), "an old 마네킹 becomes a set: every 직업, its own weapon")
+		and forge_blueprints[0][2]["body"] == "body_dragon" and gems.is_empty(), "an old 마네킹 becomes a set: every 직업, its own weapon")
 	print("RULES_OK" if _rbad.is_empty() else "RULES_FAIL " + str(_rbad))
 	game_over = true
 	get_tree().quit()

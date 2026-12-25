@@ -3035,6 +3035,8 @@ func assign_party(job_id: int, merc_id: int) -> bool:
 	var cur := job_party(j)
 	if merc_id in cur or cur.size() >= PARTY_MAX or not role_free(j, m):
 		return false
+	if cur.is_empty(): # a new party waits for [자동 출동] (or its first member would leave alone)
+		j["go"] = false
 	var prev = merc_job(merc_id)
 	if prev != null:
 		var pp := job_party(prev)
