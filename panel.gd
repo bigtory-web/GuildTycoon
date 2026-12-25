@@ -2696,6 +2696,12 @@ const SHELF_SIZE := Vector2(340, 229)  # the 매대 alone is as wide as the wind
 const SHELF_IN := Vector2(10, 16)      # top-left of its 8 × 5 cells (2 rows, the plank, 3 rows)
 const SHELF_CELL := 40.0
 const SHELF_GAP := 5.0                 # the plank between the upper and lower shelf
+# 메뉴판·여관·훈련장·행사 are as wide as the 매대 (art/ui/frame_*_wide.png), and still take FRAME_SIZE's height (12-25 사용자)
+const ROOM_IN := Vector2(10, 24)       # 여관·훈련장: top-left of their 8 × 5 cells of SHELF_CELL
+const MENU_ZONES := {"food": Rect2(10, 37, 124, 184), "side": Rect2(140, 37, 112, 90), "drink": Rect2(140, 132, 112, 89),
+	"dessert": Rect2(258, 37, 72, 184), "deco": Rect2(66, 5, 27, 21)} # deco = the spot on the top plank
+const FEST_RECTS := {"band": Rect2(10, 27, 320, 42), "a0": Rect2(10, 69, 118, 154), "a1": Rect2(128, 69, 118, 154),
+	"d0": Rect2(246, 69, 42, 77), "d1": Rect2(288, 69, 42, 77), "d2": Rect2(246, 146, 42, 77), "d3": Rect2(288, 146, 42, 77)}
 const GOLD_COL := Color(1.0, 0.86, 0.45)   # a price
 const EMPTY_COL := Color(1.0, 0.5, 0.45)   # nothing on the shelf
 
@@ -2978,7 +2984,7 @@ func _draw_cell_line(c: Control, cr: Rect2) -> void: # one empty cell of a placi
 	c.draw_rect(cr, Color(1.0, 0.92, 0.75, 0.24), false, 1.0)
 
 
-# The frame of a placing board and its 4×4 empty cells, one outline for all four: the 매대's (frame_shelf) rounded
+# The frame of a small placing board (대장간, a 4×4 store) and its empty cells: the 매대's old frame_shelf rounded
 # edge and sides, the board's own picture (frame_<kind>: 토벌 roof, 여관 windows and door, 대장간 anvil) between them.
 func _draw_frame(c: Control, kind: String, g := Vector2i(4, 4)) -> void:
 	if kind == "shelf" and g == S.GRID["shelf"]:
@@ -3020,6 +3026,31 @@ func _draw_shelf(c: Control, g: Vector2i) -> void: # the 매대: two wide shelve
 		c.draw_rect(Rect2(SHELF_IN.x, top, inside.size.x, SHELF_GAP), Color(0.45, 0.28, 0.14))
 	c.draw_style_box(_flat(Color(0, 0, 0, 0), Color(0.2, 0.12, 0.06), 2, 0), Rect2(Vector2.ZERO, SHELF_SIZE))
 	_draw_board_cells(c, g, true)
+
+
+# A wide board's picture and rim. Without the picture yet: `stand_in` stretched, the places inside painted plain
+# (false, so the caller can draw its own lines).
+func _draw_wide(c: Control, picture: String, stand_in: String, inside: Array) -> bool:
+	var art := _ui(picture)
+	_draw_rounded(c, art if art else _ui(stand_in), SHELF_SIZE)
+	if not art:
+		for r in inside:
+			c.draw_rect(r, Color(0.2, 0.12, 0.07))
+	c.draw_style_box(_flat(Color(0, 0, 0, 0), Color(0.2, 0.12, 0.06), 2, 0), Rect2(Vector2.ZERO, SHELF_SIZE))
+	return art != null
+
+
+func _draw_room(c: Control, picture: String, stand_in: String) -> void: # 여관·훈련장: the wide board and its cells
+	_draw_wide(c, picture, stand_in, [Rect2(ROOM_IN, Vector2(S.INN_GRID) * SHELF_CELL)])
+	for y in S.INN_GRID.y:
+		for x in S.INN_GRID.x:
+			_draw_cell_line(c, _inn_slot(Vector2i(x, y)).grow(-1))
+
+
+func _wide_board(pic: Control) -> void: # after _left_switch: the wide picture, the column as tall as before
+	pic.custom_minimum_size = SHELF_SIZE
+	pic.set_deferred("size", SHELF_SIZE) # the old minimum still holds until the next frame
+	pic.get_parent().custom_minimum_size.y = FRAME_SIZE.y
 
 
 # One cell of a board: square whole-pixel cells, centred in the 4×48 px frame inside; the 매대 has its own wide one.
@@ -3154,14 +3185,14 @@ func _display_tab() -> Control:
 	grid_area.custom_minimum_size = SHELF_SIZE
 	grid_area.set_deferred("size", SHELF_SIZE) # the old 240 minimum still holds until the next frame
 	grid_area.get_parent().custom_minimum_size.y = SHELF_SIZE.y
-	_held_head(slot_bar, [inv["trash"], turn_btn, inv["ok"]])
+	_held_head(grid_area, [inv["trash"], turn_btn, inv["ok"]], slot_bar)
 	return box
 
 
-# The wide 매대 has no strip above its cells: while something is held, [X] [돌리기] [확인] take the title row over from
-# the name or the 매대 1·2·3 chips, so no cell is covered.
-func _held_head(chips: Control, btns: Array) -> void:
-	var row: Control = chips.get_parent()
+# A wide board has no strip above its cells: while something is held or picked, [X] ([돌리기]) [확인] take the title row
+# over from the name or the picker chips (`chips`, null where the row has none), so nothing on the board is covered.
+func _held_head(pic: Control, btns: Array, chips: Control = null) -> void:
+	var row: Control = pic.get_parent().get_parent().get_child(0).get_child(0)
 	var title: Control = row.get_child(1)
 	var held := HBoxContainer.new()
 	held.add_theme_constant_override("separation", 4)
@@ -3175,8 +3206,10 @@ func _held_head(chips: Control, btns: Array) -> void:
 		b.custom_minimum_size = Vector2(BOARD_BTN, BOARD_BTN)
 		held.add_child(b)
 	head_syncs.append(func(): # after _head_chips', which puts the name or chips back
-		held.visible = btns[-1].visible # 확인 shows exactly while something is held or picked
-		if held.visible:
+		held.visible = btns.any(func(b): return b.visible)
+		if chips == null:
+			title.visible = not held.visible
+		elif held.visible:
 			chips.visible = false
 			title.visible = false)
 
@@ -3201,6 +3234,7 @@ func _inn_tab() -> Control:
 	inn_area.gui_input.connect(_inn_input)
 	var inv := _std_tab(box, inn_area)
 	_left_switch(inn_area, "여관")
+	_wide_board(inn_area)
 	inn_pane = inv
 	for i in main.inn_rooms.size():
 		var rb := _sub_button("1인실%d" % (i + 1))
@@ -3215,7 +3249,7 @@ func _inn_tab() -> Control:
 		inn_cards[k].set_meta("tip", S.FURNITURE[k]["name"])
 	inv["trash"].tooltip_text = "빼기"
 	inv["trash"].pressed.connect(func(): main.inn_remove(inn_room, inn_sel); inn_sel = -1; refresh())
-	_board_btns(inv, true, null, 80.0) # the strip's right end holds the 숙박비
+	_held_head(inn_area, [inv["trash"], inv["ok"]], inv["bar"])
 	inv["ok"].pressed.connect(func(): inn_sel = -1; inn_key = ""; refresh())
 	return box
 
@@ -3404,12 +3438,8 @@ func _furn_size(k: String) -> Vector2i:
 	return size
 
 
-func _slot_rect(c: Vector2i) -> Rect2:
-	return Rect2(FRAME_IN + Vector2(c) * BCELL, BCELL)
-
-
-func _inn_slot(c: Vector2i) -> Rect2: # exact integer-pixel cells matching _draw_frame("room", INN_GRID)
-	return _grid_cell_rect(S.INN_GRID, c, false)
+func _inn_slot(c: Vector2i) -> Rect2: # one cell of a 여관 or 훈련장 room
+	return Rect2(ROOM_IN + Vector2(c) * SHELF_CELL, Vector2(SHELF_CELL, SHELF_CELL))
 
 
 func _inn_cell_at(pos: Vector2) -> Vector2i:
@@ -3438,14 +3468,14 @@ func _moving_key(blocks: Array) -> String: # what a tap on the room would put do
 
 
 func _draw_inn() -> void:
-	_draw_frame(inn_area, "inn_room" if _ui("frame_inn_room") else "room", S.INN_GRID) # frame_inn_room.png (windows, wallpaper, door) once drawn
+	_draw_room(inn_area, "frame_inn_room_wide", "frame_inn_room")
 	var font := get_theme_default_font() # one bed's night, on the right of the board's top plank
 	var fee := "%dG" % main.room_price(inn_room)
-	var fee_at := Vector2(FRAME_SIZE.x - 14.0 - font.get_string_size(fee, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 25.0)
+	var fee_at := Vector2(SHELF_SIZE.x - 14.0 - font.get_string_size(fee, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 17.0)
 	inn_area.draw_string_outline(font, fee_at, fee, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
 	inn_area.draw_string(font, fee_at, fee, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GOLD_COL)
 	var coin := _ui("gold")
-	inn_area.draw_texture(coin, Vector2(fee_at.x - coin.get_width() - 3.0, 20.0 - coin.get_height() / 2.0).round())
+	inn_area.draw_texture(coin, Vector2(fee_at.x - coin.get_width() - 3.0, 12.0 - coin.get_height() / 2.0).round())
 	var blocks: Array = main.inn_rooms[inn_room]["blocks"] # no spot lines (2026-12-14 사용자: pieces may reach across spots anyway)
 	var ghost_bed := _top_tex("bed_straw", _furn_tex("bed_straw"))
 	if ghost_bed: # show faint default bed outline on each empty corner bed spot
@@ -3490,15 +3520,22 @@ func _draw_floor_piece(b: Dictionary, picked: bool) -> void:
 	var tex := _top_tex(k, _furn_tex(k))
 	if tex.get_size() != Vector2(sz) * 24.0 and tex.get_size() != Vector2(sz) * 16.0: # no _top art (24 px a cell): the icon keeps a margin
 		at = at.grow(-5)
-	var sc := maxi(1, floori(minf(at.size.x / tex.get_width(), at.size.y / tex.get_height())))
+	var sc := _furn_up(tex, sz, at)
 	inn_area.draw_texture_rect(tex, Rect2((at.get_center() - tex.get_size() * sc / 2.0).round(), tex.get_size() * sc), false)
 
 
-# A bed seen from above straight on the boards: the picture at a whole-number scale, no fill.
+# How big a piece's picture is drawn: _top art (24 px a cell) 1.5× to fill the 40 px cells, else a whole step.
+func _furn_up(tex: Texture2D, cells: Vector2i, at: Rect2) -> float:
+	if tex.get_size() == Vector2(cells) * 24.0:
+		return 1.5
+	return maxf(1.0, floorf(minf(at.size.x / tex.get_width(), at.size.y / tex.get_height())))
+
+
+# A bed seen from above straight on the boards: the picture, no fill.
 func _draw_furn_flat(b: Dictionary) -> void:
 	var art := _top_tex(b["key"], _furn_tex(b["key"]))
 	var at := _inn_rect(b)
-	var up := maxi(1, floori(minf(at.size.x / art.get_width(), at.size.y / art.get_height())))
+	var up := _furn_up(art, _furn_size(b["key"]), at)
 	inn_area.draw_texture_rect(art, Rect2((at.get_center() - art.get_size() * up / 2.0).round(), art.get_size() * up), false)
 
 
@@ -3601,6 +3638,7 @@ func _gym_tab() -> Control:
 	gym_area.gui_input.connect(_gym_input)
 	var inv := _std_tab(box, gym_area)
 	_left_switch(gym_area, "훈련장")
+	_wide_board(gym_area)
 	gym_pane = inv
 	var bv: Control = inv["grid"].get_parent().get_parent()
 	var rooms := HBoxContainer.new() # a room a 직업, by its icon
@@ -3620,6 +3658,7 @@ func _gym_tab() -> Control:
 		gym_room_btns.append(rb)
 	rooms.alignment = BoxContainer.ALIGNMENT_CENTER
 	_head_chips(gym_area, rooms)
+	_held_head(gym_area, [inv["trash"], inv["ok"]], rooms)
 	for c in [["gear", "기구"], ["merc", "길드원"]]:
 		var cat: String = c[0]
 		var cb := _sub_button(c[1])
@@ -3700,7 +3739,7 @@ func _gym_moving(blocks: Array) -> String:
 
 
 func _draw_gym() -> void:
-	_draw_frame(gym_area, "room", S.INN_GRID)
+	_draw_room(gym_area, "frame_gym_wide", "frame_shelf")
 	var font := get_theme_default_font() # the top plank: who trains today, and what the room adds a day
 	var tr: Dictionary = main.gym_trainee(gym_room)
 	var g: Vector2i = main.gym_gain(gym_room)
@@ -3708,15 +3747,15 @@ func _draw_gym() -> void:
 	if not tr.is_empty():
 		var face := _portrait(str(tr["sprite"]))
 		if face:
-			gym_area.draw_texture_rect(face, Rect2(x, 12.0, 16, 16), false)
+			gym_area.draw_texture_rect(face, Rect2(x, 4.0, 16, 16), false)
 		x += 20.0
 	for gi in [["hp", g.x], ["atk", g.y]]:
 		var ic := _ui(gi[0])
 		if ic:
-			gym_area.draw_texture(ic, Vector2(x, 14.0))
+			gym_area.draw_texture(ic, Vector2(x, 6.0))
 		var txt := "+%d" % gi[1]
-		gym_area.draw_string_outline(font, Vector2(x + 14.0, 25.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
-		gym_area.draw_string(font, Vector2(x + 14.0, 25.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.6, 0.95, 0.6) if gi[0] == "hp" else Color(1.0, 0.72, 0.45))
+		gym_area.draw_string_outline(font, Vector2(x + 14.0, 17.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
+		gym_area.draw_string(font, Vector2(x + 14.0, 17.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.6, 0.95, 0.6) if gi[0] == "hp" else Color(1.0, 0.72, 0.45))
 		x += 18.0 + font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 6.0
 	var blocks: Array = main.gym_rooms[gym_room]["blocks"]
 	for i in blocks.size():
@@ -3725,7 +3764,7 @@ func _draw_gym() -> void:
 		_draw_piece_box(gym_area, at.grow(-2), Color(0.55, 0.42, 0.28), i == gym_sel)
 		var tex := _icon(k)
 		if tex:
-			var ms := _item_size(tex, at.size - Vector2(10, 10))
+			var ms := tex.get_size() * 1.5 # 36 px in the 40 px cells, as the 여관's furniture
 			gym_area.draw_texture_rect(tex, Rect2((at.get_center() - ms / 2.0).round(), ms), false)
 	var moving := _gym_moving(blocks)
 	if moving != "": # dim where it can't go
@@ -3872,6 +3911,7 @@ func _fest_board_tab() -> Control:
 	fest_area.gui_input.connect(_fest_input)
 	var inv := _std_tab(box, fest_area)
 	_left_switch(fest_area, "행사")
+	_wide_board(fest_area)
 	fest_pane = inv
 	for i in 4:
 		var sb := _sub_button(S.SEASON_NAMES[i])
@@ -3896,6 +3936,7 @@ func _fest_board_tab() -> Control:
 		main.poster_remove(fest_season, _fest_row(fest_sel), _fest_i(fest_sel))
 		fest_sel = ""
 		refresh())
+	_held_head(fest_area, [inv["trash"], inv["ok"]], inv["bar"])
 	return box
 
 
@@ -3907,16 +3948,11 @@ func _fest_i(zone: String) -> int: # which ad or decoration
 	return int(zone.substr(1)) if zone != "band" else 0
 
 
-func _fest_zone(c: Vector2i) -> String:
-	return "band" if c.y == 0 else "d%d" % c.x if c.y == 3 else "a%d" % (c.x / 2)
-
-
-func _fest_rect(zone: String) -> Rect2:
-	if zone == "band":
-		return Rect2(FRAME_IN, Vector2(4, 1) * BCELL)
-	if zone.begins_with("a"):
-		return Rect2(_slot_rect(S.POSTER_AD_CELLS[_fest_i(zone)]).position, BCELL * 2.0)
-	return _slot_rect(S.POSTER_DECO_CELLS[_fest_i(zone)])
+func _fest_zone(pos: Vector2) -> String:
+	for zone in FEST_ZONES:
+		if FEST_RECTS[zone].has_point(pos):
+			return zone
+	return ""
 
 
 func _fest_at(zone: String) -> String: # the part standing there ("" = empty)
@@ -3932,38 +3968,50 @@ func _draw_fest() -> void:
 	if fest_season < 0:
 		return
 	var art := "poster_%d" % fest_season
-	_draw_frame(fest_area, art if _ui("frame_" + art) else "poster") # board, season rim and slot grooves in one picture
+	if not _draw_wide(fest_area, "frame_%s_wide" % art, "frame_" + art if _ui("frame_" + art) else "frame_poster", FEST_RECTS.values()):
+		for zone in FEST_ZONES: # board, season rim and slot grooves are one picture; this stands in for it
+			_draw_cell_line(fest_area, FEST_RECTS[zone].grow(-1))
 	var on: bool = main.fest_now() == fest_season
 	var when := "진행 중" if on else "D-%d" % (main.fest_next_day(fest_season) - main.day_of(main.game_time))
 	var font := get_theme_default_font() # on the right of the board's top plank, as the 여관's fee
-	var at := Vector2(FRAME_SIZE.x - 14.0 - font.get_string_size(when, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 19.0)
+	var at := Vector2(SHELF_SIZE.x - 14.0 - font.get_string_size(when, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 18.0)
 	fest_area.draw_string_outline(font, at, when, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
 	fest_area.draw_string(font, at, when, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GOLD_COL)
 	for zone in FEST_ZONES:
-		var r := _fest_rect(zone)
+		var r: Rect2 = FEST_RECTS[zone]
 		var k := _fest_at(zone)
 		if k != "": # an empty slot is just the groove in frame_poster
 			_draw_piece_box(fest_area, r.grow(-2), PART_EDGE, zone == fest_sel)
 			var tex := _icon(k)
 			var wide := _ui("fband_wide") if zone == "band" else null # the ribbon across the top row
 			if wide:
-				tex = wide
-			if tex:
-				var room := r.size - Vector2(4, 4) if wide else Vector2.ONE * (minf(r.size.x, r.size.y) - 10.0)
-				var size := _item_size(tex, room)
+				_draw_ribbon(wide, r)
+			elif tex:
+				var size := _item_size(tex, Vector2.ONE * (minf(r.size.x, r.size.y) - 10.0))
 				fest_area.draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).round(), size), false)
 		if fest_key != "" and not _fest_fits(fest_key, zone): # dim where it can't go
 			fest_area.draw_rect(r, Color(0, 0, 0, 0.35))
+
+
+# The ribbon at 3× across its whole zone: the ends as drawn, the plain middle stretched.
+func _draw_ribbon(tex: Texture2D, r: Rect2) -> void:
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = 8
+	sb.texture_margin_right = 8
+	var size := Vector2(floorf((r.size.x - 4.0) / 3.0), tex.get_height())
+	fest_area.draw_set_transform((r.get_center() - size * 1.5).round(), 0.0, Vector2(3, 3))
+	fest_area.draw_style_box(sb, Rect2(Vector2.ZERO, size))
+	fest_area.draw_set_transform(Vector2.ZERO)
 
 
 # Tap-tap, as on the other boards: a part picked from the list goes onto its zone; a tapped ad or decoration moves.
 func _fest_input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed):
 		return
-	var c := Vector2i(((e.position - FRAME_IN) / BCELL).floor())
-	if c.x < 0 or c.y < 0 or c.x >= 4 or c.y >= 4:
+	var zone := _fest_zone(e.position)
+	if zone == "":
 		return
-	var zone := _fest_zone(c)
 	var here := _fest_at(zone)
 	if e.button_index == MOUSE_BUTTON_RIGHT and here != "":
 		main.poster_remove(fest_season, _fest_row(zone), _fest_i(zone))
@@ -4024,12 +4072,9 @@ func _refresh_fest_board() -> void:
 # ---------- 메뉴판 (12-15 사용자): the pub's menu as a board. 판 = 메뉴: only what is on it sells. Zones are fixed
 # like a set tray: 요리 top-left 3×2, 음료 top-right 2×2, 밑반찬 bottom-left 3, 데코 bottom-right 2. ----------
 
-const MENU_CELL := 38.0 # 5 × 38 fills the inside like the 대장간 board's cells
-const MENU_GAP := 0.0 # zones touch; a gold line marks each, as round the 대장간 마네킹
 const MENU_GROUPS := [["요리", "food"], ["샐러드", "side"], ["디저트", "dessert"], ["음료", "drink"], ["데코", "deco"]]
 const MENU_GHOST := {"food": "stew", "side": "herb_salad", "dessert": "pudding", "drink": "beer", "deco": "deco_leaf"} # faint in an empty cell
 const MENU_VESSEL := {"food": "plate", "side": "bowl", "dessert": "dessert", "drink": "coaster"} # art/menu/<this>: under a dish's own picture
-const MENU_DECO_RECT := Rect2(59, 4, 27, 21) # the 데코 spot on the top plank, as in frame_menu.png (new 40-strip frame: plate at 13,5, 데코 at 59,4)
 var menu_area: Control
 var menu_pane := {}
 var menu_cards := {}         # dish / 데코 key -> its card
@@ -4047,6 +4092,7 @@ func _menu_tab() -> Control:
 	menu_area.gui_input.connect(_menu_input)
 	var inv := _std_tab(box, menu_area)
 	_left_switch(menu_area, "메뉴판")
+	_wide_board(menu_area)
 	menu_pane = inv
 	for i in MENU_GROUPS.size():
 		var gb := _sub_button(MENU_GROUPS[i][0])
@@ -4068,7 +4114,7 @@ func _menu_tab() -> Control:
 		main.menu_remove(menu_sel)
 		menu_sel = -1
 		refresh())
-	_board_btns(inv, false) # the 데코 spot moved left: the buttons sit at the right end
+	_held_head(menu_area, [inv["trash"], inv["ok"]])
 	inv["ok"].pressed.connect(func(): menu_sel = -1; menu_key = ""; refresh())
 	menu_del = _board_btn("x") # the picked 세트 off the list: the same X as the top strip's, in the board's bottom-right corner
 	menu_del.tooltip_text = "세트 지우기"
@@ -4181,16 +4227,8 @@ func _draw_set_row(b: Button, i: int) -> void:
 		x += cell + gap
 
 
-func _menu_rect(i: int) -> Rect2:
-	if i == S.MENU_DECO:
-		return MENU_DECO_RECT
-	var g: Vector2i = S.MENU_GRID
-	var x := i % g.x
-	var y := i / g.x
-	var size := Vector2(g) * MENU_CELL + Vector2(MENU_GAP, MENU_GAP)
-	var org := FRAME_IN + ((BCELL * 4.0 - size) / 2.0).floor()
-	var split: int = S.MENU_SPLIT[0 if x < 3 else 1] # each side has its own break between its two zones
-	return Rect2(org + Vector2(x * MENU_CELL + (MENU_GAP if x >= 3 else 0.0), y * MENU_CELL + (MENU_GAP if y >= split else 0.0)), Vector2(MENU_CELL, MENU_CELL))
+func _menu_rect(i: int) -> Rect2: # a 칸 of main.menu_board stands for its whole zone's place
+	return MENU_ZONES[S.menu_zone(i)]
 
 
 func _menu_art(k: String) -> Texture2D: # art/menu/<key>.png, null without one
@@ -4218,8 +4256,8 @@ func _menu_at(pos: Vector2) -> int:
 
 
 func _draw_menu() -> void:
-	var pic: bool = _ui("frame_menu") != null # the board picture with its empty plates (as the 대장간's 마네킹)
-	_draw_frame(menu_area, "menu" if pic else "shelf", Vector2i.ZERO) # no cells of its own
+	# the board picture with its empty plates (as the 대장간's 마네킹)
+	var pic := _draw_wide(menu_area, "frame_menu_wide", "frame_shelf", MENU_ZONES.values())
 	for zone in MENU_GHOST: # one thing per zone, drawn big on its plate (12-15 사용자: 3×2 cells' size)
 		var r := _menu_zone_rect(zone)
 		var i: int = S.menu_anchor(zone)
@@ -4233,20 +4271,20 @@ func _draw_menu() -> void:
 		if plate:
 			menu_area.draw_texture(plate, (r.get_center() - plate.get_size() / 2.0).round())
 		if tex:
-			var ms: Vector2 = tex.get_size() if big else _item_size(tex, Vector2.ONE * (minf(minf(r.size.x, r.size.y), MENU_CELL * 2.0) - 8.0))
+			var ms: Vector2 = tex.get_size() if big else _item_size(tex, Vector2.ONE * (minf(minf(r.size.x, r.size.y), 76.0) - 8.0))
 			menu_area.draw_texture_rect(tex, Rect2((r.get_center() - ms / 2.0).round(), ms), false, Color(1, 1, 1, (0.18 if k == "" else 0.4) if dim else 1.0))
 		if i == menu_sel:
 			menu_area.draw_style_box(_flat(Color(0, 0, 0, 0), Color(1.0, 0.85, 0.3), 2, 0), r.grow(-2))
 		var hold: String = menu_key if menu_key != "" else (main.menu_board[menu_sel] if menu_sel >= 0 else "")
 		if hold != "" and S.menu_kind(hold) != zone: # dim where it can't go
 			menu_area.draw_rect(r, Color(0, 0, 0, 0.45))
-	var font := get_theme_default_font() # this 세트's price, left of the 데코 spot on the top plank
+	var font := get_theme_default_font() # this 세트's price, on the top plank
 	var fee := "%dG" % main.set_price(main.menu_board)
 	var coin_w: float = _ui("gold").get_width() + 3.0
 	var fee_w := font.get_string_size(fee, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	var tag := _ui("menu_price_tag") # the 48×28 price tag behind the value (the shelf's own is price_tag.png)
 	var mid_y := 25.0
-	var mid_x := roundf((MENU_DECO_RECT.end.x + 118.0) / 2.0) # between the 데코 spot and the buttons' row at the right
+	var mid_x := 175.0 # on the top plank
 	if tag:
 		menu_area.draw_texture(tag, Vector2(roundf(mid_x - tag.get_width() / 2.0), 4.0))
 	var fee_at := Vector2(roundf(mid_x - (coin_w + fee_w) / 2.0 + coin_w), mid_y + 5.0) # centred on the tag

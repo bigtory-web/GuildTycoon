@@ -1807,7 +1807,7 @@ func reroll_shop_gear() -> bool: # [새로 뽑기]
 
 
 # ---------- 훈련장 (12-21 사용자): 3층 왼쪽, 직업마다 방 하나. 영구히 세지는 곳 ("영구적으로 수치를 올려주는 무엇인가") ----------
-# Pieces bought in 상점 go on a room's 5×5 board; each day one member of that 직업 trains there (priority 1..5 first,
+# Pieces bought in 상점 go on a room's 8×5 board; each day one member of that 직업 trains there (priority 1..5 first,
 # the same priority by turns), pays the 훈련비 as it starts, can't go out that day, and at the day's close keeps what
 # the room's pieces add. Numbers 임시.
 const GYM_RANK := 3                 # 길드 C급
@@ -2303,7 +2303,7 @@ func _ready() -> void:
 	var wide := [{"key": "bed_straw", "x": 0, "y": 0}, {"key": "bed_straw", "x": 4, "y": 0}, {"key": "deco_table", "x": 1, "y": 2}]
 	assert(room_price_of(wide) == 2 * INN_BASE + 1 + 1 + 2)
 	assert(furn_cell_ok("deco_table", Vector2i(1, 0)) and furn_cell_ok("deco_table", Vector2i(0, 2)) and furn_cell_ok("deco_wardrobe", Vector2i(2, 3)))
-	assert(furn_cell_ok("deco_table", Vector2i(3, 0)) and not furn_cell_ok("deco_table", Vector2i(4, 0)) and not furn_cell_ok("deco_table", Vector2i(1, 5)))
+	assert(furn_cell_ok("deco_table", Vector2i(6, 0)) and not furn_cell_ok("deco_table", Vector2i(7, 0)) and not furn_cell_ok("deco_table", Vector2i(1, 5)))
 	var f_merc := {"hp": merc_stats(0).x, "atk": merc_stats(0).y}
 	assert(merc_power(f_merc) > 5.0 and merc_power(f_merc) < 7.0) # F about 6
 	assert(is_equal_approx(job_success({"hp": 167, "atk": 10}, {"monster": "slime", "count": 100, "guard": true}), 2.0 / 3.0)) # power 10 vs 10
@@ -5330,10 +5330,10 @@ func _offer_loot(monster: String) -> Dictionary:
 
 
 # ---------- attic inn (다락방) ----------
-# A room is a 4×3 grid seen from above in the panel (tap-tap like the shelves): beds (2×1) sleep a guest each,
+# A room is a 8×5 grid seen from above in the panel (tap-tap like the shelves): beds (2×1) sleep a guest each,
 # decorations (1×1) only add appeal. At the day's close every bed pays INN_BASE + the room's appeal (beds are
 # taken as always full; the night guests on screen are only for show). Furniture is made on the smith's line.
-const INN_GRID := Vector2i(5, 5) # 12-16 사용자: 5×5, whole-room fee; 12-21 사용자: 1인실, the bed goes anywhere
+const INN_GRID := Vector2i(8, 5) # 12-25 사용자 15-1: 매대와 같은 8×5 (여관·훈련장), was 5×5; whole-room fee; 1인실, the bed goes anywhere
 const INN_BASE := 8
 const FURN_DAYS := 20 # a piece pays itself back in this many nights (임시)
 const INN_BEDS := 1 # 1인실 (12-21 사용자 "1인실이 4개")
@@ -5392,7 +5392,7 @@ static func furn_spot(key: String) -> String:
 	return "bed" if FURNITURE[key]["bed"] else "floor"
 
 
-# Beds sit in the four corners of the 5×5 room; floor decorations go freely on any of the remaining 17 cells.
+# Beds and floor pieces go on any free cells of the 8×5 room.
 static func furn_cell_ok(key: String, cell: Vector2i) -> bool:
 	if cell.y < 0 or cell.y >= INN_GRID.y or cell.x < 0 or cell.x >= INN_GRID.x:
 		return false
