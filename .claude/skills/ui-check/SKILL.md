@@ -1,6 +1,6 @@
 ---
 name: ui-check
-description: Screenshot the detail panel tabs of the Godot game and check them against the 진열 tab layout and the docs/UI규칙.md rules before reporting UI work as done. Use after any panel.gd or on-screen UI change, or when the user reports something looks wrong.
+description: Screenshot the detail panel tabs of the Godot game and check them against the 진열 tab layout and the 문서/UI_화면규칙.md rules before reporting UI work as done. Use after any panel.gd or on-screen UI change, or when the user reports something looks wrong.
 ---
 
 # UI 스크린샷 검증
@@ -18,7 +18,7 @@ UI를 고쳤다고 보고하기 전에 **반드시 직접 찍어서 본다.** �
 - 게임 화면(건물·캐릭터)은 `test-copy` 스킬로 `-Window` + 하네스에서 save_png, 필요하면 Image.get_region으로 잘라 확대해 본다.
 
 ## 2. 볼 것
-규칙은 **docs/UI규칙.md 한 곳에만** 있다(여기에 따로 베끼지 않는다: 베낀 요약은 낡는다). 그 목록을 위에서부터 한 줄씩 스크린샷과 대조하고, 어긴 항목은 보고 전에 고친다.
+규칙은 **문서/UI_화면규칙.md 한 곳에만** 있다(여기에 따로 베끼지 않는다: 베낀 요약은 낡는다). 그 목록을 위에서부터 한 줄씩 스크린샷과 대조하고, 어긴 항목은 보고 전에 고친다.
 - 바꾼 화면만 보지 말고 **같은 공용 함수를 쓰는 다른 탭도 같이 찍어** 모양이 같은지 본다(진열 탭이 기준).
 - 그 밖에: 글자 잘림·겹침, 칸 밖으로 넘침, 잠긴 것·없는 것은 숨김.
 - 호버팁은 `CS_HOVER`, 여러 번 누르기는 `CS_CLICK='x,y;x,y'`(tools/shot.gd)로 찍는다.

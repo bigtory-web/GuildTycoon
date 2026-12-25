@@ -1,4 +1,4 @@
-# 1~3일차 퀘스트 흐름 테스트 (docs/기획.md "1~3일차 퀘스트"). A new game, done by a bot that does only what each
+# 1~3일차 퀘스트 흐름 테스트 (문서/기획_전체.md "1~3일차 퀘스트"). A new game, done by a bot that does only what each
 # quest line asks, checking the locks on the way. Ends with QUEST_OK, or QUEST_FAIL <why>.
 # Run from the project folder:  & .\tools\run.ps1 -Harness tools\quest.gd -TimeoutSec 240
 # Appended to main.gd by run.ps1, so it reads main's variables directly.

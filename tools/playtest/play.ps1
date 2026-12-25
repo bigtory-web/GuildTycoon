@@ -1,4 +1,4 @@
-﻿# 의뢰 중심 플레이 시험(docs/기획안_의뢰중심.md): 임시판(%USERPROFILE%\guild_trade) 사본에 봇과 실험 규칙을 붙여 돌린다.
+﻿# 의뢰 중심 플레이 시험(문서/기획_의뢰중심.md): 임시판(%USERPROFILE%\guild_trade) 사본에 봇과 실험 규칙을 붙여 돌린다.
 # 예: & .\tools\playtest\play.ps1 -Days 100 -Par 8 -Jobs base:all:1,gate:all:1 -Tag a ; node tools\playtest\sum.js a
 # shortcut: patch.js가 임시판 main.gd의 글자를 그대로 찾아 바꿈, 그 줄이 바뀌면 "0 ×" 오류가 나니 patch.js를 고친다.
 param([int]$Days = 60, [int]$Par = 7, [string[]]$Styles = @("all","nobox","nogym","bare","lazy"), [int[]]$Seeds = @(1,2,3,4), [int]$TimeoutSec = 1800, [string]$Tag = "r", [string[]]$Modes = @("base"), [string]$Hp = "", [int]$From = 1, [string[]]$Jobs = @())
@@ -11,7 +11,7 @@ node "$here\patch.js" $src "$sc\main_$Tag.gd"; if ($LASTEXITCODE) { throw "patch
 $main = [IO.File]::ReadAllText("$sc\main_$Tag.gd")
 for ($i = $From; $i -lt $From + $Par; $i++) {
   $d = "$sc\c$i"; $fresh = -not (Test-Path "$d\.godot"); New-Item -ItemType Directory -Force $d | Out-Null
-  robocopy $src $d /E /XD build keycounter .claude .git tools docs /XF keycounter.exe CLAUDE.md .git /NFL /NDL /NJH /NJS /NP | Out-Null
+  robocopy $src $d /E /XD build keycounter .claude .git tools docs 문서 개발일지 /XF keycounter.exe CLAUDE.md .git /NFL /NDL /NJH /NJS /NP | Out-Null
   (Get-Content "$d\project.godot" -Encoding utf8) -replace 'config/name=".*"', "config/name=`"CS Play $i`"" | Set-Content "$d\project.godot" -Encoding utf8
   [IO.File]::WriteAllText("$d\main.gd", $main, (New-Object Text.UTF8Encoding $false))
   if ($fresh) { & $godot --headless --path $d --import 2>$null | Out-Null }

@@ -1557,7 +1557,7 @@ func remove_block(id: String, i: int) -> void:
 	save_game()
 
 
-# 매대 묶음 효과 (docs/기획안_배치효과.md, 12-20 사용자 "이대로"): goods of one kind touching side to side are a group; each one
+# 매대 묶음 효과 (문서/기획_배치효과.md, 12-20 사용자 "이대로"): goods of one kind touching side to side are a group; each one
 # joined adds GROUP_BONUS % to the price of all of them.
 const GROUP_BONUS := 5
 const GOOD_KIND_KEYS := ["food", "medicine", "light", "tool", "jewel", "cloth", "cold", "hot"]
