@@ -6256,7 +6256,7 @@ func _hold_text(c: Control, at: Vector2) -> String:
 	return ""
 
 
-# 매대 묶음 (docs/기획안_배치효과.md): each kind of good has a colour and a mark. Marks are stand-ins until the 8 icons are drawn.
+# 매대 묶음 (문서/기획_배치효과.md): each kind of good has a colour and a mark. Marks are stand-ins until the 8 icons are drawn.
 const KIND_COL := {"food": Color(0.95, 0.6, 0.25), "medicine": Color(0.4, 0.85, 0.4), "light": Color(1.0, 0.88, 0.3), "tool": Color(0.7, 0.7, 0.8),
 	"jewel": Color(0.75, 0.45, 0.95), "cloth": Color(0.95, 0.5, 0.7), "cold": Color(0.5, 0.85, 1.0), "hot": Color(1.0, 0.4, 0.25)}
 const KIND_STAND_IN := {"food": "bread", "medicine": "herb", "light": "torch", "tool": "map", "jewel": "gem_ring", "cloth": "fur_mitten"}
